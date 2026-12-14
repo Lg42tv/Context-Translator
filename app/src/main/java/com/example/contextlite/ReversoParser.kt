@@ -8,12 +8,25 @@ import org.jsoup.nodes.TextNode
 /** Parses a Reverso Context result page (selectors taken from a real saved page). */
 object ReversoParser {
 
+    private val IGNORED_CLASSES = setOf("active", "selected", "disabled", "hidden")
+
     fun parse(html: String): SearchResult {
         if (html.isBlank()) return SearchResult()
         val doc = Jsoup.parse(html)
 
         val ipa = doc.selectFirst("#transliteration-content .ipa")
             ?.text()?.trim()?.takeIf { it.isNotEmpty() }
+
+        // <button class="n" data-index="0">Noun</button>, <button class="v" data-index="1">Verb</button>
+        val posFilters = doc.select("#pos-filters button").mapNotNull { b ->
+            val idx = b.attr("data-index").toIntOrNull()
+            if (idx == null) {
+                null
+            } else {
+                val key = b.classNames().firstOrNull { it.isNotBlank() && it !in IGNORED_CLASSES }.orEmpty()
+                PosFilter(idx, key, b.text().trim())
+            }
+        }
 
         val translations = doc.select("#translations-content .translation").mapNotNull { el ->
             val term = el.selectFirst(".display-term")?.text()?.trim().orEmpty()
@@ -23,7 +36,7 @@ object ReversoParser {
                 Translation(
                     term = term,
                     article = el.attr("data-article").trim().ifEmpty { null },
-                    pos = posLabel(el.attr("data-original-pos")),
+                    posIndex = el.attr("data-pos-index").toIntOrNull(),
                 )
             }
         }.distinctBy { it.term }
@@ -46,18 +59,7 @@ object ReversoParser {
             }
         }
 
-        return SearchResult(ipa, translations, examples, expressions)
-    }
-
-    private fun posLabel(raw: String): String? {
-        val p = raw.trim().lowercase()
-        return when {
-            p.startsWith("adj") -> "adjective"
-            p.startsWith("adv") -> "adverb"
-            p.startsWith("v") -> "verb"
-            p.startsWith("n") -> "noun"
-            else -> null
-        }
+        return SearchResult(ipa, posFilters, translations, examples, expressions)
     }
 
     /** Flattens an element into text segments, marking <em> content as bold. */

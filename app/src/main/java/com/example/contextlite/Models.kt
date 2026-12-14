@@ -8,7 +8,10 @@ data class Lang(val code: String, val name: String) {
 /** A piece of text; bold = the word that was searched (<em> on the site). */
 data class Segment(val text: String, val bold: Boolean)
 
-data class Translation(val term: String, val article: String?, val pos: String?)
+/** Part-of-speech filter button above the translations (Noun, Verb, Adjective...). */
+data class PosFilter(val index: Int, val key: String, val label: String)
+
+data class Translation(val term: String, val article: String?, val posIndex: Int?)
 
 data class Example(val src: List<Segment>, val trg: List<Segment>)
 
@@ -16,6 +19,7 @@ data class Expression(val phrase: String, val translation: String, val example: 
 
 data class SearchResult(
     val ipa: String? = null,
+    val posFilters: List<PosFilter> = emptyList(),
     val translations: List<Translation> = emptyList(),
     val examples: List<Example> = emptyList(),
     val expressions: List<Expression> = emptyList(),

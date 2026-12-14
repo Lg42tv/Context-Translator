@@ -1,5 +1,6 @@
 package com.example.contextlite
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -13,16 +14,16 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.SwapHoriz
-import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Card
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -34,16 +35,21 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -63,7 +69,9 @@ fun MainScreen(vm: MainViewModel = viewModel()) {
             Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     LangDropdown(vm.src, { vm.src = it }, Modifier.weight(1f))
-                    IconButton(onClick = vm::swap) { Icon(Icons.Default.SwapHoriz, "Swap languages") }
+                    IconButton(onClick = vm::swap) {
+                        Icon(painterResource(R.drawable.ic_swap), "Swap languages")
+                    }
                     LangDropdown(vm.trg, { vm.trg = it }, Modifier.weight(1f))
                 }
                 Spacer(Modifier.height(12.dp))
@@ -137,63 +145,137 @@ fun LangDropdown(selected: Lang, onSelect: (Lang) -> Unit, modifier: Modifier = 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun Results(vm: MainViewModel, r: SearchResult) {
+    var examplesOpen by rememberSaveable(r) { mutableStateOf(true) }
+    var expressionsOpen by rememberSaveable(r) { mutableStateOf(true) }
+    var posFilter by rememberSaveable(r) { mutableStateOf(-1) } // -1 = all
+
+    val posByIndex = r.posFilters.associateBy { it.index }
+    val shownTranslations =
+        if (posFilter < 0) r.translations else r.translations.filter { it.posIndex == posFilter }
+
     LazyColumn(
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        r.ipa?.let { ipa ->
-            item { Text(ipa, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        // Searched word + IPA + pronunciation
+        item {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        vm.resultQuery,
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    r.ipa?.let {
+                        Text(
+                            it,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+                SpeakButton { vm.speak(vm.resultQuery, vm.resultSrc) }
+            }
         }
 
-        if (r.translations.isNotEmpty()) {
-            item { SectionTitle("Translations") }
+        // Colored Noun / Verb / Adjective ... filters (tap to filter, tap again to clear)
+        if (r.posFilters.isNotEmpty()) {
             item {
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    r.translations.forEach { t ->
+                    r.posFilters.forEach { f ->
+                        ColorChip(
+                            label = f.label,
+                            color = posColor(f.key),
+                            filled = posFilter == f.index,
+                            outlined = true,
+                            onClick = { posFilter = if (posFilter == f.index) -1 else f.index },
+                        )
+                    }
+                }
+            }
+        }
+
+        // Translations, colored by part of speech
+        if (shownTranslations.isNotEmpty()) {
+            item {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    shownTranslations.forEach { t ->
+                        val key = t.posIndex?.let { posByIndex[it]?.key }.orEmpty()
                         val label = (t.article?.let { "$it " } ?: "") + t.term
-                        AssistChip(onClick = { vm.openTranslation(t.term) }, label = { Text(label) })
+                        ColorChip(
+                            label = label,
+                            color = posColor(key),
+                            filled = true,
+                            outlined = false,
+                            onClick = { vm.openTranslation(t.term) },
+                        )
                     }
                 }
             }
         }
 
+        // Examples (collapsible)
         if (r.examples.isNotEmpty()) {
-            item { SectionTitle("Examples") }
-            items(r.examples) { ex ->
-                Card(Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(12.dp)) {
-                        Text(ex.src.toAnnotated(), style = MaterialTheme.typography.bodyLarge)
-                        Spacer(Modifier.height(6.dp))
-                        Text(
-                            ex.trg.toAnnotated(),
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.primary,
-                        )
+            item {
+                SectionHeader("Examples", r.examples.size, examplesOpen) { examplesOpen = !examplesOpen }
+            }
+            if (examplesOpen) {
+                items(r.examples) { ex ->
+                    Card(Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(start = 12.dp, top = 8.dp, bottom = 8.dp, end = 4.dp)) {
+                            Row(verticalAlignment = Alignment.Top) {
+                                Text(
+                                    ex.src.toAnnotated(),
+                                    Modifier.weight(1f).padding(top = 6.dp),
+                                    style = MaterialTheme.typography.bodyLarge,
+                                )
+                                SpeakButton { vm.speak(ex.src.plain(), vm.resultSrc) }
+                            }
+                            Row(verticalAlignment = Alignment.Top) {
+                                Text(
+                                    ex.trg.toAnnotated(),
+                                    Modifier.weight(1f).padding(top = 6.dp),
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    color = MaterialTheme.colorScheme.primary,
+                                )
+                                SpeakButton { vm.speak(ex.trg.plain(), vm.resultTrg) }
+                            }
+                        }
                     }
                 }
             }
         }
 
+        // Expressions (collapsible)
         if (r.expressions.isNotEmpty()) {
-            item { SectionTitle("Expressions") }
-            items(r.expressions) { e ->
-                Column(
-                    Modifier
-                        .fillMaxWidth()
-                        .clickable { vm.openExpression(e.phrase) }
-                        .padding(vertical = 4.dp)
-                ) {
-                    Text(e.phrase, fontWeight = FontWeight.Medium)
-                    Text(e.translation, color = MaterialTheme.colorScheme.primary)
-                    e.example?.let {
-                        Text(
-                            it,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+            item {
+                SectionHeader("Expressions", r.expressions.size, expressionsOpen) {
+                    expressionsOpen = !expressionsOpen
+                }
+            }
+            if (expressionsOpen) {
+                items(r.expressions) { e ->
+                    Column(
+                        Modifier
+                            .fillMaxWidth()
+                            .clickable { vm.openExpression(e.phrase) }
+                            .padding(vertical = 4.dp)
+                    ) {
+                        Text(e.phrase, fontWeight = FontWeight.Medium)
+                        Text(e.translation, color = MaterialTheme.colorScheme.primary)
+                        e.example?.let {
+                            Text(
+                                it,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
                     }
                 }
             }
@@ -202,9 +284,61 @@ fun Results(vm: MainViewModel, r: SearchResult) {
 }
 
 @Composable
-private fun SectionTitle(text: String) {
-    Text(text, style = MaterialTheme.typography.titleMedium)
+private fun SectionHeader(title: String, count: Int, expanded: Boolean, onToggle: () -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onToggle)
+            .padding(vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text("$title ($count)", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+        Icon(
+            Icons.Default.ArrowDropDown,
+            contentDescription = if (expanded) "Collapse" else "Expand",
+            modifier = Modifier.rotate(if (expanded) 180f else 0f),
+        )
+    }
 }
+
+@Composable
+private fun SpeakButton(onClick: () -> Unit) {
+    IconButton(onClick = onClick, modifier = Modifier.size(36.dp)) {
+        Icon(painterResource(R.drawable.ic_volume), "Pronounce", Modifier.size(20.dp))
+    }
+}
+
+@Composable
+private fun ColorChip(label: String, color: Color, filled: Boolean, outlined: Boolean, onClick: () -> Unit) {
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(50),
+        color = if (filled) color.copy(alpha = 0.22f) else Color.Transparent,
+        contentColor = color,
+        border = if (outlined) BorderStroke(1.dp, color) else null,
+    ) {
+        Text(
+            label,
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+            style = MaterialTheme.typography.labelLarge,
+        )
+    }
+}
+
+/** Approximation of the site's part-of-speech colors (the CSS wasn't available). */
+private fun posColor(key: String): Color = when {
+    key == "n" || key.startsWith("noun") -> Color(0xFF1E6FD9)
+    key == "v" || key.startsWith("verb") -> Color(0xFFD9534F)
+    key.startsWith("adj") -> Color(0xFF2E9D5B)
+    key.startsWith("adv") -> Color(0xFF8E44AD)
+    key.startsWith("prep") -> Color(0xFFE67E22)
+    key.startsWith("pron") -> Color(0xFF00897B)
+    key.startsWith("conj") -> Color(0xFFC2185B)
+    key.startsWith("interj") -> Color(0xFF6D4C41)
+    else -> Color(0xFF7F8C8D)
+}
+
+private fun List<Segment>.plain(): String = joinToString("") { it.text }
 
 private fun List<Segment>.toAnnotated(): AnnotatedString = buildAnnotatedString {
     for (s in this@toAnnotated) {
