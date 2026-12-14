@@ -1,20 +1,181 @@
 package com.example.contextlite
 
 import android.content.Context
+import android.media.AudioAttributes
+import android.media.MediaPlayer
 import android.speech.tts.TextToSpeech
+import android.util.Base64
 import android.widget.Toast
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import java.io.File
+import java.io.IOException
+import java.security.MessageDigest
 import java.util.Locale
+import java.util.concurrent.TimeUnit
 
-/** Pronunciation using the phone's built-in text-to-speech (no extra library, works offline). */
+/** Voice names used by the Reverso Context website (languages.voice_codes in its own JS). */
+private val ONLINE_VOICES = mapOf(
+    "ar" to "Mehdi22k",
+    "de" to "Klaus22k",
+    "en" to "Laura22k",
+    "es" to "Maria22k",
+    "fr" to "Bruno22k",
+    "he" to "he-IL-AvriNeural",
+    "it" to "Chiara22k",
+    "ja" to "Sakura22k",
+    "ko" to "Minji22k",
+    "nl" to "Femke22k",
+    "pl" to "Ania22k",
+    "pt" to "Isabel22k",
+    "ro" to "ro-RO-EmilNeural",
+    "ru" to "Alyona22k",
+    "sv" to "Elin22k",
+    "tr" to "Ipek22k",
+    "uk" to "uk-UA-PolinaNeural",
+    "zh" to "Lulu22k",
+    // No online voice on the site for: ca, da, th, vi -> phone voice is used.
+)
+
+private const val VOICE_URL = "https://voice.reverso.net/RestPronunciation.svc"
+private const val UA =
+    "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) " +
+        "Chrome/124.0.0.0 Mobile Safari/537.36"
+
+/**
+ * Pronunciation. Online = Reverso's own audio (same request the website makes, cached on disk).
+ * Local = the phone's built-in text-to-speech. Online falls back to local if it fails.
+ */
 class Speaker(context: Context) {
     private val appContext = context.applicationContext
     private var ready = false
     private val tts: TextToSpeech = TextToSpeech(appContext) { status ->
         ready = status == TextToSpeech.SUCCESS
     }
+    private val client = OkHttpClient.Builder()
+        .connectTimeout(10, TimeUnit.SECONDS)
+        .readTimeout(15, TimeUnit.SECONDS)
+        .build()
+    private var player: MediaPlayer? = null
 
-    fun speak(text: String, lang: Lang) {
+    suspend fun speak(text: String, lang: Lang, online: Boolean) {
         if (text.isBlank()) return
+        stop()
+        val voice = ONLINE_VOICES[lang.code]
+        if (online && voice != null) {
+            try {
+                val file = fetchAudio(text, voice, lang.code)
+                play(file)
+                return
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                toast("Online voice unavailable, using phone voice")
+            }
+        }
+        speakLocal(text, lang)
+    }
+
+    // ---------- online ----------
+
+    private suspend fun fetchAudio(text: String, voice: String, langCode: String): File =
+        withContext(Dispatchers.IO) {
+            var t = text.trim()
+            // Same limit as the website: cut at the first space after 180 characters.
+            if (t.length > 180) {
+                val pos = t.indexOf(' ', 180)
+                if (pos != -1) t = t.substring(0, pos)
+            }
+
+            val dir = File(appContext.cacheDir, "voice").apply { mkdirs() }
+            val file = File(dir, sha1("$voice|$t") + ".mp3")
+            if (file.exists() && file.length() > 0) {
+                file.setLastModified(System.currentTimeMillis())
+                return@withContext file
+            }
+
+            val b64 = Base64.encodeToString(t.toByteArray(Charsets.UTF_8), Base64.NO_WRAP)
+            val speed = if (langCode == "en") "100" else "80"
+            val url = "$VOICE_URL/v1/output=json/GetVoiceStream/voiceName=$voice" +
+                "?voiceSpeed=$speed&inputText=$b64"
+
+            val req = Request.Builder()
+                .url(url)
+                .header("User-Agent", UA)
+                .header("Referer", "https://context.reverso.net/")
+                .build()
+            client.newCall(req).execute().use { resp ->
+                if (!resp.isSuccessful) throw IOException("HTTP ${resp.code}")
+                val bytes = resp.body?.bytes() ?: throw IOException("Empty response")
+                // An error comes back as JSON/HTML text, real audio never starts with these.
+                if (bytes.size < 500 || bytes[0] == '{'.code.toByte() || bytes[0] == '<'.code.toByte()) {
+                    throw IOException("No audio returned")
+                }
+                file.writeBytes(bytes)
+            }
+            trimCache(dir)
+            file
+        }
+
+    private fun play(file: File) {
+        releasePlayer()
+        val mp = MediaPlayer()
+        try {
+            mp.setAudioAttributes(
+                AudioAttributes.Builder()
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                    .setUsage(AudioAttributes.USAGE_MEDIA)
+                    .build()
+            )
+            mp.setDataSource(file.absolutePath)
+            mp.setOnPreparedListener { it.start() }
+            mp.setOnCompletionListener { m ->
+                m.release()
+                if (player === m) player = null
+            }
+            mp.setOnErrorListener { m, _, _ ->
+                file.delete() // don't keep a broken cached file
+                m.release()
+                if (player === m) player = null
+                true
+            }
+            player = mp
+            mp.prepareAsync()
+        } catch (e: Exception) {
+            mp.release()
+            player = null
+            throw e
+        }
+    }
+
+    private fun releasePlayer() {
+        player?.let {
+            try {
+                it.stop()
+            } catch (e: Exception) {
+                // not started yet
+            }
+            it.release()
+        }
+        player = null
+    }
+
+    private fun trimCache(dir: File) {
+        val files = dir.listFiles() ?: return
+        if (files.size <= 200) return
+        files.sortedBy { it.lastModified() }.take(files.size - 150).forEach { it.delete() }
+    }
+
+    private fun sha1(s: String): String =
+        MessageDigest.getInstance("SHA-1").digest(s.toByteArray(Charsets.UTF_8))
+            .joinToString("") { "%02x".format(it) }
+
+    // ---------- local ----------
+
+    private fun speakLocal(text: String, lang: Lang) {
         if (!ready) {
             toast("Voice engine is not ready yet")
             return
@@ -27,7 +188,13 @@ class Speaker(context: Context) {
         tts.speak(text.take(TextToSpeech.getMaxSpeechInputLength()), TextToSpeech.QUEUE_FLUSH, null, "ctx")
     }
 
+    fun stop() {
+        releasePlayer()
+        tts.stop()
+    }
+
     fun shutdown() {
+        releasePlayer()
         tts.stop()
         tts.shutdown()
     }

@@ -23,6 +23,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Card
 import androidx.compose.material3.DropdownMenu
@@ -61,18 +62,44 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun MainScreen(vm: MainViewModel = viewModel()) {
+fun MainScreen(
+    vm: MainViewModel = viewModel(),
+    onOpenSettings: () -> Unit = {},
+    onOpenAbout: () -> Unit = {},
+) {
     val focus = LocalFocusManager.current
 
-    Scaffold(topBar = { TopAppBar(title = { Text("Context Lite") }) }) { pad ->
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text("Context Lite") },
+                actions = {
+                    var menuOpen by remember { mutableStateOf(false) }
+                    IconButton(onClick = { menuOpen = true }) {
+                        Icon(Icons.Default.MoreVert, "More options")
+                    }
+                    DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                        DropdownMenuItem(text = { Text("Settings") }, onClick = {
+                            menuOpen = false
+                            onOpenSettings()
+                        })
+                        DropdownMenuItem(text = { Text("About") }, onClick = {
+                            menuOpen = false
+                            onOpenAbout()
+                        })
+                    }
+                },
+            )
+        }
+    ) { pad ->
         Column(Modifier.padding(pad).fillMaxSize()) {
             Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    LangDropdown(vm.src, { vm.src = it }, Modifier.weight(1f))
+                    LangDropdown(vm.src, { vm.setSrc(it) }, Modifier.weight(1f))
                     IconButton(onClick = vm::swap) {
                         Icon(painterResource(R.drawable.ic_swap), "Swap languages")
                     }
-                    LangDropdown(vm.trg, { vm.trg = it }, Modifier.weight(1f))
+                    LangDropdown(vm.trg, { vm.setTrg(it) }, Modifier.weight(1f))
                 }
                 Spacer(Modifier.height(12.dp))
                 OutlinedTextField(

@@ -11,11 +11,19 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 class MainViewModel(app: Application) : AndroidViewModel(app) {
+    private val prefs = Prefs(app)
     private val repo = ReversoRepository(app)
     private val speaker = Speaker(app)
 
-    var src by mutableStateOf(LANGS.first { it.code == "en" })
-    var trg by mutableStateOf(LANGS.first { it.code == "fr" })
+    // Languages are restored from the last session.
+    var src by mutableStateOf(LANGS.firstOrNull { it.code == prefs.srcCode } ?: LANGS.first { it.code == "en" })
+        private set
+    var trg by mutableStateOf(LANGS.firstOrNull { it.code == prefs.trgCode } ?: LANGS.first { it.code == "fr" })
+        private set
+
+    var onlineVoice by mutableStateOf(prefs.onlineVoice)
+        private set
+
     var query by mutableStateOf("")
     var loading by mutableStateOf(false)
     var error by mutableStateOf<String?>(null)
@@ -27,12 +35,29 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     var resultTrg by mutableStateOf(trg)
 
     private var job: Job? = null
+    private var speakJob: Job? = null
     private var counter = 0
 
+    fun setSrc(l: Lang) {
+        src = l
+        prefs.srcCode = l.code
+    }
+
+    fun setTrg(l: Lang) {
+        trg = l
+        prefs.trgCode = l.code
+    }
+
     fun swap() {
-        val t = src
-        src = trg
-        trg = t
+        val s = src
+        val t = trg
+        setSrc(t)
+        setTrg(s)
+    }
+
+    fun setOnlineVoice(on: Boolean) {
+        onlineVoice = on
+        prefs.onlineVoice = on
     }
 
     fun clear() {
@@ -85,7 +110,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         search()
     }
 
-    fun speak(text: String, lang: Lang) = speaker.speak(text, lang)
+    fun speak(text: String, lang: Lang) {
+        speakJob?.cancel()
+        speakJob = viewModelScope.launch { speaker.speak(text, lang, onlineVoice) }
+    }
 
     override fun onCleared() {
         speaker.shutdown()
