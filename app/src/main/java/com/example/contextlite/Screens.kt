@@ -37,7 +37,7 @@ fun AppRoot(vm: MainViewModel = viewModel()) {
     when (screen) {
         "settings" -> SettingsScreen(
             onlineVoice = vm.onlineVoice,
-            onOnlineVoiceChange = { vm.setOnlineVoice(it) },
+            onOnlineVoiceChange = { vm.updateOnlineVoice(it) },
             onBack = { screen = "main" },
         )
         "about" -> AboutScreen(onBack = { screen = "main" })

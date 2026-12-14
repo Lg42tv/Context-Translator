@@ -38,12 +38,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private var speakJob: Job? = null
     private var counter = 0
 
-    fun setSrc(l: Lang) {
+    fun updateSrc(l: Lang) {
         src = l
         prefs.srcCode = l.code
     }
 
-    fun setTrg(l: Lang) {
+    fun updateTrg(l: Lang) {
         trg = l
         prefs.trgCode = l.code
     }
@@ -51,11 +51,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun swap() {
         val s = src
         val t = trg
-        setSrc(t)
-        setTrg(s)
+        updateSrc(t)
+        updateTrg(s)
     }
 
-    fun setOnlineVoice(on: Boolean) {
+    fun updateOnlineVoice(on: Boolean) {
         onlineVoice = on
         prefs.onlineVoice = on
     }

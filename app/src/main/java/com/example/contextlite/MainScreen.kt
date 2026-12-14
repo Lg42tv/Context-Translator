@@ -95,11 +95,11 @@ fun MainScreen(
         Column(Modifier.padding(pad).fillMaxSize()) {
             Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    LangDropdown(vm.src, { vm.setSrc(it) }, Modifier.weight(1f))
+                    LangDropdown(vm.src, { vm.updateSrc(it) }, Modifier.weight(1f))
                     IconButton(onClick = vm::swap) {
                         Icon(painterResource(R.drawable.ic_swap), "Swap languages")
                     }
-                    LangDropdown(vm.trg, { vm.setTrg(it) }, Modifier.weight(1f))
+                    LangDropdown(vm.trg, { vm.updateTrg(it) }, Modifier.weight(1f))
                 }
                 Spacer(Modifier.height(12.dp))
                 OutlinedTextField(
