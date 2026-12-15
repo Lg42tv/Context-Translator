@@ -49,4 +49,11 @@ class Prefs(context: Context) {
         set(v) {
             sp.edit().putBoolean("expressions_open", v).apply()
         }
+
+    /** ACCENT_US or ACCENT_UK, used for English pronunciation */
+    var englishAccent: String
+        get() = sp.getString("english_accent", ACCENT_US) ?: ACCENT_US
+        set(v) {
+            sp.edit().putString("english_accent", v).apply()
+        }
 }

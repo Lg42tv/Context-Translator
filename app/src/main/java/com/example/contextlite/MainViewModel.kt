@@ -23,6 +23,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     var onlineVoice by mutableStateOf(prefs.onlineVoice)
         private set
+    var englishAccent by mutableStateOf(prefs.englishAccent)
+        private set
 
     // Appearance + section states are restored from the last session.
     var themeMode by mutableStateOf(prefs.themeMode)
@@ -68,6 +70,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun updateOnlineVoice(on: Boolean) {
         onlineVoice = on
         prefs.onlineVoice = on
+    }
+
+    fun updateEnglishAccent(accent: String) {
+        englishAccent = accent
+        prefs.englishAccent = accent
     }
 
     fun updateThemeMode(mode: String) {
@@ -140,9 +147,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         search()
     }
 
-    fun speak(text: String, lang: Lang) {
+    /** accent = null uses the accent chosen in Settings (only matters for English). */
+    fun speak(text: String, lang: Lang, accent: String? = null) {
+        val a = accent ?: englishAccent
         speakJob?.cancel()
-        speakJob = viewModelScope.launch { speaker.speak(text, lang, onlineVoice) }
+        speakJob = viewModelScope.launch { speaker.speak(text, lang, onlineVoice, a) }
     }
 
     override fun onCleared() {

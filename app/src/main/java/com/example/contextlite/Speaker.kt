@@ -40,6 +40,13 @@ private val ONLINE_VOICES = mapOf(
     // No online voice on the site for: ca, da, th, vi -> phone voice is used.
 )
 
+const val ACCENT_US = "us"
+const val ACCENT_UK = "uk"
+
+/** Voice for a language; English has two (the site's en-US = Laura22k, en-UK = Rachel22k). */
+private fun voiceFor(code: String, accent: String): String? =
+    if (code == "en" && accent == ACCENT_UK) "Rachel22k" else ONLINE_VOICES[code]
+
 private const val VOICE_URL = "https://voice.reverso.net/RestPronunciation.svc"
 private const val UA =
     "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) " +
@@ -61,10 +68,10 @@ class Speaker(context: Context) {
         .build()
     private var player: MediaPlayer? = null
 
-    suspend fun speak(text: String, lang: Lang, online: Boolean) {
+    suspend fun speak(text: String, lang: Lang, online: Boolean, accent: String) {
         if (text.isBlank()) return
         stop()
-        val voice = ONLINE_VOICES[lang.code]
+        val voice = voiceFor(lang.code, accent)
         if (online && voice != null) {
             try {
                 val file = fetchAudio(text, voice, lang.code)
@@ -76,7 +83,7 @@ class Speaker(context: Context) {
                 toast("Online voice unavailable, using phone voice")
             }
         }
-        speakLocal(text, lang)
+        speakLocal(text, lang, accent)
     }
 
     // ---------- online ----------
@@ -175,12 +182,13 @@ class Speaker(context: Context) {
 
     // ---------- local ----------
 
-    private fun speakLocal(text: String, lang: Lang) {
+    private fun speakLocal(text: String, lang: Lang, accent: String) {
         if (!ready) {
             toast("Voice engine is not ready yet")
             return
         }
-        val res = tts.setLanguage(Locale.forLanguageTag(lang.code))
+        val tag = if (lang.code == "en") (if (accent == ACCENT_UK) "en-GB" else "en-US") else lang.code
+        val res = tts.setLanguage(Locale.forLanguageTag(tag))
         if (res == TextToSpeech.LANG_MISSING_DATA || res == TextToSpeech.LANG_NOT_SUPPORTED) {
             toast("No ${lang.name} voice installed (Settings > Text-to-speech)")
             return

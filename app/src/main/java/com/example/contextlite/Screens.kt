@@ -77,6 +77,8 @@ fun AppRoot(vm: MainViewModel = viewModel()) {
             "settings" -> SettingsScreen(
                 onlineVoice = vm.onlineVoice,
                 onOnlineVoiceChange = { vm.updateOnlineVoice(it) },
+                englishAccent = vm.englishAccent,
+                onEnglishAccentChange = { vm.updateEnglishAccent(it) },
                 themeMode = vm.themeMode,
                 onThemeModeChange = { vm.updateThemeMode(it) },
                 paletteId = vm.paletteId,
@@ -98,6 +100,8 @@ fun AppRoot(vm: MainViewModel = viewModel()) {
 fun SettingsScreen(
     onlineVoice: Boolean,
     onOnlineVoiceChange: (Boolean) -> Unit,
+    englishAccent: String,
+    onEnglishAccentChange: (String) -> Unit,
     themeMode: String,
     onThemeModeChange: (String) -> Unit,
     paletteId: String,
@@ -109,9 +113,10 @@ fun SettingsScreen(
     val dynamicOk = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
     // Without Material You support the "dynamic" choice falls back to the first palette.
     val effectiveId = if (paletteId == PALETTE_DYNAMIC && !dynamicOk) PALETTES.first().id else paletteId
-    val paletteName = when {
-        effectiveId == PALETTE_DYNAMIC -> "Dynamic (from your wallpaper)"
-        else -> PALETTES.firstOrNull { it.id == effectiveId }?.name ?: PALETTES.first().name
+    val paletteName = if (effectiveId == PALETTE_DYNAMIC) {
+        "Dynamic (from your wallpaper)"
+    } else {
+        PALETTES.firstOrNull { it.id == effectiveId }?.name ?: PALETTES.first().name
     }
 
     Scaffold(
@@ -134,9 +139,10 @@ fun SettingsScreen(
         ) {
             // ---------- Appearance ----------
             SectionTitle("Appearance")
-            ThemeOption("System default", themeMode == THEME_SYSTEM) { onThemeModeChange(THEME_SYSTEM) }
-            ThemeOption("Light", themeMode == THEME_LIGHT) { onThemeModeChange(THEME_LIGHT) }
-            ThemeOption("Dark", themeMode == THEME_DARK) { onThemeModeChange(THEME_DARK) }
+            OptionRow("System default", themeMode == THEME_SYSTEM) { onThemeModeChange(THEME_SYSTEM) }
+            OptionRow("Light", themeMode == THEME_LIGHT) { onThemeModeChange(THEME_LIGHT) }
+            OptionRow("Dark", themeMode == THEME_DARK) { onThemeModeChange(THEME_DARK) }
+            OptionRow("High contrast dark", themeMode == THEME_DARK_HC) { onThemeModeChange(THEME_DARK_HC) }
 
             Spacer(Modifier.height(16.dp))
             Text("Color palette", style = MaterialTheme.typography.titleSmall)
@@ -147,14 +153,14 @@ fun SettingsScreen(
             ) {
                 if (dynamicOk) {
                     PaletteCircle(
-                        color = colorSchemeFor(PALETTE_DYNAMIC, dark, ctx).primary,
+                        color = paletteSwatch(PALETTE_DYNAMIC, dark, ctx),
                         selected = effectiveId == PALETTE_DYNAMIC,
                         onClick = { onPaletteChange(PALETTE_DYNAMIC) },
                     )
                 }
                 PALETTES.forEach { p ->
                     PaletteCircle(
-                        color = colorSchemeFor(p.id, dark, ctx).primary,
+                        color = paletteSwatch(p.id, dark, ctx),
                         selected = effectiveId == p.id,
                         onClick = { onPaletteChange(p.id) },
                     )
@@ -164,6 +170,12 @@ fun SettingsScreen(
             Text(
                 paletteName,
                 style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.primary,
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                "Palettes are generated with Google's Material 3 color algorithm (HCT).",
+                style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
 
@@ -211,6 +223,18 @@ fun SettingsScreen(
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+
+            Spacer(Modifier.height(16.dp))
+            Text("English accent", style = MaterialTheme.typography.titleSmall)
+            OptionRow("American English", englishAccent != ACCENT_UK) { onEnglishAccentChange(ACCENT_US) }
+            OptionRow("British English", englishAccent == ACCENT_UK) { onEnglishAccentChange(ACCENT_UK) }
+            Spacer(Modifier.height(4.dp))
+            Text(
+                "Used for English words and sentences. When you search from English, the word also " +
+                    "gets separate US and UK buttons.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }
@@ -226,7 +250,7 @@ private fun SectionTitle(text: String) {
 }
 
 @Composable
-private fun ThemeOption(label: String, selected: Boolean, onClick: () -> Unit) {
+private fun OptionRow(label: String, selected: Boolean, onClick: () -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()

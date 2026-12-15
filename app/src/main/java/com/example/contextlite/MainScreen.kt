@@ -74,7 +74,7 @@ fun MainScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Context Lite") },
+                title = { Text("Context Translator") },
                 actions = {
                     var menuOpen by remember { mutableStateOf(false) }
                     IconButton(onClick = { menuOpen = true }) {
@@ -201,7 +201,14 @@ fun Results(vm: MainViewModel, r: SearchResult) {
                         )
                     }
                 }
-                SpeakButton { vm.speak(vm.resultQuery, vm.resultSrc) }
+                if (vm.resultSrc.code == "en") {
+                    // Like the site: separate American and British pronunciation buttons.
+                    AccentButton("US") { vm.speak(vm.resultQuery, vm.resultSrc, ACCENT_US) }
+                    Spacer(Modifier.size(6.dp))
+                    AccentButton("UK") { vm.speak(vm.resultQuery, vm.resultSrc, ACCENT_UK) }
+                } else {
+                    SpeakButton { vm.speak(vm.resultQuery, vm.resultSrc) }
+                }
             }
         }
 
@@ -327,6 +334,25 @@ private fun SectionHeader(title: String, count: Int, expanded: Boolean, onToggle
             contentDescription = if (expanded) "Collapse" else "Expand",
             modifier = Modifier.rotate(if (expanded) 180f else 0f),
         )
+    }
+}
+
+@Composable
+private fun AccentButton(label: String, onClick: () -> Unit) {
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(50),
+        color = MaterialTheme.colorScheme.secondaryContainer,
+        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+    ) {
+        Row(
+            Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(painterResource(R.drawable.ic_volume), contentDescription = null, modifier = Modifier.size(16.dp))
+            Spacer(Modifier.size(4.dp))
+            Text(label, style = MaterialTheme.typography.labelMedium)
+        }
     }
 }
 
