@@ -24,6 +24,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     var onlineVoice by mutableStateOf(prefs.onlineVoice)
         private set
 
+    // Appearance + section states are restored from the last session.
+    var themeMode by mutableStateOf(prefs.themeMode)
+        private set
+    var paletteId by mutableStateOf(prefs.paletteId)
+        private set
+    var examplesOpen by mutableStateOf(prefs.examplesOpen)
+        private set
+    var expressionsOpen by mutableStateOf(prefs.expressionsOpen)
+        private set
+
     var query by mutableStateOf("")
     var loading by mutableStateOf(false)
     var error by mutableStateOf<String?>(null)
@@ -58,6 +68,26 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun updateOnlineVoice(on: Boolean) {
         onlineVoice = on
         prefs.onlineVoice = on
+    }
+
+    fun updateThemeMode(mode: String) {
+        themeMode = mode
+        prefs.themeMode = mode
+    }
+
+    fun updatePalette(id: String) {
+        paletteId = id
+        prefs.paletteId = id
+    }
+
+    fun toggleExamples() {
+        examplesOpen = !examplesOpen
+        prefs.examplesOpen = examplesOpen
+    }
+
+    fun toggleExpressions() {
+        expressionsOpen = !expressionsOpen
+        prefs.expressionsOpen = expressionsOpen
     }
 
     fun clear() {

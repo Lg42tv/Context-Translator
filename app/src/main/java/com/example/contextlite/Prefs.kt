@@ -23,4 +23,30 @@ class Prefs(context: Context) {
         set(v) {
             sp.edit().putBoolean("online_voice", v).apply()
         }
+
+    /** THEME_SYSTEM / THEME_LIGHT / THEME_DARK */
+    var themeMode: String
+        get() = sp.getString("theme_mode", THEME_SYSTEM) ?: THEME_SYSTEM
+        set(v) {
+            sp.edit().putString("theme_mode", v).apply()
+        }
+
+    /** PALETTE_DYNAMIC or one of PALETTES ids */
+    var paletteId: String
+        get() = sp.getString("palette", PALETTE_DYNAMIC) ?: PALETTE_DYNAMIC
+        set(v) {
+            sp.edit().putString("palette", v).apply()
+        }
+
+    var examplesOpen: Boolean
+        get() = sp.getBoolean("examples_open", true)
+        set(v) {
+            sp.edit().putBoolean("examples_open", v).apply()
+        }
+
+    var expressionsOpen: Boolean
+        get() = sp.getBoolean("expressions_open", true)
+        set(v) {
+            sp.edit().putBoolean("expressions_open", v).apply()
+        }
 }

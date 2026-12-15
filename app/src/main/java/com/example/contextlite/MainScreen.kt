@@ -49,6 +49,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.AnnotatedString
@@ -172,8 +174,6 @@ fun LangDropdown(selected: Lang, onSelect: (Lang) -> Unit, modifier: Modifier = 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun Results(vm: MainViewModel, r: SearchResult) {
-    var examplesOpen by rememberSaveable(r) { mutableStateOf(true) }
-    var expressionsOpen by rememberSaveable(r) { mutableStateOf(true) }
     var posFilter by rememberSaveable(r) { mutableStateOf(-1) } // -1 = all
 
     val posByIndex = r.posFilters.associateBy { it.index }
@@ -247,12 +247,12 @@ fun Results(vm: MainViewModel, r: SearchResult) {
             }
         }
 
-        // Examples (collapsible)
+        // Examples (collapsible, state is saved)
         if (r.examples.isNotEmpty()) {
             item {
-                SectionHeader("Examples", r.examples.size, examplesOpen) { examplesOpen = !examplesOpen }
+                SectionHeader("Examples", r.examples.size, vm.examplesOpen) { vm.toggleExamples() }
             }
-            if (examplesOpen) {
+            if (vm.examplesOpen) {
                 items(r.examples) { ex ->
                     Card(Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(start = 12.dp, top = 8.dp, bottom = 8.dp, end = 4.dp)) {
@@ -279,29 +279,31 @@ fun Results(vm: MainViewModel, r: SearchResult) {
             }
         }
 
-        // Expressions (collapsible)
+        // Expressions (collapsible, state is saved), same card look as the examples
         if (r.expressions.isNotEmpty()) {
             item {
-                SectionHeader("Expressions", r.expressions.size, expressionsOpen) {
-                    expressionsOpen = !expressionsOpen
+                SectionHeader("Expressions", r.expressions.size, vm.expressionsOpen) {
+                    vm.toggleExpressions()
                 }
             }
-            if (expressionsOpen) {
+            if (vm.expressionsOpen) {
                 items(r.expressions) { e ->
-                    Column(
-                        Modifier
-                            .fillMaxWidth()
-                            .clickable { vm.openExpression(e.phrase) }
-                            .padding(vertical = 4.dp)
-                    ) {
-                        Text(e.phrase, fontWeight = FontWeight.Medium)
-                        Text(e.translation, color = MaterialTheme.colorScheme.primary)
-                        e.example?.let {
-                            Text(
-                                it,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
+                    Card(Modifier.fillMaxWidth()) {
+                        Column(
+                            Modifier
+                                .fillMaxWidth()
+                                .clickable { vm.openExpression(e.phrase) }
+                                .padding(12.dp)
+                        ) {
+                            Text(e.phrase, fontWeight = FontWeight.Medium)
+                            Text(e.translation, color = MaterialTheme.colorScheme.primary)
+                            e.example?.let {
+                                Text(
+                                    it,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
                         }
                     }
                 }
@@ -337,11 +339,15 @@ private fun SpeakButton(onClick: () -> Unit) {
 
 @Composable
 private fun ColorChip(label: String, color: Color, filled: Boolean, outlined: Boolean, onClick: () -> Unit) {
+    // Tinted background in the part-of-speech color; text is a darker/lighter shade so it stays
+    // readable (matters most for yellow) in both light and dark themes.
+    val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    val textColor = if (isDark) lerp(color, Color.White, 0.25f) else lerp(color, Color.Black, 0.40f)
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(50),
-        color = if (filled) color.copy(alpha = 0.22f) else Color.Transparent,
-        contentColor = color,
+        color = if (filled) color.copy(alpha = 0.25f) else Color.Transparent,
+        contentColor = textColor,
         border = if (outlined) BorderStroke(1.dp, color) else null,
     ) {
         Text(
@@ -352,16 +358,16 @@ private fun ColorChip(label: String, color: Color, filled: Boolean, outlined: Bo
     }
 }
 
-/** Approximation of the site's part-of-speech colors (the CSS wasn't available). */
+/** noun = blue, verb = pink, adjective = yellow, adverb = green; the rest get their own colors. */
 private fun posColor(key: String): Color = when {
     key == "n" || key.startsWith("noun") -> Color(0xFF1E6FD9)
-    key == "v" || key.startsWith("verb") -> Color(0xFFD9534F)
-    key.startsWith("adj") -> Color(0xFF2E9D5B)
-    key.startsWith("adv") -> Color(0xFF8E44AD)
-    key.startsWith("prep") -> Color(0xFFE67E22)
-    key.startsWith("pron") -> Color(0xFF00897B)
-    key.startsWith("conj") -> Color(0xFFC2185B)
-    key.startsWith("interj") -> Color(0xFF6D4C41)
+    key == "v" || key.startsWith("verb") -> Color(0xFFEC407A)
+    key.startsWith("adj") -> Color(0xFFFBC02D)
+    key.startsWith("adv") -> Color(0xFF43A047)
+    key.startsWith("prep") -> Color(0xFFFF7043)
+    key.startsWith("pron") -> Color(0xFF00ACC1)
+    key.startsWith("conj") -> Color(0xFF8E44AD)
+    key.startsWith("interj") -> Color(0xFF8D6E63)
     else -> Color(0xFF7F8C8D)
 }
 
