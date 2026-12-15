@@ -4,6 +4,11 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
+// Release signing: used when the CI (or your shell) provides these environment variables,
+// otherwise the release APK falls back to the debug key so local builds keep working.
+val keystorePath: String? = System.getenv("KEYSTORE_PATH")
+val hasKeystore = !keystorePath.isNullOrEmpty() && File(keystorePath.orEmpty()).exists()
+
 android {
     namespace = "com.example.contextlite"
     compileSdk = 34
@@ -16,6 +21,17 @@ android {
         versionName = "1.0"
     }
 
+    signingConfigs {
+        if (hasKeystore) {
+            create("release") {
+                storeFile = File(keystorePath.orEmpty())
+                storePassword = System.getenv("KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("KEY_ALIAS")
+                keyPassword = System.getenv("KEY_PASSWORD")
+            }
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = true
@@ -24,8 +40,11 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
-            // Personal use: sign release with the debug key so the APK is installable.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = if (hasKeystore) {
+                signingConfigs.getByName("release")
+            } else {
+                signingConfigs.getByName("debug")
+            }
         }
     }
 

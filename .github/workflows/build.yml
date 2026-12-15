@@ -30,8 +30,25 @@ jobs:
         with:
           gradle-version: '8.9'
 
+      # Optional: sign the release APK with your own key (see the repository secrets below).
+      - name: Decode signing key (if the secret is set)
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/contexttranslator.jks"
+            echo "KEYSTORE_PATH=$RUNNER_TEMP/contexttranslator.jks" >> "$GITHUB_ENV"
+            echo "Release signing key found."
+          else
+            echo "No signing key secret set; the release APK uses the debug key."
+          fi
+
       # Uses the wrapper if you add one later, otherwise the Gradle installed above.
       - name: Build debug + release APKs
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
           if [ -f ./gradlew ]; then
             chmod +x ./gradlew
