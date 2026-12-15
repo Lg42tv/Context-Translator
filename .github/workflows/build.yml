@@ -60,7 +60,7 @@ jobs:
       - name: Upload APKs
         uses: actions/upload-artifact@v4
         with:
-          name: context-lite-apks
+          name: context-translator-apks
           path: app/build/outputs/apk/**/*.apk
 
       - name: Publish GitHub Release (tags only)

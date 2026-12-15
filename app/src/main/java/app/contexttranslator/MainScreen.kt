@@ -1,4 +1,4 @@
-package com.example.contextlite
+package app.contexttranslator
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable

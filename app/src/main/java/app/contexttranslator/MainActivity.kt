@@ -1,4 +1,4 @@
-package com.example.contextlite
+package app.contexttranslator
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity

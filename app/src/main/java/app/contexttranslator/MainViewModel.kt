@@ -1,4 +1,4 @@
-package com.example.contextlite
+package app.contexttranslator
 
 import android.app.Application
 import androidx.compose.runtime.getValue

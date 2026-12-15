@@ -1,4 +1,4 @@
-package com.example.contextlite
+package app.contexttranslator
 
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Element

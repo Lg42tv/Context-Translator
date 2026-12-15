@@ -12,5 +12,5 @@ dependencyResolutionManagement {
         mavenCentral()
     }
 }
-rootProject.name = "ContextLite"
+rootProject.name = "ContextTranslator"
 include(":app")

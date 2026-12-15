@@ -1,4 +1,4 @@
-package com.example.contextlite
+package app.contexttranslator
 
 data class Lang(val code: String, val name: String) {
     /** Reverso uses lowercase English names in URLs, e.g. english-german. */

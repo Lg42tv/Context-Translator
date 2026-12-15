@@ -18,7 +18,7 @@
  * merged into a single class, limited to the TonalSpot and Neutral schemes, with simplified
  * gamut mapping (chroma is reduced until the color fits sRGB). See THIRD_PARTY_NOTICES.md.
  */
-package com.example.contextlite;
+package app.contexttranslator;
 
 import java.util.Arrays;
 

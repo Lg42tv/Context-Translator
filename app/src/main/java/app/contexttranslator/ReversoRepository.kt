@@ -1,4 +1,4 @@
-package com.example.contextlite
+package app.contexttranslator
 
 import android.annotation.SuppressLint
 import android.content.Context

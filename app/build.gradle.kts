@@ -10,7 +10,7 @@ val keystorePath: String? = System.getenv("KEYSTORE_PATH")
 val hasKeystore = !keystorePath.isNullOrEmpty() && File(keystorePath.orEmpty()).exists()
 
 android {
-    namespace = "com.example.contextlite"
+    namespace = "app.contexttranslator"
     compileSdk = 34
 
     defaultConfig {

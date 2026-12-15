@@ -16,7 +16,7 @@
         android:label="@string/app_name"
         android:supportsRtl="true"
         android:usesCleartextTraffic="false"
-        android:theme="@style/Theme.ContextLite">
+        android:theme="@style/Theme.ContextTranslator">
         <activity
             android:name=".MainActivity"
             android:exported="true"
