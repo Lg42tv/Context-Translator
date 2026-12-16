@@ -36,3 +36,15 @@ val LANGS = listOf(
     Lang("es", "Spanish"), Lang("sv", "Swedish"), Lang("th", "Thai"), Lang("tr", "Turkish"),
     Lang("uk", "Ukrainian"), Lang("vi", "Vietnamese"),
 )
+
+data class HistoryEntry(val query: String, val srcCode: String, val trgCode: String, val time: Long)
+
+/** A language that differs from [l]; used when a saved or chosen pair would be one language twice. */
+fun defaultPartner(l: Lang): Lang = LANGS.first { it.code == (if (l.code == "en") "fr" else "en") }
+
+/** Restores a language pair. The two languages are never the same. */
+fun langPair(srcCode: String, trgCode: String): Pair<Lang, Lang> {
+    val s = LANGS.firstOrNull { it.code == srcCode } ?: LANGS.first { it.code == "en" }
+    val t = LANGS.firstOrNull { it.code == trgCode } ?: LANGS.first { it.code == "fr" }
+    return if (t == s) Pair(s, defaultPartner(s)) else Pair(s, t)
+}

@@ -24,9 +24,13 @@ class Prefs(context: Context) {
             sp.edit().putBoolean("online_voice", v).apply()
         }
 
-    /** THEME_SYSTEM / THEME_LIGHT / THEME_DARK */
+    /** THEME_SYSTEM / THEME_LIGHT / THEME_DARK / THEME_BLACK */
     var themeMode: String
-        get() = sp.getString("theme_mode", THEME_SYSTEM) ?: THEME_SYSTEM
+        get() {
+            val v = sp.getString("theme_mode", THEME_SYSTEM) ?: THEME_SYSTEM
+            // "High contrast dark" was replaced by Black.
+            return if (v == "dark_hc") THEME_BLACK else v
+        }
         set(v) {
             sp.edit().putString("theme_mode", v).apply()
         }

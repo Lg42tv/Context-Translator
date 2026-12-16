@@ -17,7 +17,7 @@ import androidx.compose.ui.platform.LocalContext
 const val THEME_SYSTEM = "system"
 const val THEME_LIGHT = "light"
 const val THEME_DARK = "dark"
-const val THEME_DARK_HC = "dark_hc"
+const val THEME_BLACK = "black"
 const val PALETTE_DYNAMIC = "dynamic"
 
 /** A palette = a seed color run through Google's Material 3 algorithm (see Mcu.java). */
@@ -39,7 +39,7 @@ fun isDarkTheme(themeMode: String): Boolean {
     val system = isSystemInDarkTheme()
     return when (themeMode) {
         THEME_LIGHT -> false
-        THEME_DARK, THEME_DARK_HC -> true
+        THEME_DARK, THEME_BLACK -> true
         else -> system
     }
 }
@@ -47,28 +47,37 @@ fun isDarkTheme(themeMode: String): Boolean {
 @Composable
 fun AppTheme(themeMode: String, paletteId: String, content: @Composable () -> Unit) {
     val dark = isDarkTheme(themeMode)
-    val highContrast = themeMode == THEME_DARK_HC
+    val black = themeMode == THEME_BLACK
     val ctx = LocalContext.current
-    val scheme = remember(paletteId, dark, highContrast) {
-        colorSchemeFor(paletteId, dark, highContrast, ctx)
+    val scheme = remember(paletteId, dark, black) {
+        colorSchemeFor(paletteId, dark, black, ctx)
     }
     MaterialTheme(colorScheme = scheme, content = content)
 }
 
-fun colorSchemeFor(paletteId: String, dark: Boolean, highContrast: Boolean, context: Context): ColorScheme {
-    val contrast = if (highContrast) 1.0 else 0.0
-
+fun colorSchemeFor(paletteId: String, dark: Boolean, black: Boolean, context: Context): ColorScheme {
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && paletteId == PALETTE_DYNAMIC) {
-        if (!highContrast) {
+        if (!black) {
             return if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
         }
-        // Wallpaper colors have no contrast setting, so use their primary color as the seed.
+        // The Black theme needs its own surface colors, so use the wallpaper's primary as the seed.
         val seed = dynamicDarkColorScheme(context).primary.toArgb()
-        return fromMcu(Mcu.scheme(seed, Mcu.STYLE_TONAL_SPOT, true, contrast))
+        return fromMcu(blackSurfaces(Mcu.scheme(seed, Mcu.STYLE_TONAL_SPOT, true, 0.0)))
     }
 
     val p = PALETTES.firstOrNull { it.id == paletteId } ?: PALETTES.first()
-    return fromMcu(Mcu.scheme(p.seed, p.style, dark, contrast))
+    val colors = Mcu.scheme(p.seed, p.style, dark, 0.0)
+    return fromMcu(if (black) blackSurfaces(colors) else colors)
+}
+
+/** AMOLED black: pure black backgrounds, the cards and containers keep their dark palette colors. */
+private fun blackSurfaces(c: IntArray): IntArray {
+    val black = 0xFF000000.toInt()
+    c[Mcu.BACKGROUND] = black
+    c[Mcu.SURFACE] = black
+    c[Mcu.SURFACE_DIM] = black
+    c[Mcu.SURFACE_CONTAINER_LOWEST] = black
+    return c
 }
 
 /** The color shown in the settings picker for a palette. */

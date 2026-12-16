@@ -67,6 +67,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 fun MainScreen(
     vm: MainViewModel = viewModel(),
     onOpenSettings: () -> Unit = {},
+    onOpenHistory: () -> Unit = {},
     onOpenAbout: () -> Unit = {},
 ) {
     val focus = LocalFocusManager.current
@@ -85,6 +86,10 @@ fun MainScreen(
                             menuOpen = false
                             onOpenSettings()
                         })
+                        DropdownMenuItem(text = { Text("History") }, onClick = {
+                            menuOpen = false
+                            onOpenHistory()
+                        })
                         DropdownMenuItem(text = { Text("About") }, onClick = {
                             menuOpen = false
                             onOpenAbout()
@@ -101,7 +106,7 @@ fun MainScreen(
                     IconButton(onClick = vm::swap) {
                         Icon(painterResource(R.drawable.ic_swap), "Swap languages")
                     }
-                    LangDropdown(vm.trg, { vm.updateTrg(it) }, Modifier.weight(1f))
+                    LangDropdown(vm.trg, { vm.updateTrg(it) }, Modifier.weight(1f), exclude = vm.src)
                 }
                 Spacer(Modifier.height(12.dp))
                 OutlinedTextField(
@@ -153,7 +158,12 @@ fun MainScreen(
 }
 
 @Composable
-fun LangDropdown(selected: Lang, onSelect: (Lang) -> Unit, modifier: Modifier = Modifier) {
+fun LangDropdown(
+    selected: Lang,
+    onSelect: (Lang) -> Unit,
+    modifier: Modifier = Modifier,
+    exclude: Lang? = null, // a language that must not be offered (the other box's choice)
+) {
     var open by remember { mutableStateOf(false) }
     Box(modifier) {
         OutlinedButton(onClick = { open = true }, modifier = Modifier.fillMaxWidth()) {
@@ -161,7 +171,7 @@ fun LangDropdown(selected: Lang, onSelect: (Lang) -> Unit, modifier: Modifier = 
             Icon(Icons.Default.ArrowDropDown, contentDescription = null)
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            LANGS.forEach { l ->
+            LANGS.filter { it != exclude }.forEach { l ->
                 DropdownMenuItem(text = { Text(l.name) }, onClick = {
                     onSelect(l)
                     open = false
@@ -364,7 +374,7 @@ private fun SpeakButton(onClick: () -> Unit) {
 }
 
 @Composable
-private fun ColorChip(label: String, color: Color, filled: Boolean, outlined: Boolean, onClick: () -> Unit) {
+internal fun ColorChip(label: String, color: Color, filled: Boolean, outlined: Boolean, onClick: () -> Unit) {
     // Tinted background in the part-of-speech color; text is a darker/lighter shade so it stays
     // readable (matters most for yellow) in both light and dark themes.
     val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
@@ -385,7 +395,7 @@ private fun ColorChip(label: String, color: Color, filled: Boolean, outlined: Bo
 }
 
 /** noun = blue, verb = pink, adjective = yellow, adverb = green; the rest get their own colors. */
-private fun posColor(key: String): Color = when {
+internal fun posColor(key: String): Color = when {
     key == "n" || key.startsWith("noun") -> Color(0xFF1E6FD9)
     key == "v" || key.startsWith("verb") -> Color(0xFFEC407A)
     key.startsWith("adj") -> Color(0xFFFBC02D)

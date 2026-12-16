@@ -12,13 +12,15 @@ import kotlinx.coroutines.launch
 
 class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val prefs = Prefs(app)
+    private val history = HistoryStore(app)
     private val repo = ReversoRepository(app)
     private val speaker = Speaker(app)
+    private val initialPair = langPair(prefs.srcCode, prefs.trgCode)
 
-    // Languages are restored from the last session.
-    var src by mutableStateOf(LANGS.firstOrNull { it.code == prefs.srcCode } ?: LANGS.first { it.code == "en" })
+    // Languages are restored from the last session (and are never the same language twice).
+    var src by mutableStateOf(initialPair.first)
         private set
-    var trg by mutableStateOf(LANGS.firstOrNull { it.code == prefs.trgCode } ?: LANGS.first { it.code == "fr" })
+    var trg by mutableStateOf(initialPair.second)
         private set
 
     var onlineVoice by mutableStateOf(prefs.onlineVoice)
@@ -36,6 +38,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     var expressionsOpen by mutableStateOf(prefs.expressionsOpen)
         private set
 
+    var historyItems by mutableStateOf(history.load())
+        private set
+
     var query by mutableStateOf("")
     var loading by mutableStateOf(false)
     var error by mutableStateOf<String?>(null)
@@ -50,12 +55,23 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private var speakJob: Job? = null
     private var counter = 0
 
+    /** Picking the language that the other box already has swaps the two, so they never match. */
     fun updateSrc(l: Lang) {
+        val oldSrc = src
+        if (l == trg) {
+            trg = oldSrc
+            prefs.trgCode = oldSrc.code
+        }
         src = l
         prefs.srcCode = l.code
     }
 
     fun updateTrg(l: Lang) {
+        val oldTrg = trg
+        if (l == src) {
+            src = oldTrg
+            prefs.srcCode = oldTrg.code
+        }
         trg = l
         prefs.trgCode = l.code
     }
@@ -63,18 +79,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun swap() {
         val s = src
         val t = trg
-        updateSrc(t)
-        updateTrg(s)
+        src = t
+        trg = s
+        prefs.srcCode = t.code
+        prefs.trgCode = s.code
     }
 
     fun updateOnlineVoice(on: Boolean) {
         onlineVoice = on
         prefs.onlineVoice = on
-    }
-
-    fun updateEnglishAccent(accent: String) {
-        englishAccent = accent
-        prefs.englishAccent = accent
     }
 
     fun updateThemeMode(mode: String) {
@@ -120,6 +133,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     resultQuery = q
                     resultSrc = s
                     resultTrg = t
+                    if (!r.isEmpty) historyItems = history.add(q, s.code, t.code)
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -147,8 +161,40 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         search()
     }
 
-    /** accent = null uses the accent chosen in Settings (only matters for English). */
+    /** Used by history items and by the text-selection popup: search [text] with a given pair. */
+    fun openExternal(text: String, srcCode: String?, trgCode: String?) {
+        val pair = langPair(srcCode ?: src.code, trgCode ?: trg.code)
+        src = pair.first
+        trg = pair.second
+        prefs.srcCode = pair.first.code
+        prefs.trgCode = pair.second.code
+        query = text
+        search()
+    }
+
+    fun openHistory(entry: HistoryEntry) = openExternal(entry.query, entry.srcCode, entry.trgCode)
+
+    /** Entries can also be added by the popup, so reload before showing the list. */
+    fun refreshHistory() {
+        historyItems = history.load()
+    }
+
+    fun removeHistory(entry: HistoryEntry) {
+        historyItems = history.remove(entry)
+    }
+
+    fun clearHistory() {
+        history.clear()
+        historyItems = emptyList()
+    }
+
+    /** accent = null uses the remembered accent (only matters for English). */
     fun speak(text: String, lang: Lang, accent: String? = null) {
+        if (accent != null) {
+            // Tapping the US / UK button also decides which accent English examples use.
+            englishAccent = accent
+            prefs.englishAccent = accent
+        }
         val a = accent ?: englishAccent
         speakJob?.cancel()
         speakJob = viewModelScope.launch { speaker.speak(text, lang, onlineVoice, a) }

@@ -1,3 +1,12 @@
 <resources>
     <style name="Theme.ContextTranslator" parent="android:Theme.Material.Light.NoActionBar" />
+
+    <!-- Transparent window for the text-selection popup; the card and dark scrim are drawn by Compose. -->
+    <style name="Theme.ContextTranslator.Popup">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowContentOverlay">@null</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:backgroundDimEnabled">false</item>
+    </style>
 </resources>

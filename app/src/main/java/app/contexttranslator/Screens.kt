@@ -1,5 +1,6 @@
 package app.contexttranslator
 
+import android.content.Intent
 import android.os.Build
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -15,16 +16,21 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -33,9 +39,11 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -46,14 +54,23 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 
 private val NAV_LIGHT_SCRIM = android.graphics.Color.argb(0xe6, 0xFF, 0xFF, 0xFF)
 private val NAV_DARK_SCRIM = android.graphics.Color.argb(0x80, 0x1b, 0x1b, 0x1b)
 
+/**
+ * [incoming] is the intent that started (or re-opened) the app. When it carries a query, e.g. from
+ * the text-selection popup, that query is searched; [onIncomingHandled] clears it afterwards.
+ */
 @Composable
-fun AppRoot(vm: MainViewModel = viewModel()) {
+fun AppRoot(
+    incoming: Intent? = null,
+    onIncomingHandled: () -> Unit = {},
+    vm: MainViewModel = viewModel(),
+) {
     val dark = isDarkTheme(vm.themeMode)
     val activity = LocalContext.current as? ComponentActivity
 
@@ -72,26 +89,137 @@ fun AppRoot(vm: MainViewModel = viewModel()) {
     var screen by rememberSaveable { mutableStateOf("main") }
     BackHandler(enabled = screen != "main") { screen = "main" }
 
+    LaunchedEffect(incoming) {
+        if (incoming != null) {
+            val q = incoming.getStringExtra(EXTRA_QUERY)
+            if (!q.isNullOrBlank()) {
+                vm.openExternal(q, incoming.getStringExtra(EXTRA_SRC), incoming.getStringExtra(EXTRA_TRG))
+                screen = "main"
+            }
+            onIncomingHandled()
+        }
+    }
+
     AppTheme(themeMode = vm.themeMode, paletteId = vm.paletteId) {
         when (screen) {
             "settings" -> SettingsScreen(
                 onlineVoice = vm.onlineVoice,
                 onOnlineVoiceChange = { vm.updateOnlineVoice(it) },
-                englishAccent = vm.englishAccent,
-                onEnglishAccentChange = { vm.updateEnglishAccent(it) },
                 themeMode = vm.themeMode,
                 onThemeModeChange = { vm.updateThemeMode(it) },
                 paletteId = vm.paletteId,
                 onPaletteChange = { vm.updatePalette(it) },
                 onBack = { screen = "main" },
             )
+            "history" -> HistoryScreen(
+                entries = vm.historyItems,
+                onOpen = {
+                    vm.openHistory(it)
+                    screen = "main"
+                },
+                onDelete = { vm.removeHistory(it) },
+                onClearAll = { vm.clearHistory() },
+                onBack = { screen = "main" },
+            )
             "about" -> AboutScreen(onBack = { screen = "main" })
             else -> MainScreen(
                 vm = vm,
                 onOpenSettings = { screen = "settings" },
+                onOpenHistory = {
+                    vm.refreshHistory()
+                    screen = "history"
+                },
                 onOpenAbout = { screen = "about" },
             )
         }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun HistoryScreen(
+    entries: List<HistoryEntry>,
+    onOpen: (HistoryEntry) -> Unit,
+    onDelete: (HistoryEntry) -> Unit,
+    onClearAll: () -> Unit,
+    onBack: () -> Unit,
+) {
+    var confirmClear by rememberSaveable { mutableStateOf(false) }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text("History") },
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back")
+                    }
+                },
+                actions = {
+                    if (entries.isNotEmpty()) {
+                        TextButton(onClick = { confirmClear = true }) { Text("Clear all") }
+                    }
+                },
+            )
+        }
+    ) { pad ->
+        if (entries.isEmpty()) {
+            Box(Modifier.padding(pad).fillMaxSize(), contentAlignment = Alignment.Center) {
+                Text(
+                    "No history yet.",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        } else {
+            LazyColumn(Modifier.padding(pad).fillMaxSize()) {
+                items(entries) { e -> HistoryRow(e, onOpen, onDelete) }
+            }
+        }
+    }
+
+    if (confirmClear) {
+        AlertDialog(
+            onDismissRequest = { confirmClear = false },
+            title = { Text("Clear all history?") },
+            text = { Text("This removes every saved search from this device.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmClear = false
+                    onClearAll()
+                }) { Text("Clear all") }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmClear = false }) { Text("Cancel") }
+            },
+        )
+    }
+}
+
+@Composable
+private fun HistoryRow(e: HistoryEntry, onOpen: (HistoryEntry) -> Unit, onDelete: (HistoryEntry) -> Unit) {
+    val srcName = LANGS.firstOrNull { it.code == e.srcCode }?.name ?: e.srcCode
+    val trgName = LANGS.firstOrNull { it.code == e.trgCode }?.name ?: e.trgCode
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clickable { onOpen(e) }
+            .padding(start = 16.dp, top = 4.dp, bottom = 4.dp, end = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(
+                e.query,
+                style = MaterialTheme.typography.bodyLarge,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                "$srcName \u2192 $trgName",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        IconButton(onClick = { onDelete(e) }) { Icon(Icons.Default.Close, "Remove from history") }
     }
 }
 
@@ -100,8 +228,6 @@ fun AppRoot(vm: MainViewModel = viewModel()) {
 fun SettingsScreen(
     onlineVoice: Boolean,
     onOnlineVoiceChange: (Boolean) -> Unit,
-    englishAccent: String,
-    onEnglishAccentChange: (String) -> Unit,
     themeMode: String,
     onThemeModeChange: (String) -> Unit,
     paletteId: String,
@@ -142,7 +268,13 @@ fun SettingsScreen(
             OptionRow("System default", themeMode == THEME_SYSTEM) { onThemeModeChange(THEME_SYSTEM) }
             OptionRow("Light", themeMode == THEME_LIGHT) { onThemeModeChange(THEME_LIGHT) }
             OptionRow("Dark", themeMode == THEME_DARK) { onThemeModeChange(THEME_DARK) }
-            OptionRow("High contrast dark", themeMode == THEME_DARK_HC) { onThemeModeChange(THEME_DARK_HC) }
+            OptionRow("Black", themeMode == THEME_BLACK) { onThemeModeChange(THEME_BLACK) }
+            Text(
+                "Black uses a pure black background, which saves battery on OLED screens.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = 12.dp),
+            )
 
             Spacer(Modifier.height(16.dp))
             Text("Color palette", style = MaterialTheme.typography.titleSmall)
@@ -221,18 +353,6 @@ fun SettingsScreen(
                 "Languages Reverso has no voice for (Catalan, Danish, Thai, Vietnamese) always use " +
                     "the phone's voice. If the online voice fails, the phone's voice is used as a backup.",
                 style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-
-            Spacer(Modifier.height(16.dp))
-            Text("English accent", style = MaterialTheme.typography.titleSmall)
-            OptionRow("American English", englishAccent != ACCENT_UK) { onEnglishAccentChange(ACCENT_US) }
-            OptionRow("British English", englishAccent == ACCENT_UK) { onEnglishAccentChange(ACCENT_UK) }
-            Spacer(Modifier.height(4.dp))
-            Text(
-                "Used for English words and sentences. When you search from English, the word also " +
-                    "gets separate US and UK buttons.",
-                style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
