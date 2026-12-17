@@ -15,9 +15,10 @@ import java.util.concurrent.TimeUnit
  * affiliated with Merriam-Webster.
  */
 object MerriamWebster {
-    private const val UA =
-        "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) " +
-            "Chrome/124.0.0.0 Mobile Safari/537.36"
+    /** A desktop browser, the same kind of page that was used to write the parser. */
+    const val UA =
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) " +
+            "Chrome/124.0.0.0 Safari/537.36"
 
     private val client = OkHttpClient.Builder()
         .connectTimeout(10, TimeUnit.SECONDS)
@@ -53,7 +54,7 @@ object MerriamWebster {
         if (html.isBlank()) return emptyList()
         val doc = Jsoup.parse(html)
         val items = doc.selectFirst(".prons-entries-list-inline")?.select("a.prons-entry-list-item")
-            ?: doc.select("a.prons-entry-list-item").take(1)
+            ?: doc.select("a.prons-entry-list-item").take(1).ifEmpty { doc.select(".prs .pr, .prs .mw").take(1) }
         return items.mapNotNull { a ->
             // the speaker icon holds a <title> text, and ".l" spans are labels such as "also"
             a.select("svg, .l, .l2").remove()

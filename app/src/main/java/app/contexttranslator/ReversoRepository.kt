@@ -148,21 +148,27 @@ class ReversoRepository(context: Context) {
         val html = try {
             MerriamWebster.fetch(url)
         } catch (e: BlockedException) {
-            webViewGet(url, listOf("prons-entries-list-inline", "hword", "dictionary-entry"))
+            webViewGet(url, listOf("prons-entries-list-inline", "hword", "dictionary-entry"), MerriamWebster.UA)
         }
-        return withContext(Dispatchers.Default) { MerriamWebster.parse(html) }
+        val list = withContext(Dispatchers.Default) { MerriamWebster.parse(html) }
+        // Say why there is nothing, so it is visible in the app instead of silently missing.
+        if (list.isEmpty()) {
+            throw IOException(if (html.isBlank()) "word not found" else "no transcription in page, ${html.length} chars")
+        }
+        return list
     }
 
     private suspend fun webViewGet(
         url: String,
         markers: List<String> = listOf("examples-content", "no-results"),
+        userAgent: String = UA,
     ): String {
         val html = withContext(Dispatchers.Main) {
             withTimeout(30_000) {
                 suspendCancellableCoroutine<String> { cont ->
                     val wv = WebView(appContext)
                     wv.settings.javaScriptEnabled = true
-                    wv.settings.userAgentString = UA
+                    wv.settings.userAgentString = userAgent
                     wv.webViewClient = object : WebViewClient() {
                         override fun onPageFinished(view: WebView, finishedUrl: String?) {
                             view.evaluateJavascript(
