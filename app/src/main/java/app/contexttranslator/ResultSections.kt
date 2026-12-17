@@ -76,9 +76,9 @@ private fun WordHeader(vm: MainViewModel, r: SearchResult) {
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold,
             )
-            r.ipa?.let {
+            r.ipas.forEach {
                 Text(
-                    it,
+                    (if (it.label != null) "${it.label}  " else "") + it.text,
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

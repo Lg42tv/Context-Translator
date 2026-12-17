@@ -17,8 +17,11 @@ data class Example(val src: List<Segment>, val trg: List<Segment>)
 
 data class Expression(val phrase: String, val translation: String, val example: String?)
 
+/** One transcription. [label] is "US" or "UK" when the page says which accent it is. */
+data class Ipa(val label: String?, val text: String)
+
 data class SearchResult(
-    val ipa: String? = null,
+    val ipas: List<Ipa> = emptyList(),
     val posFilters: List<PosFilter> = emptyList(),
     val translations: List<Translation> = emptyList(),
     val examples: List<Example> = emptyList(),

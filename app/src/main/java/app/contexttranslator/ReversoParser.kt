@@ -10,12 +10,47 @@ object ReversoParser {
 
     private val IGNORED_CLASSES = setOf("active", "selected", "disabled", "hidden")
 
+    /**
+     * "US" / "UK" if the markup around a transcription says which accent it is (class names,
+     * attributes, or a short label right before it); otherwise null.
+     */
+    private fun accentLabel(el: Element): String? {
+        val hint = StringBuilder()
+        fun addAttrs(e: Element) {
+            e.classNames().forEach { hint.append(' ').append(it) }
+            e.attributes().forEach { a -> hint.append(' ').append(a.value) }
+        }
+        var e: Element? = el
+        var depth = 0
+        while (e != null && e.id() != "transliteration-content" && depth < 3) {
+            addAttrs(e)
+            e = e.parent()
+            depth++
+        }
+        el.previousElementSibling()?.let {
+            addAttrs(it)
+            if (it.text().length <= 12) hint.append(' ').append(it.text())
+        }
+        (el.previousSibling() as? TextNode)?.text()?.trim()?.takeIf { it.length <= 12 }
+            ?.let { hint.append(' ').append(it) }
+
+        val tokens = hint.toString().lowercase().split(Regex("[^a-z]+")).toSet()
+        return when {
+            tokens.any { it == "uk" || it == "gb" || it == "british" || it == "brit" } -> "UK"
+            tokens.any { it == "us" || it == "usa" || it == "american" || it == "amer" } -> "US"
+            else -> null
+        }
+    }
+
     fun parse(html: String): SearchResult {
         if (html.isBlank()) return SearchResult()
         val doc = Jsoup.parse(html)
 
-        val ipa = doc.selectFirst("#transliteration-content .ipa")
-            ?.text()?.trim()?.takeIf { it.isNotEmpty() }
+        // English words can have two transcriptions (American and British).
+        val ipas = doc.select("#transliteration-content .ipa").mapNotNull { el ->
+            val text = el.text().trim()
+            if (text.isEmpty()) null else Ipa(accentLabel(el), text)
+        }.distinctBy { it.text }
 
         // <button class="n" data-index="0">Noun</button>, <button class="v" data-index="1">Verb</button>
         val posFilters = doc.select("#pos-filters button").mapNotNull { b ->
@@ -75,7 +110,7 @@ object ReversoParser {
             }
         }
 
-        return SearchResult(ipa, posFilters, translations, examples, expressions, images)
+        return SearchResult(ipas, posFilters, translations, examples, expressions, images)
     }
 
     /** Flattens an element into text segments, marking <em> content as bold. */
