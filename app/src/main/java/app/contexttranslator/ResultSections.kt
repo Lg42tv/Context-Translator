@@ -84,8 +84,9 @@ private fun WordHeader(vm: MainViewModel, r: SearchResult) {
                 )
             }
         }
-        if (vm.resultSrc.code == "en") {
-            // Like the site: separate American and British pronunciation buttons.
+        if (vm.resultSrc.code == "en" && vm.onlineVoice) {
+            // Like the site: separate American and British pronunciation buttons. (They only make
+            // sense with the online voices; the phone's voice gets a single button.)
             AccentButton("US") { vm.speak(vm.resultQuery, vm.resultSrc, ACCENT_US) }
             Spacer(Modifier.size(6.dp))
             AccentButton("UK") { vm.speak(vm.resultQuery, vm.resultSrc, ACCENT_UK) }

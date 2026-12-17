@@ -33,7 +33,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -47,6 +47,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
@@ -59,6 +60,7 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 
@@ -101,18 +103,29 @@ fun MainScreen(
     ) { pad ->
         Column(Modifier.padding(pad).fillMaxSize()) {
             Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    LangDropdown(vm.src, { vm.updateSrc(it) }, Modifier.weight(1f))
-                    IconButton(onClick = vm::swap) {
-                        Icon(painterResource(R.drawable.ic_swap), "Swap languages")
+                // One rounded bar: [ language | swap | language ], both halves the same width.
+                Surface(
+                    shape = RoundedCornerShape(28.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Row(
+                        Modifier.padding(4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        LangDropdown(vm.src, { vm.updateSrc(it) }, Modifier.weight(1f))
+                        IconButton(onClick = vm::swap, modifier = Modifier.size(48.dp)) {
+                            Icon(painterResource(R.drawable.ic_swap), "Swap languages")
+                        }
+                        LangDropdown(vm.trg, { vm.updateTrg(it) }, Modifier.weight(1f), exclude = vm.src)
                     }
-                    LangDropdown(vm.trg, { vm.updateTrg(it) }, Modifier.weight(1f), exclude = vm.src)
                 }
                 Spacer(Modifier.height(12.dp))
                 OutlinedTextField(
                     value = vm.query,
                     onValueChange = { vm.query = it },
                     modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(24.dp),
                     minLines = 3,
                     maxLines = 6,
                     placeholder = { Text("Search for a word, an expression or enter a long text") },
@@ -122,17 +135,24 @@ fun MainScreen(
                         vm.search()
                     }),
                     trailingIcon = {
-                        Row {
+                        // Both buttons have the same size so the pair looks balanced.
+                        Row(
+                            Modifier.padding(end = 6.dp),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
                             if (vm.query.isNotEmpty()) {
-                                IconButton(onClick = vm::clear) { Icon(Icons.Default.Close, "Clear") }
+                                IconButton(onClick = vm::clear, modifier = Modifier.size(48.dp)) {
+                                    Icon(Icons.Default.Close, "Clear")
+                                }
                             }
-                            IconButton(
+                            FilledIconButton(
                                 onClick = {
                                     focus.clearFocus()
                                     vm.search()
                                 },
-                                modifier = Modifier.size(60.dp),
-                            ) { Icon(Icons.Default.Search, "Search", Modifier.size(32.dp)) }
+                                modifier = Modifier.size(48.dp),
+                            ) { Icon(Icons.Default.Search, "Search") }
                         }
                     },
                 )
@@ -169,8 +189,23 @@ fun LangDropdown(
 ) {
     var open by remember { mutableStateOf(false) }
     Box(modifier) {
-        OutlinedButton(onClick = { open = true }, modifier = Modifier.fillMaxWidth()) {
-            Text(selected.name, Modifier.weight(1f), maxLines = 1)
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .height(48.dp)
+                .clip(RoundedCornerShape(24.dp))
+                .clickable { open = true }
+                .padding(horizontal = 8.dp),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                selected.name,
+                style = MaterialTheme.typography.titleMedium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false),
+            )
             Icon(Icons.Default.ArrowDropDown, contentDescription = null)
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {

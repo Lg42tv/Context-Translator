@@ -44,7 +44,7 @@ jobs:
           fi
 
       # Uses the wrapper if you add one later, otherwise the Gradle installed above.
-      - name: Build debug + release APKs
+      - name: Build release APK
         env:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
@@ -52,19 +52,19 @@ jobs:
         run: |
           if [ -f ./gradlew ]; then
             chmod +x ./gradlew
-            ./gradlew assembleDebug assembleRelease --stacktrace
+            ./gradlew assembleRelease --stacktrace
           else
-            gradle assembleDebug assembleRelease --stacktrace
+            gradle assembleRelease --stacktrace
           fi
 
       - name: Upload APKs
         uses: actions/upload-artifact@v4
         with:
-          name: context-translator-apks
-          path: app/build/outputs/apk/**/*.apk
+          name: context-translator-apk
+          path: app/build/outputs/apk/release/*.apk
 
       - name: Publish GitHub Release (tags only)
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          files: app/build/outputs/apk/**/*.apk
+          files: app/build/outputs/apk/release/*.apk
