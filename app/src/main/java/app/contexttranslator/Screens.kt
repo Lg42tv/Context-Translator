@@ -269,12 +269,6 @@ fun SettingsScreen(
             OptionRow("Light", themeMode == THEME_LIGHT) { onThemeModeChange(THEME_LIGHT) }
             OptionRow("Dark", themeMode == THEME_DARK) { onThemeModeChange(THEME_DARK) }
             OptionRow("Black", themeMode == THEME_BLACK) { onThemeModeChange(THEME_BLACK) }
-            Text(
-                "Black uses a pure black background, which saves battery on OLED screens.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(start = 12.dp),
-            )
 
             Spacer(Modifier.height(16.dp))
             Text("Color palette", style = MaterialTheme.typography.titleSmall)
@@ -303,12 +297,6 @@ fun SettingsScreen(
                 paletteName,
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.primary,
-            )
-            Spacer(Modifier.height(4.dp))
-            Text(
-                "Palettes are generated with Google's Material 3 color algorithm (HCT).",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
 
             Spacer(Modifier.height(24.dp))
@@ -345,13 +333,6 @@ fun SettingsScreen(
             Text(
                 "Off uses your phone's built-in text-to-speech. It works offline, but the language's " +
                     "voice must be installed on your phone.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Spacer(Modifier.height(8.dp))
-            Text(
-                "Languages Reverso has no voice for (Catalan, Danish, Thai, Vietnamese) always use " +
-                    "the phone's voice. If the online voice fails, the phone's voice is used as a backup.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

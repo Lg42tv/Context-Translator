@@ -129,15 +129,18 @@ private fun SectionsColumn(vm: MainViewModel, r: SearchResult) {
     val headerHeights = remember { HashMap<String, Int>() }
     var viewportH by remember { mutableStateOf(0) }
     var dragKey by remember { mutableStateOf<String?>(null) }
-    var dragTop by remember { mutableStateOf(0f) }
-    var fingerInItem by remember { mutableStateOf(0f) }
+    var fingerY by remember { mutableStateOf(0f) }      // finger position inside the viewport
+    var fingerInItem by remember { mutableStateOf(0f) } // finger offset from the top of the dragged header
     var posFilter by rememberSaveable(r) { mutableStateOf(-1) } // -1 = all
 
     fun visibleIds(): List<String> = vm.sectionOrder.filter { it in presentState.value }
 
-    // While dragged a section is shown collapsed, so its height is just its header.
+    // While dragging, every section is shown collapsed, so its height is just its header.
     fun sizeOf(id: String): Float =
-        if (id == dragKey) (headerHeights[id] ?: sizes[id] ?: 0).toFloat() else (sizes[id] ?: 0).toFloat()
+        if (dragKey != null) (headerHeights[id] ?: sizes[id] ?: 0).toFloat() else (sizes[id] ?: 0).toFloat()
+
+    // Top of the dragged section in content coordinates: it always stays under the finger.
+    fun dragTop(): Float = fingerY + scroll.value - fingerInItem
 
     fun topOf(ids: List<String>, index: Int): Float {
         var t = topPadPx
@@ -160,8 +163,8 @@ private fun SectionsColumn(vm: MainViewModel, r: SearchResult) {
         val id = headerHit(viewportY) ?: return false
         val ids = visibleIds()
         val top = topOf(ids, ids.indexOf(id))
+        fingerY = viewportY
         fingerInItem = viewportY + scroll.value - top
-        dragTop = top
         dragKey = id
         return true
     }
@@ -175,7 +178,7 @@ private fun SectionsColumn(vm: MainViewModel, r: SearchResult) {
             val ids = visibleIds()
             val idx = ids.indexOf(key)
             if (idx < 0) return
-            val mid = dragTop + sizeOf(key) / 2f
+            val mid = dragTop() + sizeOf(key) / 2f
             if (idx < ids.lastIndex) {
                 val next = ids[idx + 1]
                 if (mid > topOf(ids, idx + 1) + sizeOf(next) / 2f) {
@@ -198,7 +201,7 @@ private fun SectionsColumn(vm: MainViewModel, r: SearchResult) {
     LaunchedEffect(dragKey) {
         if (dragKey == null) return@LaunchedEffect
         while (true) {
-            val y = dragTop + fingerInItem - scroll.value
+            val y = fingerY
             val speed = when {
                 y < edgePx -> -maxSpeedPx * ((edgePx - y) / edgePx).coerceIn(0f, 1f)
                 y > viewportH - edgePx -> maxSpeedPx * ((y - (viewportH - edgePx)) / edgePx).coerceIn(0f, 1f)
@@ -206,10 +209,7 @@ private fun SectionsColumn(vm: MainViewModel, r: SearchResult) {
             }
             if (speed != 0f) {
                 val consumed = scroll.scrollBy(speed)
-                if (consumed != 0f) {
-                    dragTop += consumed
-                    rebalance()
-                }
+                if (consumed != 0f) rebalance()
             }
             delay(16)
         }
@@ -253,10 +253,9 @@ private fun SectionsColumn(vm: MainViewModel, r: SearchResult) {
                         while (true) {
                             val event = awaitPointerEvent(PointerEventPass.Initial)
                             val c = event.changes.firstOrNull { it.id == down.id } ?: break
-                            val dy = c.position.y - c.previousPosition.y
                             c.consume()
                             if (!c.pressed) break
-                            dragTop += dy
+                            fingerY = c.position.y
                             rebalance()
                         }
                     } finally {
@@ -271,7 +270,8 @@ private fun SectionsColumn(vm: MainViewModel, r: SearchResult) {
         visibleIds().forEach { id ->
             key(id) {
                 val dragged = dragKey == id
-                val expanded = vm.isSectionOpen(id) && !dragged
+                // While any section is dragged all are collapsed; on drop the saved open states return.
+                val expanded = vm.isSectionOpen(id) && dragKey == null
                 val count: Int? = when (id) {
                     "synonyms" -> syn?.synonyms?.sumOf { it.words.size }
                     "antonyms" -> syn?.antonyms?.sumOf { it.words.size }
@@ -292,7 +292,7 @@ private fun SectionsColumn(vm: MainViewModel, r: SearchResult) {
                         .graphicsLayer {
                             if (dragged) {
                                 val ids = visibleIds()
-                                translationY = dragTop - topOf(ids, ids.indexOf(id))
+                                translationY = dragTop() - topOf(ids, ids.indexOf(id))
                                 scaleX = 1.02f
                                 scaleY = 1.02f
                             }
@@ -300,10 +300,10 @@ private fun SectionsColumn(vm: MainViewModel, r: SearchResult) {
                     onHeaderSize = { headerHeights[id] = it },
                 ) {
                     when (id) {
-                        "translation" -> TranslationContent(vm, r, posFilter) { posFilter = it }
-                        "synonyms" -> WordGroupsContent(syn?.synonyms.orEmpty()) { vm.openExpression(it) }
-                        "antonyms" -> WordGroupsContent(syn?.antonyms.orEmpty()) { vm.openExpression(it) }
-                        "images" -> ImagesContent(r.images)
+                        "translation" -> SectionCard { TranslationContent(vm, r, posFilter) { posFilter = it } }
+                        "synonyms" -> SectionCard { WordGroupsContent(syn?.synonyms.orEmpty()) { vm.openExpression(it) } }
+                        "antonyms" -> SectionCard { WordGroupsContent(syn?.antonyms.orEmpty()) { vm.openExpression(it) } }
+                        "images" -> SectionCard { ImagesContent(r.images) }
                         "examples" -> ExamplesContent(vm, r)
                         "expressions" -> ExpressionsContent(vm, r)
                         else -> Unit
@@ -359,6 +359,14 @@ private fun SectionFrame(
             Spacer(Modifier.height(6.dp))
             content()
         }
+    }
+}
+
+/** The same background card the example sentences use, around a whole section. */
+@Composable
+private fun SectionCard(content: @Composable () -> Unit) {
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(12.dp)) { content() }
     }
 }
 
@@ -430,8 +438,7 @@ private fun WordGroupsContent(groups: List<WordGroup>, onWord: (String) -> Unit)
                 ) {
                     g.words.forEach { w ->
                         ColorChip(
-                            // "!" marks colloquial or rude words, like on the site
-                            label = (if (w.register != null) "! " else "") + w.word,
+                            label = w.word,
                             color = posColor(posKey),
                             filled = true,
                             outlined = false,

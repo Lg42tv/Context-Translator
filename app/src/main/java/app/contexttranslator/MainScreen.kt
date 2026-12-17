@@ -126,10 +126,13 @@ fun MainScreen(
                             if (vm.query.isNotEmpty()) {
                                 IconButton(onClick = vm::clear) { Icon(Icons.Default.Close, "Clear") }
                             }
-                            IconButton(onClick = {
-                                focus.clearFocus()
-                                vm.search()
-                            }) { Icon(Icons.Default.Search, "Search") }
+                            IconButton(
+                                onClick = {
+                                    focus.clearFocus()
+                                    vm.search()
+                                },
+                                modifier = Modifier.size(60.dp),
+                            ) { Icon(Icons.Default.Search, "Search", Modifier.size(32.dp)) }
                         }
                     },
                 )
