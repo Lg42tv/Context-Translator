@@ -59,7 +59,23 @@ object ReversoParser {
             }
         }
 
-        return SearchResult(ipa, posFilters, translations, examples, expressions)
+        // "Images" section: <div class="search-images-item"> with the picture, a caption and translations.
+        val definitions = imageDefinitions(html)
+        val images = doc.select("#search-images-content .search-images-item").mapIndexedNotNull { index, el ->
+            val url = el.selectFirst("img.search-images-item-image")?.attr("src")?.trim().orEmpty()
+            if (url.isEmpty()) {
+                null
+            } else {
+                ImageItem(
+                    url = url,
+                    caption = el.selectFirst(".search-images-item-text")?.text()?.trim()?.trim('(', ')').orEmpty(),
+                    definition = definitions.getOrNull(index),
+                    translations = el.select(".image-translation").map { it.text().trim() }.filter { it.isNotEmpty() },
+                )
+            }
+        }
+
+        return SearchResult(ipa, posFilters, translations, examples, expressions, images)
     }
 
     /** Flattens an element into text segments, marking <em> content as bold. */
@@ -84,5 +100,19 @@ object ReversoParser {
             cleaned[last] = cleaned[last].copy(text = cleaned[last].text.trimEnd())
         }
         return cleaned.filter { it.text.isNotEmpty() }
+    }
+
+    /** The page also carries `const searchImages = [...]` as JSON, which has a definition per image. */
+    private fun imageDefinitions(html: String): List<String?> {
+        return try {
+            val m = Regex("const searchImages = (\\[.*?\\]);", RegexOption.DOT_MATCHES_ALL).find(html)
+                ?: return emptyList()
+            val arr = org.json.JSONArray(m.groupValues[1])
+            (0 until arr.length()).map { i ->
+                arr.optJSONObject(i)?.optString("Def")?.takeIf { it.isNotBlank() && it != "null" }
+            }
+        } catch (e: Exception) {
+            emptyList()
+        }
     }
 }

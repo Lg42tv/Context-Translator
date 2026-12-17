@@ -42,22 +42,30 @@ class Prefs(context: Context) {
             sp.edit().putString("palette", v).apply()
         }
 
-    var examplesOpen: Boolean
-        get() = sp.getBoolean("examples_open", true)
-        set(v) {
-            sp.edit().putBoolean("examples_open", v).apply()
-        }
-
-    var expressionsOpen: Boolean
-        get() = sp.getBoolean("expressions_open", true)
-        set(v) {
-            sp.edit().putBoolean("expressions_open", v).apply()
-        }
-
     /** ACCENT_US or ACCENT_UK, used for English pronunciation */
     var englishAccent: String
         get() = sp.getString("english_accent", ACCENT_US) ?: ACCENT_US
         set(v) {
             sp.edit().putString("english_accent", v).apply()
         }
+
+    /** The order of the result sections, comma separated ids. */
+    var sectionOrder: String
+        get() = sp.getString("section_order", null) ?: DEFAULT_SECTIONS.joinToString(",")
+        set(v) {
+            sp.edit().putString("section_order", v).apply()
+        }
+
+    /** Examples and expressions keep their old keys so the saved state carries over. Images start closed. */
+    fun isSectionOpen(id: String): Boolean = sp.getBoolean(openKey(id), id != "images")
+
+    fun storeSectionOpen(id: String, open: Boolean) {
+        sp.edit().putBoolean(openKey(id), open).apply()
+    }
+
+    private fun openKey(id: String): String = when (id) {
+        "examples" -> "examples_open"
+        "expressions" -> "expressions_open"
+        else -> "section_open_$id"
+    }
 }

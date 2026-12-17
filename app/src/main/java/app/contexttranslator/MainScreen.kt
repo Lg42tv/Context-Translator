@@ -181,174 +181,8 @@ fun LangDropdown(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun Results(vm: MainViewModel, r: SearchResult) {
-    var posFilter by rememberSaveable(r) { mutableStateOf(-1) } // -1 = all
-
-    val posByIndex = r.posFilters.associateBy { it.index }
-    val shownTranslations =
-        if (posFilter < 0) r.translations else r.translations.filter { it.posIndex == posFilter }
-
-    LazyColumn(
-        contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        // Searched word + IPA + pronunciation
-        item {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        vm.resultQuery,
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold,
-                    )
-                    r.ipa?.let {
-                        Text(
-                            it,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-                if (vm.resultSrc.code == "en") {
-                    // Like the site: separate American and British pronunciation buttons.
-                    AccentButton("US") { vm.speak(vm.resultQuery, vm.resultSrc, ACCENT_US) }
-                    Spacer(Modifier.size(6.dp))
-                    AccentButton("UK") { vm.speak(vm.resultQuery, vm.resultSrc, ACCENT_UK) }
-                } else {
-                    SpeakButton { vm.speak(vm.resultQuery, vm.resultSrc) }
-                }
-            }
-        }
-
-        // Colored Noun / Verb / Adjective ... filters (tap to filter, tap again to clear)
-        if (r.posFilters.isNotEmpty()) {
-            item {
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    r.posFilters.forEach { f ->
-                        ColorChip(
-                            label = f.label,
-                            color = posColor(f.key),
-                            filled = posFilter == f.index,
-                            outlined = true,
-                            onClick = { posFilter = if (posFilter == f.index) -1 else f.index },
-                        )
-                    }
-                }
-            }
-        }
-
-        // Translations, colored by part of speech
-        if (shownTranslations.isNotEmpty()) {
-            item {
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    shownTranslations.forEach { t ->
-                        val key = t.posIndex?.let { posByIndex[it]?.key }.orEmpty()
-                        val label = (t.article?.let { "$it " } ?: "") + t.term
-                        ColorChip(
-                            label = label,
-                            color = posColor(key),
-                            filled = true,
-                            outlined = false,
-                            onClick = { vm.openTranslation(t.term) },
-                        )
-                    }
-                }
-            }
-        }
-
-        // Examples (collapsible, state is saved)
-        if (r.examples.isNotEmpty()) {
-            item {
-                SectionHeader("Examples", r.examples.size, vm.examplesOpen) { vm.toggleExamples() }
-            }
-            if (vm.examplesOpen) {
-                items(r.examples) { ex ->
-                    Card(Modifier.fillMaxWidth()) {
-                        Column(Modifier.padding(start = 12.dp, top = 8.dp, bottom = 8.dp, end = 4.dp)) {
-                            Row(verticalAlignment = Alignment.Top) {
-                                Text(
-                                    ex.src.toAnnotated(),
-                                    Modifier.weight(1f).padding(top = 6.dp),
-                                    style = MaterialTheme.typography.bodyLarge,
-                                )
-                                SpeakButton { vm.speak(ex.src.plain(), vm.resultSrc) }
-                            }
-                            Row(verticalAlignment = Alignment.Top) {
-                                Text(
-                                    ex.trg.toAnnotated(),
-                                    Modifier.weight(1f).padding(top = 6.dp),
-                                    style = MaterialTheme.typography.bodyLarge,
-                                    color = MaterialTheme.colorScheme.primary,
-                                )
-                                SpeakButton { vm.speak(ex.trg.plain(), vm.resultTrg) }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        // Expressions (collapsible, state is saved), same card look as the examples
-        if (r.expressions.isNotEmpty()) {
-            item {
-                SectionHeader("Expressions", r.expressions.size, vm.expressionsOpen) {
-                    vm.toggleExpressions()
-                }
-            }
-            if (vm.expressionsOpen) {
-                items(r.expressions) { e ->
-                    Card(Modifier.fillMaxWidth()) {
-                        Column(
-                            Modifier
-                                .fillMaxWidth()
-                                .clickable { vm.openExpression(e.phrase) }
-                                .padding(12.dp)
-                        ) {
-                            Text(e.phrase, fontWeight = FontWeight.Medium)
-                            Text(e.translation, color = MaterialTheme.colorScheme.primary)
-                            e.example?.let {
-                                Text(
-                                    it,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun SectionHeader(title: String, count: Int, expanded: Boolean, onToggle: () -> Unit) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onToggle)
-            .padding(vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text("$title ($count)", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-        Icon(
-            Icons.Default.ArrowDropDown,
-            contentDescription = if (expanded) "Collapse" else "Expand",
-            modifier = Modifier.rotate(if (expanded) 180f else 0f),
-        )
-    }
-}
-
-@Composable
-private fun AccentButton(label: String, onClick: () -> Unit) {
+internal fun AccentButton(label: String, onClick: () -> Unit) {
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(50),
@@ -367,7 +201,7 @@ private fun AccentButton(label: String, onClick: () -> Unit) {
 }
 
 @Composable
-private fun SpeakButton(onClick: () -> Unit) {
+internal fun SpeakButton(onClick: () -> Unit) {
     IconButton(onClick = onClick, modifier = Modifier.size(36.dp)) {
         Icon(painterResource(R.drawable.ic_volume), "Pronounce", Modifier.size(20.dp))
     }
@@ -407,9 +241,9 @@ internal fun posColor(key: String): Color = when {
     else -> Color(0xFF7F8C8D)
 }
 
-private fun List<Segment>.plain(): String = joinToString("") { it.text }
+internal fun List<Segment>.plain(): String = joinToString("") { it.text }
 
-private fun List<Segment>.toAnnotated(): AnnotatedString = buildAnnotatedString {
+internal fun List<Segment>.toAnnotated(): AnnotatedString = buildAnnotatedString {
     for (s in this@toAnnotated) {
         if (s.bold) {
             withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(s.text) }

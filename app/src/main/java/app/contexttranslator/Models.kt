@@ -23,6 +23,7 @@ data class SearchResult(
     val translations: List<Translation> = emptyList(),
     val examples: List<Example> = emptyList(),
     val expressions: List<Expression> = emptyList(),
+    val images: List<ImageItem> = emptyList(),
 ) {
     val isEmpty: Boolean
         get() = translations.isEmpty() && examples.isEmpty() && expressions.isEmpty()
@@ -47,4 +48,38 @@ fun langPair(srcCode: String, trgCode: String): Pair<Lang, Lang> {
     val s = LANGS.firstOrNull { it.code == srcCode } ?: LANGS.first { it.code == "en" }
     val t = LANGS.firstOrNull { it.code == trgCode } ?: LANGS.first { it.code == "fr" }
     return if (t == s) Pair(s, defaultPartner(s)) else Pair(s, t)
+}
+
+/** One picture from the "Images" section of a result page. */
+data class ImageItem(
+    val url: String,
+    val caption: String,
+    val definition: String?,
+    val translations: List<String>,
+)
+
+data class SynWord(val word: String, val register: String?)
+
+/** Words of one part of speech, e.g. noun: [pane, glass]. */
+data class WordGroup(val pos: String, val words: List<SynWord>)
+
+data class Synonyms(val synonyms: List<WordGroup>, val antonyms: List<WordGroup>)
+
+/** The sections of a result, in their default order. They can be reordered by dragging. */
+val DEFAULT_SECTIONS = listOf("translation", "synonyms", "antonyms", "images", "examples", "expressions")
+
+fun sectionTitle(id: String): String = when (id) {
+    "translation" -> "Translation"
+    "synonyms" -> "Synonyms"
+    "antonyms" -> "Antonyms"
+    "images" -> "Images"
+    "examples" -> "Examples"
+    "expressions" -> "Expressions"
+    else -> id
+}
+
+/** Keeps a saved order valid: known ids only, no duplicates, nothing missing. */
+fun sanitizeOrder(saved: List<String>): List<String> {
+    val known = saved.filter { it in DEFAULT_SECTIONS }.distinct()
+    return known + DEFAULT_SECTIONS.filter { it !in known }
 }
