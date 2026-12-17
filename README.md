@@ -1,0 +1,86 @@
+<h1 align="center">Context Translator</h1>
+
+<p align="center">
+  <img src="fastlane/metadata/android/en-US/images/icon.png" width="130">
+</p>
+
+## Overview
+
+Context Translator is a small Android app that shows how words and phrases are really used. Type a word, an expression or a short sentence, pick two languages, and get translations together with real example sentences, expressions, synonyms, antonyms, images and pronunciation, in a Material 3 design.
+
+It is an **unofficial** client for the free [Reverso Context](https://context.reverso.net) website. It is not affiliated with, endorsed by or sponsored by Reverso.
+
+- Requires Android 8.0 (API 26) or newer
+- Needs only the `INTERNET` permission, with no account, ads or analytics
+
+<br>
+
+  <table align="center">
+  <tr>
+    <td><img src="fastlane/metadata/android/en-US/images/phoneScreenshots/1.png" width="150"></td>
+    <td><img src="fastlane/metadata/android/en-US/images/phoneScreenshots/2.png" width="150"></td>
+  </tr>
+</table>
+
+## Download
+
+[<img src="https://raw.githubusercontent.com/ImranR98/Obtainium/main/assets/graphics/badge_obtainium.png" alt="Get it on Obtainium" height="70" width="200">](https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/Lg42tv/Context-Translator)
+<p align="left">
+  <a href="https://github.com/lg42tv/Context-Translator/releases/latest">
+    <img src="https://img.shields.io/badge/Download-181717?style=for-the-badge&logo=github&logoColor=white" height="70" width="200">
+  </a>
+</p>
+
+## Features
+
+**Looking things up**
+- 22 languages
+- Translations in context, colored by part of speech (noun, verb, adjective, adverb) with tap-to-filter chips
+- Real example sentences with the searched word highlighted, and common expressions and idioms
+- Synonyms and antonyms for 13 languages (Arabic, German, English, Spanish, French, Hebrew, Italian, Japanese, Dutch, Polish, Portuguese, Romanian and Russian)
+- Images for words that have them, downloaded only while the Images section is open
+
+**Pronunciation**
+- Online: Reverso's own voices, including separate American (US) and British (UK) English buttons
+- Local: your phone's built-in text-to-speech, which also works offline
+- Audio is cached on the device, and if the online voice fails the app falls back to the phone's voice
+
+**Fast to use**
+- Select text in any app and choose **Context Translator** in the selection menu: a small popup shows the translations
+- Search history stored only on your device, with remove-one and **Clear all**
+
+**Your layout and look**
+- Sections (Translation, Synonyms, Antonyms, Images, Examples, Expressions) can be pressed, held and dragged to a new position, and collapsed or expanded; the order and your choices are remembered
+- Themes: System default, Light, Dark and Black (pure black for OLED screens)
+- Color palettes generated with Google's Material 3 color algorithm, plus Material You dynamic colors from your wallpaper on Android 12 and newer
+
+## Things to know
+
+- **Unofficial and fragile.** The app reads public Reverso pages and APIs. If Reverso changes its website, parts of the app can stop working until it is updated. Reverso has no public API for this.
+- **Your searches reach Reverso.** The words you look up, and the text you play with online pronunciation, are sent to Reverso's servers. This is how it works. The online voice setting can be turned off in Settings to use only your phone's voice.
+- **Internet required.** There is no offline dictionary yet. Only the phone's text-to-speech works offline.
+- **Best for words and short phrases.** The selection popup takes up to 500 characters, and online pronunciation reads about the first 180 characters, like the website. Not every language pair exists on Reverso, and some combinations return nothing.
+- **Voices.** Catalan, Danish, Thai and Vietnamese have no online voice, so the phone's voice is used. For the phone's voice, the language's voice data must be installed in Android's text-to-speech settings.
+- **Blocked requests.** If Reverso refuses a normal request, the app retries through a hidden web view. It can still fail if a captcha is required.
+- **Storage.** Language choice, settings, section layout and history are stored on the device. History keeps the last 300 searches.
+
+## Credits
+
+- **[Reverso](https://www.reverso.net)** for the translations, examples, expressions, images and voices this app displays. All of that content belongs to Reverso and its sources. *Reverso* and *Reverso Context* are names of products by Reverso Technologies Inc.
+- **Material Design 3** and **Jetpack Compose** for the design system and UI toolkit.
+
+## Libraries
+
+| Library | Used for | License |
+|---|---|---|
+| [Jetpack Compose](https://developer.android.com/jetpack/compose) (UI, Foundation, Material 3, Material icons core) | User interface | Apache 2.0 |
+| [AndroidX Activity Compose](https://developer.android.com/jetpack/androidx/releases/activity) | Activity integration, edge-to-edge, back handling | Apache 2.0 |
+| [AndroidX Lifecycle ViewModel Compose](https://developer.android.com/jetpack/androidx/releases/lifecycle) | State holders | Apache 2.0 |
+| [Kotlin Coroutines](https://github.com/Kotlin/kotlinx.coroutines) | Background work | Apache 2.0 |
+| [OkHttp](https://square.github.io/okhttp/) | Network requests, audio and image downloads | Apache 2.0 |
+| [jsoup](https://jsoup.org) | Parsing Reverso's result pages | MIT |
+| [Material Color Utilities](https://github.com/material-foundation/material-color-utilities) (modified port in `Mcu.java`) | Color palettes | Apache 2.0 |
+
+## License
+
+[Licensed under GPL v3](LICENSE)

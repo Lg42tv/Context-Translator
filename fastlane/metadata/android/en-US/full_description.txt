@@ -1,0 +1,30 @@
+Context Translator is a lightweight translation app that shows you how words and phrases are really used. Type a word, an expression or a short sentence and get translations together with real example sentences, synonyms, antonyms, images and pronunciation, in a clean Material 3 design.
+
+It is an unofficial client for the free Reverso Context website. It is not affiliated with, endorsed by or sponsored by Reverso.
+
+WHAT YOU GET
+- 22 languages
+- Translations in context, colored by part of speech (noun, verb, adjective, adverb) with filter chips
+- Real example sentences with the searched word highlighted, and common expressions and idioms
+- Synonyms and antonyms for 13 languages (Arabic, German, English, Spanish, French, Hebrew, Italian, Japanese, Dutch, Polish, Portuguese, Romanian and Russian)
+- Pictures for words that have them, loaded only when you open the Images section
+- Pronunciation with Reverso's own voices, including separate US and UK English, or your phone's built-in voice offline
+
+MADE FOR QUICK LOOKUPS
+- Select text in any app and choose Context Translator: a small popup shows the translations, and one tap opens the full app
+- Local search history that never leaves your device, with a one-tap Clear all
+- Press and hold a section to drag it up or down; the order and your expanded or collapsed choices are remembered
+
+YOUR LOOK
+- System, Light, Dark and a pure Black theme for OLED screens
+- Color palettes with Material 3 color algorithm, plus Material You colors from your wallpaper on Android 12 and newer
+
+PRIVACY
+- No account, no ads, no analytics, and only the Internet permission
+- Words you look up and text you listen to are sent to Reverso's servers, which is how the lookups and online voices work
+- Search history and settings are stored only on your device
+
+GOOD TO KNOW
+- An internet connection is required; there is no offline dictionary yet
+- It reads public web pages, so it can stop working if the website changes
+- It shows what the free website shows, and no Reverso account or Premium features

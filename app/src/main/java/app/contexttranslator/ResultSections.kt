@@ -4,9 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.drag
 import androidx.compose.foundation.gestures.scrollBy
-import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -45,10 +43,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -107,6 +107,7 @@ private fun WordHeader(vm: MainViewModel, r: SearchResult) {
 @Composable
 private fun SectionsColumn(vm: MainViewModel, r: SearchResult) {
     val density = LocalDensity.current
+    val haptics = LocalHapticFeedback.current
     val scroll = rememberScrollState()
     val spacingPx = with(density) { 10.dp.toPx() }
     val topPadPx = with(density) { 16.dp.toPx() }
@@ -219,28 +220,46 @@ private fun SectionsColumn(vm: MainViewModel, r: SearchResult) {
             .fillMaxSize()
             .onSizeChanged { viewportH = it.height }
             .pointerInput(Unit) {
+                // Everything is read on the Initial pass: this container is the parent of the scroll
+                // view, so it sees each touch first and the scroll view cannot steal it.
                 awaitEachGesture {
-                    val down = awaitFirstDown(requireUnconsumed = false)
-                    var finished = false
-                    val up = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
-                        val u = waitForUpOrCancellation()
-                        finished = true
-                        u
-                    }
-                    if (finished) {
-                        // Released before the long-press time: a tap on a header toggles the section.
-                        if (up != null) {
-                            val id = headerHit(down.position.y)
-                            if (id != null) vm.toggleSection(id)
+                    val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                    val slop = viewConfiguration.touchSlop
+                    // 0 = held long enough, 1 = released (a tap), 2 = finger moved (a scroll)
+                    var outcome = 0
+                    withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
+                        while (outcome == 0) {
+                            val event = awaitPointerEvent(PointerEventPass.Initial)
+                            val c = event.changes.firstOrNull { it.id == down.id }
+                            if (c == null) {
+                                outcome = 2
+                            } else if (!c.pressed) {
+                                outcome = 1
+                            } else if ((c.position - down.position).getDistance() > slop) {
+                                outcome = 2
+                            }
                         }
+                    }
+                    if (outcome == 1) {
+                        // Released before the long-press time: a tap on a header toggles the section.
+                        val id = headerHit(down.position.y)
+                        if (id != null) vm.toggleSection(id)
                         return@awaitEachGesture
                     }
-                    if (startDrag(down.position.y)) {
-                        drag(down.id) { change ->
-                            change.consume()
-                            dragTop += change.positionChange().y
+                    if (outcome == 2) return@awaitEachGesture
+                    if (!startDrag(down.position.y)) return@awaitEachGesture
+                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                    try {
+                        while (true) {
+                            val event = awaitPointerEvent(PointerEventPass.Initial)
+                            val c = event.changes.firstOrNull { it.id == down.id } ?: break
+                            val dy = c.position.y - c.previousPosition.y
+                            c.consume()
+                            if (!c.pressed) break
+                            dragTop += dy
                             rebalance()
                         }
+                    } finally {
                         dragKey = null
                     }
                 }
