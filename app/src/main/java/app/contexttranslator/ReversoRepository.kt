@@ -139,7 +139,24 @@ class ReversoRepository(context: Context) {
     }
 
     @SuppressLint("SetJavaScriptEnabled")
-    private suspend fun webViewGet(url: String): String {
+    /**
+     * The Merriam-Webster transcriptions of an English word (only the pronunciation is used).
+     * Plain HTTP first, then a hidden WebView if the site refuses plain requests.
+     */
+    suspend fun merriamTranscriptions(word: String): List<String> {
+        val url = MerriamWebster.urlFor(word)
+        val html = try {
+            MerriamWebster.fetch(url)
+        } catch (e: BlockedException) {
+            webViewGet(url, listOf("prons-entries-list-inline", "hword", "dictionary-entry"))
+        }
+        return withContext(Dispatchers.Default) { MerriamWebster.parse(html) }
+    }
+
+    private suspend fun webViewGet(
+        url: String,
+        markers: List<String> = listOf("examples-content", "no-results"),
+    ): String {
         val html = withContext(Dispatchers.Main) {
             withTimeout(30_000) {
                 suspendCancellableCoroutine<String> { cont ->
@@ -177,7 +194,7 @@ class ReversoRepository(context: Context) {
                 }
             }
         }
-        if (!html.contains("examples-content") && !html.contains("no-results")) {
+        if (markers.none { html.contains(it) }) {
             throw IOException("The site blocked this request (captcha/challenge). Try again later.")
         }
         return html

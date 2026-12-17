@@ -6,6 +6,7 @@ import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.jsoup.Jsoup
+import java.io.IOException
 import java.util.concurrent.TimeUnit
 
 /**
@@ -23,18 +24,24 @@ object MerriamWebster {
         .readTimeout(15, TimeUnit.SECONDS)
         .build()
 
-    /** The transcriptions of [word] (usually one), or an empty list. Throws on network errors. */
-    suspend fun transcriptions(word: String): List<String> = withContext(Dispatchers.IO) {
-        val url = "https://www.merriam-webster.com/dictionary/" + Uri.encode(word.trim().lowercase())
+    fun urlFor(word: String): String =
+        "https://www.merriam-webster.com/dictionary/" + Uri.encode(word.trim().lowercase())
+
+    /** The page's HTML, "" for 404. Throws [BlockedException] when the site refuses plain requests. */
+    suspend fun fetch(url: String): String = withContext(Dispatchers.IO) {
         val req = Request.Builder()
             .url(url)
             .header("User-Agent", UA)
+            .header("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8")
             .header("Accept-Language", "en-US,en;q=0.9")
             .build()
         client.newCall(req).execute().use { resp ->
-            if (!resp.isSuccessful) return@withContext emptyList<String>()
-            val html = resp.body?.string().orEmpty()
-            parse(html)
+            when {
+                resp.code == 404 -> ""
+                resp.code == 403 || resp.code == 429 || resp.code == 503 -> throw BlockedException()
+                !resp.isSuccessful -> throw IOException("HTTP ${resp.code}")
+                else -> resp.body?.string().orEmpty()
+            }
         }
     }
 
@@ -44,8 +51,10 @@ object MerriamWebster {
      */
     fun parse(html: String): List<String> {
         if (html.isBlank()) return emptyList()
-        val list = Jsoup.parse(html).selectFirst(".prons-entries-list-inline") ?: return emptyList()
-        return list.select("a.prons-entry-list-item").mapNotNull { a ->
+        val doc = Jsoup.parse(html)
+        val items = doc.selectFirst(".prons-entries-list-inline")?.select("a.prons-entry-list-item")
+            ?: doc.select("a.prons-entry-list-item").take(1)
+        return items.mapNotNull { a ->
             // the speaker icon holds a <title> text, and ".l" spans are labels such as "also"
             a.select("svg, .l, .l2").remove()
             a.text().replace('\u00A0', ' ').trim().takeIf { it.isNotEmpty() }

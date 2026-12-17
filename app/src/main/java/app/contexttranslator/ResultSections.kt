@@ -76,9 +76,11 @@ private fun WordHeader(vm: MainViewModel, r: SearchResult) {
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold,
             )
-            if (vm.resultSrc.code == "en" && vm.mwTranscriptions.isNotEmpty()) {
+            val mwError = vm.mwError
+            if (vm.resultSrc.code == "en" && (vm.mwTranscriptions.isNotEmpty() || mwError != null)) {
                 Text(
-                    "MW  " + vm.mwTranscriptions.joinToString(" \u00B7 "),
+                    if (mwError != null) "MW  unavailable ($mwError)"
+                    else "MW  " + vm.mwTranscriptions.joinToString(" \u00B7 "),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

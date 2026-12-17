@@ -58,6 +58,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     var mwTranscriptions by mutableStateOf<List<String>>(emptyList())
         private set
 
+    /** Why the Merriam-Webster lookup failed (shown next to "MW"), or null. */
+    var mwError by mutableStateOf<String?>(null)
+        private set
+
     // What the current result was searched with (the dropdowns may change afterwards).
     var resultQuery by mutableStateOf("")
     var resultSrc by mutableStateOf(src)
@@ -150,17 +154,19 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         error = null
         synonyms = null
         mwTranscriptions = emptyList()
+        mwError = null
         job = viewModelScope.launch {
             // Optional as well: the English transcription from Merriam-Webster (words and short phrases).
             if (s.code == "en" && q.split(Regex("\\s+")).size <= 3) {
                 launch {
                     try {
-                        val list = MerriamWebster.transcriptions(q)
+                        val list = repo.merriamTranscriptions(q)
                         if (id == counter) mwTranscriptions = list
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Exception) {
-                        // ignored on purpose
+                        // Never breaks the result; the reason is shown next to "MW" instead.
+                        if (id == counter) mwError = e.message ?: e.javaClass.simpleName
                     }
                 }
             }
