@@ -54,6 +54,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     var synonyms by mutableStateOf<Synonyms?>(null)
         private set
 
+    /** Merriam-Webster transcriptions of the searched English word (loaded separately, may stay empty). */
+    var mwTranscriptions by mutableStateOf<List<String>>(emptyList())
+        private set
+
     // What the current result was searched with (the dropdowns may change afterwards).
     var resultQuery by mutableStateOf("")
     var resultSrc by mutableStateOf(src)
@@ -145,7 +149,21 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         loading = true
         error = null
         synonyms = null
+        mwTranscriptions = emptyList()
         job = viewModelScope.launch {
+            // Optional as well: the English transcription from Merriam-Webster (words and short phrases).
+            if (s.code == "en" && q.split(Regex("\\s+")).size <= 3) {
+                launch {
+                    try {
+                        val list = MerriamWebster.transcriptions(q)
+                        if (id == counter) mwTranscriptions = list
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        // ignored on purpose
+                    }
+                }
+            }
             // Synonyms and antonyms are optional: a failure here must never break the main result.
             launch {
                 try {

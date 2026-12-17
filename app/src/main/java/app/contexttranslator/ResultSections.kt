@@ -76,6 +76,13 @@ private fun WordHeader(vm: MainViewModel, r: SearchResult) {
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold,
             )
+            if (vm.resultSrc.code == "en" && vm.mwTranscriptions.isNotEmpty()) {
+                Text(
+                    "MW  " + vm.mwTranscriptions.joinToString(" \u00B7 "),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
             r.ipas.forEach {
                 Text(
                     (if (it.label != null) "${it.label}  " else "") + it.text,
