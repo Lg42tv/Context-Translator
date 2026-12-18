@@ -90,7 +90,14 @@ fun AppRoot(
     }
 
     var screen by rememberSaveable { mutableStateOf("main") }
-    BackHandler(enabled = screen != "main") { screen = "main" }
+    var licenseFile by rememberSaveable { mutableStateOf("") }
+    BackHandler(enabled = screen != "main") {
+        screen = when (screen) {
+            "licenseText" -> "licenses"
+            "licenses" -> "about"
+            else -> "main"
+        }
+    }
 
     LaunchedEffect(incoming) {
         if (incoming != null) {
@@ -126,7 +133,15 @@ fun AppRoot(
                 onClearAll = { vm.clearHistory() },
                 onBack = { screen = "main" },
             )
-            "about" -> AboutScreen(onBack = { screen = "main" })
+            "about" -> AboutScreen(onBack = { screen = "main" }, onOpenLicenses = { screen = "licenses" })
+            "licenses" -> LicensesScreen(
+                onBack = { screen = "about" },
+                onOpenText = {
+                    licenseFile = it
+                    screen = "licenseText"
+                },
+            )
+            "licenseText" -> LicenseTextScreen(file = licenseFile, onBack = { screen = "licenses" })
             else -> MainScreen(
                 vm = vm,
                 onOpenSettings = { screen = "settings" },
@@ -449,27 +464,6 @@ private fun PaletteCircle(color: Color, selected: Boolean, onClick: () -> Unit) 
                 contentDescription = "Selected",
                 tint = if (color.luminance() > 0.5f) Color.Black else Color.White,
             )
-        }
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun AboutScreen(onBack: () -> Unit) {
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text("About") },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back")
-                    }
-                },
-            )
-        }
-    ) { pad ->
-        Column(Modifier.padding(pad).padding(16.dp)) {
-            // Intentionally empty for now
         }
     }
 }
