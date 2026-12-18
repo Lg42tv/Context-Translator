@@ -4,7 +4,7 @@ It is an unofficial client for the free Reverso Context website. It is not affil
 
 WHAT YOU GET
 - 22 languages
-- Translations in context, colored by part of speech (noun, verb, adjective, adverb) with filter chips
+- Translations in context, underlined in a color by part of speech (noun, verb, adjective, adverb) with filter chips
 - Real example sentences with the searched word highlighted, and common expressions and idioms
 - Synonyms and antonyms for 13 languages (Arabic, German, English, Spanish, French, Hebrew, Italian, Japanese, Dutch, Polish, Portuguese, Romanian and Russian)
 - Pictures for words that have them, loaded only when you open the Images section

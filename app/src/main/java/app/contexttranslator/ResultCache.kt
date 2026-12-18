@@ -85,7 +85,7 @@ class ResultCache(context: Context) {
         o.put(
             "tr",
             arr(r.translations) {
-                JSONObject().put("t", it.term).putOpt("a", it.article).putOpt("p", it.posIndex)
+                JSONObject().put("t", it.term).putOpt("a", it.article).put("p", JSONArray(it.posIndexes))
             },
         )
         o.put("ex", arr(r.examples) { JSONObject().put("s", segs(it.src)).put("t", segs(it.trg)) })
@@ -114,7 +114,7 @@ class ResultCache(context: Context) {
         val result = SearchResult(
             ipas = o.optJSONArray("ipas").objs { Ipa(it.str("l"), it.getString("t")) },
             posFilters = o.optJSONArray("pos").objs { PosFilter(it.getInt("i"), it.getString("k"), it.getString("l")) },
-            translations = o.optJSONArray("tr").objs { Translation(it.getString("t"), it.str("a"), it.int("p")) },
+            translations = o.optJSONArray("tr").objs { Translation(it.getString("t"), it.str("a"), it.ints("p")) },
             examples = o.optJSONArray("ex").objs { Example(readSegs(it.optJSONArray("s")), readSegs(it.optJSONArray("t"))) },
             expressions = o.optJSONArray("xp").objs { Expression(it.getString("p"), it.getString("t"), it.str("e")) },
             images = o.optJSONArray("im").objs {
@@ -158,5 +158,13 @@ class ResultCache(context: Context) {
 
     private fun JSONObject.str(k: String): String? = if (isNull(k)) null else getString(k)
 
-    private fun JSONObject.int(k: String): Int? = if (isNull(k)) null else getInt(k)
+    /** Reads a list of ints; an older cache file has a single number (or nothing) instead. */
+    private fun JSONObject.ints(k: String): List<Int> {
+        val v = opt(k)
+        return when (v) {
+            is JSONArray -> (0 until v.length()).map { v.getInt(it) }
+            is Int -> listOf(v)
+            else -> emptyList()
+        }
+    }
 }

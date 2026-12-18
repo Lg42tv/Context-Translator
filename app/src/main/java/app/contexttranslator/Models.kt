@@ -11,7 +11,8 @@ data class Segment(val text: String, val bold: Boolean)
 /** Part-of-speech filter button above the translations (Noun, Verb, Adjective...). */
 data class PosFilter(val index: Int, val key: String, val label: String)
 
-data class Translation(val term: String, val article: String?, val posIndex: Int?)
+/** [posIndexes]: the part-of-speech buttons this translation belongs to (a word can be a noun and a verb). */
+data class Translation(val term: String, val article: String?, val posIndexes: List<Int>)
 
 data class Example(val src: List<Segment>, val trg: List<Segment>)
 
@@ -69,9 +70,11 @@ data class WordGroup(val pos: String, val words: List<SynWord>)
 data class Synonyms(val synonyms: List<WordGroup>, val antonyms: List<WordGroup>)
 
 /** The sections of a result, in their default order. They can be reordered by dragging. */
-val DEFAULT_SECTIONS = listOf("translation", "synonyms", "antonyms", "images", "examples", "expressions")
+val DEFAULT_SECTIONS =
+    listOf("transcription", "translation", "synonyms", "antonyms", "images", "examples", "expressions")
 
 fun sectionTitle(id: String): String = when (id) {
+    "transcription" -> "Transcription"
     "translation" -> "Translation"
     "synonyms" -> "Synonyms"
     "antonyms" -> "Antonyms"
@@ -84,7 +87,9 @@ fun sectionTitle(id: String): String = when (id) {
 /** Keeps a saved order valid: known ids only, no duplicates, nothing missing. */
 fun sanitizeOrder(saved: List<String>): List<String> {
     val known = saved.filter { it in DEFAULT_SECTIONS }.distinct()
-    return known + DEFAULT_SECTIONS.filter { it !in known }
+    // A saved order from before the Transcription section existed gets it at the top.
+    val front = if ("transcription" !in known) listOf("transcription") else emptyList()
+    return front + known + DEFAULT_SECTIONS.filter { it !in known && it !in front }
 }
 
 /** The transcription sources the user can switch on and off in Settings. */

@@ -4,7 +4,6 @@ package app.contexttranslator
 
 import android.os.Build
 import android.widget.Toast
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -53,10 +52,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
@@ -251,26 +254,39 @@ internal fun SpeakButton(onClick: () -> Unit) {
 }
 
 @Composable
-internal fun ColorChip(label: String, color: Color, filled: Boolean, outlined: Boolean, onClick: () -> Unit) {
-    // Tinted background in the part-of-speech color; text is a darker/lighter shade so it stays
-    // readable (matters most for yellow) in both light and dark themes.
-    val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
-    val textColor = if (isDark) lerp(color, Color.White, 0.25f) else lerp(color, Color.Black, 0.40f)
+internal fun ColorChip(label: String, colors: List<Color>, onClick: () -> Unit, selected: Boolean = false) {
+    // Plain text with a line in the part-of-speech color underneath (no filled background).
+    // A word with two parts of speech gets a line split in equal parts, one color each.
+    // A selected filter chip gets a thicker line.
     val copy = rememberCopier()
+    val lineWidth = if (selected) 4.dp else 2.dp
     // Tap = the chip's action, long press = copy its text.
-    Surface(
-        modifier = Modifier
-            .clip(RoundedCornerShape(50))
+    Box(
+        Modifier
+            .clip(RoundedCornerShape(8.dp))
             .combinedClickable(onClick = onClick, onLongClick = { copy(label) }),
-        shape = RoundedCornerShape(50),
-        color = if (filled) color.copy(alpha = 0.25f) else Color.Transparent,
-        contentColor = textColor,
-        border = if (outlined) BorderStroke(1.dp, color) else null,
     ) {
         Text(
             label,
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
-            style = MaterialTheme.typography.labelLarge,
+            modifier = Modifier
+                .padding(horizontal = 4.dp, vertical = 4.dp)
+                .drawBehind {
+                    val t = lineWidth.toPx()
+                    val y = size.height - t
+                    val shape = Path().apply {
+                        addRoundRect(RoundRect(0f, y, size.width, size.height, t / 2f, t / 2f))
+                    }
+                    val list = if (colors.isEmpty()) listOf(Color.Gray) else colors
+                    val part = size.width / list.size
+                    clipPath(shape) {
+                        list.forEachIndexed { i, c ->
+                            drawRect(color = c, topLeft = Offset(i * part, y), size = Size(part + 1f, t))
+                        }
+                    }
+                }
+                .padding(horizontal = 6.dp)
+                .padding(bottom = 6.dp, top = 2.dp),
+            style = MaterialTheme.typography.labelLarge.copy(fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium),
         )
     }
 }
@@ -306,6 +322,10 @@ internal fun posColor(key: String): Color = when {
     key.startsWith("interj") -> Color(0xFF8D6E63)
     else -> Color(0xFF7F8C8D)
 }
+
+/** The colors for a word's parts of speech (one, or two when it is e.g. both a noun and a verb). */
+internal fun posColors(keys: List<String>): List<Color> =
+    if (keys.isEmpty()) listOf(posColor("")) else keys.map { posColor(it) }.distinct()
 
 internal fun List<Segment>.plain(): String = joinToString("") { it.text }
 

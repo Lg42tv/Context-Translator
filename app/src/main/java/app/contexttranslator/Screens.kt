@@ -177,6 +177,14 @@ fun HistoryScreen(
             }
         } else {
             LazyColumn(Modifier.padding(pad).fillMaxSize()) {
+                item {
+                    Text(
+                        "Saved on this device. Tap a search to reopen it instantly from its saved copy.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 8.dp),
+                    )
+                }
                 items(entries) { e -> HistoryRow(e, onOpen, onDelete) }
             }
         }
@@ -270,70 +278,17 @@ fun SettingsScreen(
                 .verticalScroll(rememberScrollState())
                 .padding(16.dp)
         ) {
-            // ---------- Appearance ----------
-            SectionTitle("Appearance")
-            OptionRow("System default", themeMode == THEME_SYSTEM) { onThemeModeChange(THEME_SYSTEM) }
-            OptionRow("Light", themeMode == THEME_LIGHT) { onThemeModeChange(THEME_LIGHT) }
-            OptionRow("Dark", themeMode == THEME_DARK) { onThemeModeChange(THEME_DARK) }
-            OptionRow("Black", themeMode == THEME_BLACK) { onThemeModeChange(THEME_BLACK) }
-
-            Spacer(Modifier.height(16.dp))
-            Text("Color palette", style = MaterialTheme.typography.titleSmall)
-            Spacer(Modifier.height(10.dp))
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                if (dynamicOk) {
-                    PaletteCircle(
-                        color = paletteSwatch(PALETTE_DYNAMIC, dark, ctx),
-                        selected = effectiveId == PALETTE_DYNAMIC,
-                        onClick = { onPaletteChange(PALETTE_DYNAMIC) },
-                    )
-                }
-                PALETTES.forEach { p ->
-                    PaletteCircle(
-                        color = paletteSwatch(p.id, dark, ctx),
-                        selected = effectiveId == p.id,
-                        onClick = { onPaletteChange(p.id) },
-                    )
-                }
-            }
-            Spacer(Modifier.height(8.dp))
-            Text(
-                paletteName,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.primary,
-            )
-
-            Spacer(Modifier.height(24.dp))
-
             // ---------- Transcription ----------
             SectionTitle("Transcription")
             var transcriptionOpen by rememberSaveable { mutableStateOf(false) }
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .clickable { transcriptionOpen = !transcriptionOpen },
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(Modifier.weight(1f)) {
-                    Text("Transcription", style = MaterialTheme.typography.bodyLarge)
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        if (transcriptions.isEmpty()) "None"
-                        else ALL_TRANSCRIPTIONS.filter { it in transcriptions }
-                            .joinToString(", ") { transcriptionTitle(it) },
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.primary,
-                    )
-                }
-                Icon(
-                    Icons.Default.ArrowDropDown,
-                    contentDescription = if (transcriptionOpen) "Collapse" else "Expand",
-                    modifier = Modifier.rotate(if (transcriptionOpen) 180f else 0f),
-                )
-            }
+            ExpandRow(
+                title = "Transcription",
+                summary = if (transcriptions.isEmpty()) "None"
+                else ALL_TRANSCRIPTIONS.filter { it in transcriptions }
+                    .joinToString(", ") { transcriptionTitle(it) },
+                open = transcriptionOpen,
+                onToggle = { transcriptionOpen = !transcriptionOpen },
+            )
             if (transcriptionOpen) {
                 ALL_TRANSCRIPTIONS.forEach { id ->
                     val on = id in transcriptions
@@ -370,7 +325,86 @@ fun SettingsScreen(
                 }
                 Switch(checked = onlineVoice, onCheckedChange = onOnlineVoiceChange)
             }
+            Spacer(Modifier.height(24.dp))
+
+            // ---------- Appearance (last; press to open) ----------
+            SectionTitle("Appearance")
+            var appearanceOpen by rememberSaveable { mutableStateOf(false) }
+            val themeName = when (themeMode) {
+                THEME_LIGHT -> "Light"
+                THEME_DARK -> "Dark"
+                THEME_BLACK -> "Black"
+                else -> "System default"
+            }
+            ExpandRow(
+                title = "Theme and color palette",
+                summary = themeName + ", " + (if (effectiveId == PALETTE_DYNAMIC) "Dynamic" else paletteName),
+                open = appearanceOpen,
+                onToggle = { appearanceOpen = !appearanceOpen },
+            )
+            if (appearanceOpen) {
+                Spacer(Modifier.height(8.dp))
+                OptionRow("System default", themeMode == THEME_SYSTEM) { onThemeModeChange(THEME_SYSTEM) }
+                OptionRow("Light", themeMode == THEME_LIGHT) { onThemeModeChange(THEME_LIGHT) }
+                OptionRow("Dark", themeMode == THEME_DARK) { onThemeModeChange(THEME_DARK) }
+                OptionRow("Black", themeMode == THEME_BLACK) { onThemeModeChange(THEME_BLACK) }
+
+                Spacer(Modifier.height(16.dp))
+                Text("Color palette", style = MaterialTheme.typography.titleSmall)
+                Spacer(Modifier.height(10.dp))
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    if (dynamicOk) {
+                        PaletteCircle(
+                            color = paletteSwatch(PALETTE_DYNAMIC, dark, ctx),
+                            selected = effectiveId == PALETTE_DYNAMIC,
+                            onClick = { onPaletteChange(PALETTE_DYNAMIC) },
+                        )
+                    }
+                    PALETTES.forEach { p ->
+                        PaletteCircle(
+                            color = paletteSwatch(p.id, dark, ctx),
+                            selected = effectiveId == p.id,
+                            onClick = { onPaletteChange(p.id) },
+                        )
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    paletteName,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+            }
         }
+    }
+}
+
+/** A row that opens and closes when pressed: a title, a short summary of the current choice, and an arrow. */
+@Composable
+private fun ExpandRow(title: String, summary: String, open: Boolean, onToggle: () -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onToggle),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.bodyLarge)
+            Spacer(Modifier.height(4.dp))
+            Text(
+                summary,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.primary,
+            )
+        }
+        Icon(
+            Icons.Default.ArrowDropDown,
+            contentDescription = if (open) "Collapse" else "Expand",
+            modifier = Modifier.rotate(if (open) 180f else 0f),
+        )
     }
 }
 

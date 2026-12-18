@@ -42,15 +42,53 @@ object ReversoParser {
         }
     }
 
+    /**
+     * The transcription(s) of the searched word.
+     * English: every `.ipa` in `#transliteration-content`.
+     * Other languages (seen on an Arabic page): `<div class="message">ʿamal<span class="pos">v./nm.</span></div>`;
+     * the text without the `.pos` part of speech label. As a last resort the page's own script
+     * variable `srcTextTransliteration` is used.
+     */
+    private fun transcriptions(doc: org.jsoup.nodes.Document, html: String): List<Ipa> {
+        val box = doc.selectFirst("#transliteration-content")
+        if (box != null) {
+            val ipaEls = box.select(".ipa")
+            if (ipaEls.isNotEmpty()) {
+                return ipaEls.mapNotNull { el ->
+                    val text = el.text().trim()
+                    if (text.isEmpty()) null else Ipa(accentLabel(el), text)
+                }.distinctBy { it.text }
+            }
+            val msgs: List<Element> = box.select(".message").toList().ifEmpty { listOf(box) }
+            val found = msgs.mapNotNull { m ->
+                val c = m.clone()
+                c.select(".pos, button, svg, script, style, audio, img").remove()
+                val t = c.text().trim()
+                if (t.isEmpty() || t.length > 100) null else Ipa(null, t)
+            }.distinctBy { it.text }
+            if (found.isNotEmpty()) return found
+        }
+        val s = scriptTransliteration(html)
+        return if (s == null) emptyList() else listOf(Ipa(null, s))
+    }
+
+    /** `srcTextTransliteration: "\u02BFamal"` in the page's `var request = {...}` script. */
+    private fun scriptTransliteration(html: String): String? {
+        return try {
+            val m = Regex("srcTextTransliteration:\\s*(\"(?:[^\"\\\\]|\\\\.)*\")").find(html) ?: return null
+            org.json.JSONArray("[" + m.groupValues[1] + "]").getString(0).trim().ifEmpty { null }
+        } catch (e: Exception) {
+            null
+        }
+    }
+
     fun parse(html: String): SearchResult {
         if (html.isBlank()) return SearchResult()
         val doc = Jsoup.parse(html)
 
-        // English words can have two transcriptions (American and British).
-        val ipas = doc.select("#transliteration-content .ipa").mapNotNull { el ->
-            val text = el.text().trim()
-            if (text.isEmpty()) null else Ipa(accentLabel(el), text)
-        }.distinctBy { it.text }
+        // English words can have two transcriptions (American and British); other languages have
+        // a transcription or romanization in the same box (see transcriptions()).
+        val ipas = transcriptions(doc, html)
 
         // <button class="n" data-index="0">Noun</button>, <button class="v" data-index="1">Verb</button>
         val posFilters = doc.select("#pos-filters button").mapNotNull { b ->
@@ -71,7 +109,8 @@ object ReversoParser {
                 Translation(
                     term = term,
                     article = el.attr("data-article").trim().ifEmpty { null },
-                    posIndex = el.attr("data-pos-index").toIntOrNull(),
+                    // "0,1" = both a noun and a verb
+                    posIndexes = el.attr("data-pos-index").split(",").mapNotNull { it.trim().toIntOrNull() },
                 )
             }
         }.distinctBy { it.term }
@@ -84,7 +123,8 @@ object ReversoParser {
 
         val expressions = doc.select("#search-expressions .search-expressions-item").mapNotNull { el ->
             val phrase = el.selectFirst(".search-expression")?.text()?.trim().orEmpty()
-            val tr = el.selectFirst(".search-expression-translation")?.text()?.trim().orEmpty()
+            val tr = (el.selectFirst(".search-expression-translation .text")
+                ?: el.selectFirst(".search-expression-translation"))?.text()?.trim().orEmpty()
             if (phrase.isEmpty() || tr.isEmpty()) {
                 null
             } else {

@@ -253,14 +253,12 @@ private fun PopupContent(
                             verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             result.translations.take(12).forEach { t ->
-                                val key = t.posIndex?.let { posByIndex[it]?.key }.orEmpty()
+                                val keys = t.posIndexes.mapNotNull { posByIndex[it]?.key }
                                 val label = (t.article?.let { "$it " } ?: "") + t.term
                                 // Tapping a translation opens it in the full app, looked up the other way round.
                                 ColorChip(
                                     label = label,
-                                    color = posColor(key),
-                                    filled = true,
-                                    outlined = false,
+                                    colors = posColors(keys),
                                     onClick = { onOpenApp(t.term, vm.trg, vm.src) },
                                 )
                             }

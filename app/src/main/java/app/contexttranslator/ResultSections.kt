@@ -125,17 +125,18 @@ private fun transcriptionCards(vm: MainViewModel, r: SearchResult): List<TsCard>
     if (TS_REVERSO in vm.transcriptions && r.ipas.isNotEmpty()) {
         out += TsCard(
             transcriptionTitle(TS_REVERSO),
-            r.ipas.map { TsLine((it.label?.let { l -> "$l  " } ?: "") + it.text, it.text) },
+            // US/UK labels only make sense for English; other languages show the plain transcription.
+            r.ipas.map { TsLine((it.label?.takeIf { english }?.let { l -> "$l  " } ?: "") + it.text, it.text) },
         )
     }
     return out
 }
 
-/** One card per transcription source, the same card look as the translations. Long press copies a line. */
+/** The content of the Transcription section: one card per source. Long press copies a line. */
 @Composable
-private fun TranscriptionCards(cards: List<TsCard>, modifier: Modifier) {
+private fun TranscriptionCards(cards: List<TsCard>) {
     val copy = rememberCopier()
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         cards.forEach { c ->
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -179,7 +180,9 @@ private fun SectionsColumn(vm: MainViewModel, r: SearchResult) {
     val maxSpeedPx = with(density) { 14.dp.toPx() }
 
     val syn = vm.synonyms
+    val cards = transcriptionCards(vm, r)
     val present = buildSet<String> {
+        if (cards.isNotEmpty()) add("transcription")
         if (r.translations.isNotEmpty()) add("translation")
         if (syn != null && syn.synonyms.isNotEmpty()) add("synonyms")
         if (syn != null && syn.antonyms.isNotEmpty()) add("antonyms")
@@ -189,11 +192,8 @@ private fun SectionsColumn(vm: MainViewModel, r: SearchResult) {
     }
     val presentState = rememberUpdatedState(present)
 
-    // The transcription cards sit above the sections and scroll with them; the drag maths starts below them.
-    val cards = transcriptionCards(vm, r)
-    val cardsState = rememberUpdatedState(cards)
-    var cardsH by remember { mutableStateOf(0) }
-    fun baseTop(): Float = topPadPx + (if (cardsState.value.isNotEmpty()) cardsH + spacingPx else 0f)
+    // The first section starts right below the top padding of the scrolling column.
+    fun baseTop(): Float = topPadPx
 
     val sizes = remember { HashMap<String, Int>() }
     val headerHeights = remember { HashMap<String, Int>() }
@@ -337,9 +337,6 @@ private fun SectionsColumn(vm: MainViewModel, r: SearchResult) {
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        if (cards.isNotEmpty()) {
-            TranscriptionCards(cards, Modifier.onSizeChanged { cardsH = it.height })
-        }
         visibleIds().forEach { id ->
             key(id) {
                 val dragged = dragKey == id
@@ -373,6 +370,7 @@ private fun SectionsColumn(vm: MainViewModel, r: SearchResult) {
                     onHeaderSize = { headerHeights[id] = it },
                 ) {
                     when (id) {
+                        "transcription" -> TranscriptionCards(cards)
                         "translation" -> SectionCard { TranslationContent(vm, r, posFilter) { posFilter = it } }
                         "synonyms" -> SectionCard { WordGroupsContent(syn?.synonyms.orEmpty()) { vm.openExpression(it) } }
                         "antonyms" -> SectionCard { WordGroupsContent(syn?.antonyms.orEmpty()) { vm.openExpression(it) } }
@@ -451,7 +449,7 @@ private fun SectionCard(content: @Composable () -> Unit) {
 @Composable
 private fun TranslationContent(vm: MainViewModel, r: SearchResult, posFilter: Int, onPosFilter: (Int) -> Unit) {
     val posByIndex = r.posFilters.associateBy { it.index }
-    val shown = if (posFilter < 0) r.translations else r.translations.filter { it.posIndex == posFilter }
+    val shown = if (posFilter < 0) r.translations else r.translations.filter { posFilter in it.posIndexes }
 
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         // Colored Noun / Verb / Adjective ... filters (tap to filter, tap again to clear)
@@ -463,9 +461,8 @@ private fun TranslationContent(vm: MainViewModel, r: SearchResult, posFilter: In
                 r.posFilters.forEach { f ->
                     ColorChip(
                         label = f.label,
-                        color = posColor(f.key),
-                        filled = posFilter == f.index,
-                        outlined = true,
+                        colors = listOf(posColor(f.key)),
+                        selected = posFilter == f.index,
                         onClick = { onPosFilter(if (posFilter == f.index) -1 else f.index) },
                     )
                 }
@@ -476,13 +473,11 @@ private fun TranslationContent(vm: MainViewModel, r: SearchResult, posFilter: In
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             shown.forEach { t ->
-                val key = t.posIndex?.let { posByIndex[it]?.key }.orEmpty()
+                val keys = t.posIndexes.mapNotNull { posByIndex[it]?.key }
                 val label = (t.article?.let { "$it " } ?: "") + t.term
                 ColorChip(
                     label = label,
-                    color = posColor(key),
-                    filled = true,
-                    outlined = false,
+                    colors = posColors(keys),
                     onClick = { vm.openTranslation(t.term) },
                 )
             }
@@ -512,9 +507,7 @@ private fun WordGroupsContent(groups: List<WordGroup>, onWord: (String) -> Unit)
                     g.words.forEach { w ->
                         ColorChip(
                             label = w.word,
-                            color = posColor(posKey),
-                            filled = true,
-                            outlined = false,
+                            colors = listOf(posColor(posKey)),
                             onClick = { onWord(w.word) },
                         )
                     }
