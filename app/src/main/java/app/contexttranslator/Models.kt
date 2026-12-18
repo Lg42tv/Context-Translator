@@ -86,3 +86,16 @@ fun sanitizeOrder(saved: List<String>): List<String> {
     val known = saved.filter { it in DEFAULT_SECTIONS }.distinct()
     return known + DEFAULT_SECTIONS.filter { it !in known }
 }
+
+/** The transcription sources the user can switch on and off in Settings. */
+const val TS_REVERSO = "reverso"
+const val TS_MW = "mw"
+const val TS_CAMBRIDGE = "cambridge"
+val ALL_TRANSCRIPTIONS = listOf(TS_REVERSO, TS_MW, TS_CAMBRIDGE)
+
+fun transcriptionTitle(id: String): String = when (id) {
+    TS_REVERSO -> "Reverso"
+    TS_MW -> "Merriam-Webster"
+    TS_CAMBRIDGE -> "Cambridge"
+    else -> id
+}

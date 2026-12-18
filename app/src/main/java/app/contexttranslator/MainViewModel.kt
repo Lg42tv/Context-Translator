@@ -26,6 +26,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     var onlineVoice by mutableStateOf(prefs.onlineVoice)
         private set
+    /** Transcription sources chosen in Settings; only these are loaded and shown. */
+    var transcriptions by mutableStateOf(prefs.transcriptions)
+        private set
     var englishAccent by mutableStateOf(prefs.englishAccent)
         private set
 
@@ -58,7 +61,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     var mwTranscriptions by mutableStateOf<List<String>>(emptyList())
         private set
 
-    /** Why the Merriam-Webster lookup failed (shown next to "MW"), or null. */
+    /** Why the Merriam-Webster lookup failed (shown next to "Merriam-Webster"), or null. */
     var mwError by mutableStateOf<String?>(null)
         private set
 
@@ -114,6 +117,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         prefs.onlineVoice = on
     }
 
+    fun updateTranscription(id: String, on: Boolean) {
+        transcriptions = if (on) transcriptions + id else transcriptions - id
+        prefs.transcriptions = transcriptions
+    }
+
     fun updateThemeMode(mode: String) {
         themeMode = mode
         prefs.themeMode = mode
@@ -167,7 +175,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         cambridgeError = null
         job = viewModelScope.launch {
             // Optional as well: the English transcription from Merriam-Webster (words and short phrases).
-            if (s.code == "en" && q.split(Regex("\\s+")).size <= 3) {
+            if (TS_MW in transcriptions && s.code == "en" && q.split(Regex("\\s+")).size <= 3) {
                 launch {
                     try {
                         val list = repo.merriamTranscriptions(q)
@@ -175,13 +183,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Exception) {
-                        // Never breaks the result; the reason is shown next to "MW" instead.
+                        // Never breaks the result; the reason is shown next to "Merriam-Webster" instead.
                         if (id == counter) mwError = e.message ?: e.javaClass.simpleName
                     }
                 }
             }
             // Also optional: the Cambridge Dictionary IPA (UK and US) for English words and short phrases.
-            if (s.code == "en" && q.split(Regex("\\s+")).size <= 3) {
+            if (TS_CAMBRIDGE in transcriptions && s.code == "en" && q.split(Regex("\\s+")).size <= 3) {
                 launch {
                     try {
                         val list = repo.cambridgeTranscriptions(q)

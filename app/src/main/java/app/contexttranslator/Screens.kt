@@ -28,9 +28,11 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -51,6 +53,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
@@ -103,6 +106,8 @@ fun AppRoot(
     AppTheme(themeMode = vm.themeMode, paletteId = vm.paletteId) {
         when (screen) {
             "settings" -> SettingsScreen(
+                transcriptions = vm.transcriptions,
+                onTranscriptionChange = { id, on -> vm.updateTranscription(id, on) },
                 onlineVoice = vm.onlineVoice,
                 onOnlineVoiceChange = { vm.updateOnlineVoice(it) },
                 themeMode = vm.themeMode,
@@ -226,6 +231,8 @@ private fun HistoryRow(e: HistoryEntry, onOpen: (HistoryEntry) -> Unit, onDelete
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun SettingsScreen(
+    transcriptions: Set<String>,
+    onTranscriptionChange: (String, Boolean) -> Unit,
     onlineVoice: Boolean,
     onOnlineVoiceChange: (Boolean) -> Unit,
     themeMode: String,
@@ -297,6 +304,57 @@ fun SettingsScreen(
                 paletteName,
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.primary,
+            )
+
+            Spacer(Modifier.height(24.dp))
+
+            // ---------- Transcription ----------
+            SectionTitle("Transcription")
+            var transcriptionOpen by rememberSaveable { mutableStateOf(false) }
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .clickable { transcriptionOpen = !transcriptionOpen },
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text("Transcription", style = MaterialTheme.typography.bodyLarge)
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        if (transcriptions.isEmpty()) "None"
+                        else ALL_TRANSCRIPTIONS.filter { it in transcriptions }
+                            .joinToString(", ") { transcriptionTitle(it) },
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                }
+                Icon(
+                    Icons.Default.ArrowDropDown,
+                    contentDescription = if (transcriptionOpen) "Collapse" else "Expand",
+                    modifier = Modifier.rotate(if (transcriptionOpen) 180f else 0f),
+                )
+            }
+            if (transcriptionOpen) {
+                ALL_TRANSCRIPTIONS.forEach { id ->
+                    val on = id in transcriptions
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .clickable { onTranscriptionChange(id, !on) },
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Checkbox(checked = on, onCheckedChange = { onTranscriptionChange(id, it) })
+                        Text(transcriptionTitle(id), style = MaterialTheme.typography.bodyLarge)
+                    }
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+            Text(
+                "Choose none, one, two or all three. Merriam-Webster and Cambridge are only " +
+                    "contacted when they are selected, and only for English words. Reverso's " +
+                    "transcription comes with its result page, so turning it off only hides it.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
 
             Spacer(Modifier.height(24.dp))

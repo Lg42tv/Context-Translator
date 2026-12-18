@@ -76,39 +76,44 @@ private fun WordHeader(vm: MainViewModel, r: SearchResult) {
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold,
             )
+            val grey = MaterialTheme.colorScheme.onSurfaceVariant
             val mwError = vm.mwError
-            if (vm.resultSrc.code == "en" && (vm.mwTranscriptions.isNotEmpty() || mwError != null)) {
+            if (TS_MW in vm.transcriptions && vm.resultSrc.code == "en" &&
+                (vm.mwTranscriptions.isNotEmpty() || mwError != null)
+            ) {
                 Text(
-                    if (mwError != null) "MW  unavailable ($mwError)"
-                    else "MW  " + vm.mwTranscriptions.joinToString(" \u00B7 "),
+                    if (mwError != null) "Merriam-Webster  unavailable ($mwError)"
+                    else "Merriam-Webster  " + vm.mwTranscriptions.joinToString(" \u00B7 "),
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = grey,
                 )
             }
             val cambridgeError = vm.cambridgeError
-            if (vm.resultSrc.code == "en") {
+            if (TS_CAMBRIDGE in vm.transcriptions && vm.resultSrc.code == "en") {
                 if (cambridgeError != null) {
                     Text(
                         "Cambridge  unavailable ($cambridgeError)",
                         style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = grey,
                     )
                 } else {
                     vm.cambridgeIpas.forEach {
                         Text(
                             "Cambridge ${it.label}  ${it.text}",
                             style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = grey,
                         )
                     }
                 }
             }
-            r.ipas.forEach {
-                Text(
-                    (if (it.label != null) "${it.label}  " else "") + it.text,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+            if (TS_REVERSO in vm.transcriptions) {
+                r.ipas.forEach {
+                    Text(
+                        "Reverso " + (if (it.label != null) "${it.label}  " else " ") + it.text,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = grey,
+                    )
+                }
             }
         }
         if (vm.resultSrc.code == "en" && vm.onlineVoice) {

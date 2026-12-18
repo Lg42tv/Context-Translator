@@ -24,6 +24,16 @@ class Prefs(context: Context) {
             sp.edit().putBoolean("online_voice", v).apply()
         }
 
+    /** Which transcriptions are shown and loaded (ids from ALL_TRANSCRIPTIONS). Default: all; empty = none. */
+    var transcriptions: Set<String>
+        get() {
+            val raw = sp.getString("transcriptions", null) ?: return ALL_TRANSCRIPTIONS.toSet()
+            return raw.split(",").filter { it in ALL_TRANSCRIPTIONS }.toSet()
+        }
+        set(v) {
+            sp.edit().putString("transcriptions", v.joinToString(",")).apply()
+        }
+
     /** THEME_SYSTEM / THEME_LIGHT / THEME_DARK / THEME_BLACK */
     var themeMode: String
         get() {
