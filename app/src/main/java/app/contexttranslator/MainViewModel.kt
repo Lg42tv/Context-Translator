@@ -8,12 +8,16 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 
 class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val prefs = Prefs(app)
     private val history = HistoryStore(app)
+    private val cache = ResultCache(app)
     private val repo = ReversoRepository(app)
     private val speaker = Speaker(app)
     private val initialPair = langPair(prefs.srcCode, prefs.trgCode)
@@ -47,6 +51,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     var historyItems by mutableStateOf(history.load())
         private set
+
+    init {
+        // Cached results whose history entry no longer exists are not kept.
+        val keep = historyItems
+        viewModelScope.launch(Dispatchers.IO) { cache.prune(keep) }
+    }
 
     var query by mutableStateOf("")
     var loading by mutableStateOf(false)
@@ -174,44 +184,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         cambridgeIpas = emptyList()
         cambridgeError = null
         job = viewModelScope.launch {
-            // Optional as well: the English transcription from Merriam-Webster (words and short phrases).
-            if (TS_MW in transcriptions && s.code == "en" && q.split(Regex("\\s+")).size <= 3) {
-                launch {
-                    try {
-                        val list = repo.merriamTranscriptions(q)
-                        if (id == counter) mwTranscriptions = list
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (e: Exception) {
-                        // Never breaks the result; the reason is shown next to "Merriam-Webster" instead.
-                        if (id == counter) mwError = e.message ?: e.javaClass.simpleName
-                    }
-                }
-            }
-            // Also optional: the Cambridge Dictionary IPA (UK and US) for English words and short phrases.
-            if (TS_CAMBRIDGE in transcriptions && s.code == "en" && q.split(Regex("\\s+")).size <= 3) {
-                launch {
-                    try {
-                        val list = repo.cambridgeTranscriptions(q)
-                        if (id == counter) cambridgeIpas = list
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (e: Exception) {
-                        if (id == counter) cambridgeError = e.message ?: e.javaClass.simpleName
-                    }
-                }
-            }
-            // Synonyms and antonyms are optional: a failure here must never break the main result.
-            launch {
-                try {
-                    val syn = repo.synonyms(s, q)
-                    if (id == counter) synonyms = syn
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    // ignored on purpose
-                }
-            }
+            // Optional lookups; a failure in any of them never breaks the main result.
+            val kids = mutableListOf<Job>()
+            if (wantsMerriam(s, q)) kids += launchMerriam(this, id, q)
+            if (wantsCambridge(s, q)) kids += launchCambridge(this, id, q)
+            kids += launchSynonyms(this, id, s, q)
             try {
                 val r = repo.search(s, t, q)
                 if (id == counter) {
@@ -219,7 +196,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     resultQuery = q
                     resultSrc = s
                     resultTrg = t
-                    if (!r.isEmpty) historyItems = history.add(q, s.code, t.code)
+                    if (!r.isEmpty) {
+                        val items = history.add(q, s.code, t.code)
+                        historyItems = items
+                        // Entries that fell off the end of the history lose their cached result too.
+                        launch(Dispatchers.IO) { cache.prune(items) }
+                    }
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -231,7 +213,60 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             } finally {
                 if (id == counter) loading = false
             }
+            // Once everything has arrived, remember the whole result for the history.
+            kids.joinAll()
+            if (id == counter) saveToCache(s, t, q)
         }
+    }
+
+    private fun isShortEnglish(l: Lang, q: String) = l.code == "en" && q.split(Regex("\\s+")).size <= 3
+
+    private fun wantsMerriam(l: Lang, q: String) = TS_MW in transcriptions && isShortEnglish(l, q)
+
+    private fun wantsCambridge(l: Lang, q: String) = TS_CAMBRIDGE in transcriptions && isShortEnglish(l, q)
+
+    private fun launchMerriam(scope: CoroutineScope, id: Int, q: String): Job = scope.launch {
+        try {
+            val list = repo.merriamTranscriptions(q)
+            if (id == counter) mwTranscriptions = list
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // Never breaks the result; the reason is shown on the Merriam-Webster card instead.
+            if (id == counter) mwError = e.message ?: e.javaClass.simpleName
+        }
+    }
+
+    private fun launchCambridge(scope: CoroutineScope, id: Int, q: String): Job = scope.launch {
+        try {
+            val list = repo.cambridgeTranscriptions(q)
+            if (id == counter) cambridgeIpas = list
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            if (id == counter) cambridgeError = e.message ?: e.javaClass.simpleName
+        }
+    }
+
+    // Synonyms and antonyms are optional: a failure here must never break the main result.
+    private fun launchSynonyms(scope: CoroutineScope, id: Int, s: Lang, q: String): Job = scope.launch {
+        try {
+            val syn = repo.synonyms(s, q)
+            if (id == counter) synonyms = syn
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // ignored on purpose
+        }
+    }
+
+    /** Stores what is on screen for [q] so that opening it from the history needs no network. */
+    private suspend fun saveToCache(s: Lang, t: Lang, q: String) {
+        val r = result ?: return
+        if (r.isEmpty) return
+        val data = CachedResult(r, synonyms, mwTranscriptions, cambridgeIpas)
+        val entry = HistoryEntry(q, s.code, t.code, 0L)
+        kotlinx.coroutines.withContext(Dispatchers.IO) { cache.save(entry, data) }
     }
 
     /** Tapping a translation looks it up in the reverse direction, like the site. */
@@ -258,7 +293,53 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         search()
     }
 
-    fun openHistory(entry: HistoryEntry) = openExternal(entry.query, entry.srcCode, entry.trgCode)
+    /**
+     * A history item opens from the cache when it has one. Sources that are switched on but are
+     * missing from the cached result (they were off, or failed, when it was saved) are fetched now.
+     */
+    fun openHistory(entry: HistoryEntry) {
+        val cached = cache.load(entry)
+        if (cached == null) {
+            openExternal(entry.query, entry.srcCode, entry.trgCode)
+            return
+        }
+        val pair = langPair(entry.srcCode, entry.trgCode)
+        src = pair.first
+        trg = pair.second
+        prefs.srcCode = pair.first.code
+        prefs.trgCode = pair.second.code
+        val q = entry.query
+        job?.cancel()
+        val id = ++counter
+        query = q
+        error = null
+        loading = false
+        result = cached.result
+        resultQuery = q
+        resultSrc = pair.first
+        resultTrg = pair.second
+        synonyms = cached.synonyms
+        mwTranscriptions = cached.mw
+        mwError = null
+        cambridgeIpas = cached.cambridge
+        cambridgeError = null
+        historyItems = history.add(q, pair.first.code, pair.second.code)
+
+        val s = pair.first
+        val t = pair.second
+        val missingMw = wantsMerriam(s, q) && cached.mw.isEmpty()
+        val missingCambridge = wantsCambridge(s, q) && cached.cambridge.isEmpty()
+        val missingSyn = cached.synonyms == null
+        if (!missingMw && !missingCambridge && !missingSyn) return
+        job = viewModelScope.launch {
+            val kids = mutableListOf<Job>()
+            if (missingMw) kids += launchMerriam(this, id, q)
+            if (missingCambridge) kids += launchCambridge(this, id, q)
+            if (missingSyn) kids += launchSynonyms(this, id, s, q)
+            kids.joinAll()
+            if (id == counter) saveToCache(s, t, q)
+        }
+    }
 
     /** Entries can also be added by the popup, so reload before showing the list. */
     fun refreshHistory() {
@@ -267,11 +348,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun removeHistory(entry: HistoryEntry) {
         historyItems = history.remove(entry)
+        viewModelScope.launch(Dispatchers.IO) { cache.remove(entry) }
     }
 
     fun clearHistory() {
         history.clear()
         historyItems = emptyList()
+        viewModelScope.launch(Dispatchers.IO) { cache.clear() }
     }
 
     /** accent = null uses the remembered accent (only matters for English). */

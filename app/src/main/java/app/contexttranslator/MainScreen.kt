@@ -1,7 +1,12 @@
+@file:OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+
 package app.contexttranslator
 
+import android.os.Build
+import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -52,7 +57,11 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
@@ -168,11 +177,7 @@ fun MainScreen(
                     color = MaterialTheme.colorScheme.error,
                     modifier = Modifier.padding(16.dp),
                 )
-                res == null -> if (!vm.loading) Text(
-                    "Type a word or phrase and tap search.",
-                    modifier = Modifier.padding(16.dp),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                res == null -> Unit
                 res.isEmpty -> Text("No results found.", modifier = Modifier.padding(16.dp))
                 else -> Results(vm, res)
             }
@@ -251,8 +256,12 @@ internal fun ColorChip(label: String, color: Color, filled: Boolean, outlined: B
     // readable (matters most for yellow) in both light and dark themes.
     val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
     val textColor = if (isDark) lerp(color, Color.White, 0.25f) else lerp(color, Color.Black, 0.40f)
+    val copy = rememberCopier()
+    // Tap = the chip's action, long press = copy its text.
     Surface(
-        onClick = onClick,
+        modifier = Modifier
+            .clip(RoundedCornerShape(50))
+            .combinedClickable(onClick = onClick, onLongClick = { copy(label) }),
         shape = RoundedCornerShape(50),
         color = if (filled) color.copy(alpha = 0.25f) else Color.Transparent,
         contentColor = textColor,
@@ -263,6 +272,25 @@ internal fun ColorChip(label: String, color: Color, filled: Boolean, outlined: B
             modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
             style = MaterialTheme.typography.labelLarge,
         )
+    }
+}
+
+/** Returns a function that copies text to the clipboard (with a small vibration and a short message). */
+@Composable
+internal fun rememberCopier(): (String) -> Unit {
+    val clipboard = LocalClipboardManager.current
+    val ctx = LocalContext.current
+    val haptics = LocalHapticFeedback.current
+    return remember(clipboard, ctx, haptics) {
+        val copy: (String) -> Unit = { text ->
+            clipboard.setText(AnnotatedString(text))
+            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+            // Android 13+ shows its own "copied" confirmation.
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+                Toast.makeText(ctx, "Copied", Toast.LENGTH_SHORT).show()
+            }
+        }
+        copy
     }
 }
 

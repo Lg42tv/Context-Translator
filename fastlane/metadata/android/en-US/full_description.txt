@@ -21,8 +21,8 @@ YOUR LOOK
 
 PRIVACY
 - No account, no ads, no analytics, and only the Internet permission
-- Words you look up and text you listen to are sent to Reverso's servers, which is how the lookups and online voices work. English words are also sent to merriam-webster.com for their transcription
-- Search history and settings are stored only on your device
+- Words you look up and text you listen to are sent to Reverso's servers, which is how the lookups and online voices work. English words are also sent to merriam-webster.com and dictionary.cambridge.org for their transcriptions
+- Search history, saved results and settings are stored only on your device
 
 GOOD TO KNOW
 - An internet connection is required; there is no offline dictionary yet

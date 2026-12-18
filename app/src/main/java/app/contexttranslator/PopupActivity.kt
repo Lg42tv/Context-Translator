@@ -106,6 +106,7 @@ class PopupActivity : ComponentActivity() {
 class PopupViewModel(app: Application) : AndroidViewModel(app) {
     private val repo = ReversoRepository(app)
     private val history = HistoryStore(app)
+    private val cache = ResultCache(app)
     private val pair = Prefs(app).let { langPair(it.srcCode, it.trgCode) }
 
     var text by mutableStateOf("")
@@ -154,7 +155,12 @@ class PopupViewModel(app: Application) : AndroidViewModel(app) {
                 val r = repo.search(s, t, q)
                 if (id == counter) {
                     result = r
-                    if (!r.isEmpty) history.add(q, s.code, t.code)
+                    if (!r.isEmpty) {
+                        history.add(q, s.code, t.code)
+                        // Remember the result for the history, unless the app already has a fuller one.
+                        val entry = HistoryEntry(q, s.code, t.code, 0L)
+                        if (cache.load(entry) == null) cache.save(entry, CachedResult(r, null, emptyList(), emptyList()))
+                    }
                 }
             } catch (e: CancellationException) {
                 throw e

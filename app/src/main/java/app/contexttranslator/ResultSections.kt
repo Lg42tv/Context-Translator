@@ -1,7 +1,9 @@
+@file:OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+
 package app.contexttranslator
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.scrollBy
@@ -55,17 +57,18 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import kotlinx.coroutines.delay
 
-/** The result of a search: a pinned word header and the six sections below it. */
+/** The result of a search: a pinned word header and the sections below it. */
 @Composable
 fun Results(vm: MainViewModel, r: SearchResult) {
     Column(Modifier.fillMaxSize()) {
-        WordHeader(vm, r)
+        WordHeader(vm)
         SectionsColumn(vm, r)
     }
 }
 
 @Composable
-private fun WordHeader(vm: MainViewModel, r: SearchResult) {
+private fun WordHeader(vm: MainViewModel) {
+    val copy = rememberCopier()
     Row(
         Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -75,46 +78,8 @@ private fun WordHeader(vm: MainViewModel, r: SearchResult) {
                 vm.resultQuery,
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold,
+                modifier = Modifier.combinedClickable(onClick = {}, onLongClick = { copy(vm.resultQuery) }),
             )
-            val grey = MaterialTheme.colorScheme.onSurfaceVariant
-            val mwError = vm.mwError
-            if (TS_MW in vm.transcriptions && vm.resultSrc.code == "en" &&
-                (vm.mwTranscriptions.isNotEmpty() || mwError != null)
-            ) {
-                Text(
-                    if (mwError != null) "Merriam-Webster  unavailable ($mwError)"
-                    else "Merriam-Webster  " + vm.mwTranscriptions.joinToString(" \u00B7 "),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = grey,
-                )
-            }
-            val cambridgeError = vm.cambridgeError
-            if (TS_CAMBRIDGE in vm.transcriptions && vm.resultSrc.code == "en") {
-                if (cambridgeError != null) {
-                    Text(
-                        "Cambridge  unavailable ($cambridgeError)",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = grey,
-                    )
-                } else {
-                    vm.cambridgeIpas.forEach {
-                        Text(
-                            "Cambridge ${it.label}  ${it.text}",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = grey,
-                        )
-                    }
-                }
-            }
-            if (TS_REVERSO in vm.transcriptions) {
-                r.ipas.forEach {
-                    Text(
-                        "Reverso " + (if (it.label != null) "${it.label}  " else " ") + it.text,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = grey,
-                    )
-                }
-            }
         }
         if (vm.resultSrc.code == "en" && vm.onlineVoice) {
             // Like the site: separate American and British pronunciation buttons. (They only make
@@ -124,6 +89,72 @@ private fun WordHeader(vm: MainViewModel, r: SearchResult) {
             AccentButton("UK") { vm.speak(vm.resultQuery, vm.resultSrc, ACCENT_UK) }
         } else {
             SpeakButton { vm.speak(vm.resultQuery, vm.resultSrc) }
+        }
+    }
+}
+
+/** One line of a transcription card: what is shown, and what a long press copies. */
+private class TsLine(val shown: String, val copy: String)
+
+private class TsCard(val title: String, val lines: List<TsLine>)
+
+/** The transcription cards for the sources that are switched on in Settings (nothing is shown for the others). */
+private fun transcriptionCards(vm: MainViewModel, r: SearchResult): List<TsCard> {
+    val out = mutableListOf<TsCard>()
+    val english = vm.resultSrc.code == "en"
+    if (TS_MW in vm.transcriptions && english) {
+        val e = vm.mwError
+        if (e != null) {
+            out += TsCard(transcriptionTitle(TS_MW), listOf(TsLine("unavailable ($e)", "unavailable ($e)")))
+        } else if (vm.mwTranscriptions.isNotEmpty()) {
+            val t = vm.mwTranscriptions.joinToString(" \u00B7 ")
+            out += TsCard(transcriptionTitle(TS_MW), listOf(TsLine(t, t)))
+        }
+    }
+    if (TS_CAMBRIDGE in vm.transcriptions && english) {
+        val e = vm.cambridgeError
+        if (e != null) {
+            out += TsCard(transcriptionTitle(TS_CAMBRIDGE), listOf(TsLine("unavailable ($e)", "unavailable ($e)")))
+        } else if (vm.cambridgeIpas.isNotEmpty()) {
+            out += TsCard(
+                transcriptionTitle(TS_CAMBRIDGE),
+                vm.cambridgeIpas.map { TsLine((it.label?.let { l -> "$l  " } ?: "") + it.text, it.text) },
+            )
+        }
+    }
+    if (TS_REVERSO in vm.transcriptions && r.ipas.isNotEmpty()) {
+        out += TsCard(
+            transcriptionTitle(TS_REVERSO),
+            r.ipas.map { TsLine((it.label?.let { l -> "$l  " } ?: "") + it.text, it.text) },
+        )
+    }
+    return out
+}
+
+/** One card per transcription source, the same card look as the translations. Long press copies a line. */
+@Composable
+private fun TranscriptionCards(cards: List<TsCard>, modifier: Modifier) {
+    val copy = rememberCopier()
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        cards.forEach { c ->
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(
+                        c.title,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    c.lines.forEach { l ->
+                        Text(
+                            l.shown,
+                            style = MaterialTheme.typography.bodyLarge,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .combinedClickable(onClick = {}, onLongClick = { copy(l.copy) }),
+                        )
+                    }
+                }
+            }
         }
     }
 }
@@ -158,6 +189,12 @@ private fun SectionsColumn(vm: MainViewModel, r: SearchResult) {
     }
     val presentState = rememberUpdatedState(present)
 
+    // The transcription cards sit above the sections and scroll with them; the drag maths starts below them.
+    val cards = transcriptionCards(vm, r)
+    val cardsState = rememberUpdatedState(cards)
+    var cardsH by remember { mutableStateOf(0) }
+    fun baseTop(): Float = topPadPx + (if (cardsState.value.isNotEmpty()) cardsH + spacingPx else 0f)
+
     val sizes = remember { HashMap<String, Int>() }
     val headerHeights = remember { HashMap<String, Int>() }
     var viewportH by remember { mutableStateOf(0) }
@@ -176,14 +213,14 @@ private fun SectionsColumn(vm: MainViewModel, r: SearchResult) {
     fun dragTop(): Float = fingerY + scroll.value - fingerInItem
 
     fun topOf(ids: List<String>, index: Int): Float {
-        var t = topPadPx
+        var t = baseTop()
         for (k in 0 until index) t += sizeOf(ids[k]) + spacingPx
         return t
     }
 
     fun headerHit(viewportY: Float): String? {
         val contentY = viewportY + scroll.value
-        var top = topPadPx
+        var top = baseTop()
         for (id in visibleIds()) {
             val headerH = (headerHeights[id] ?: 0).toFloat()
             if (contentY >= top && contentY < top + headerH) return id
@@ -300,6 +337,9 @@ private fun SectionsColumn(vm: MainViewModel, r: SearchResult) {
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
+        if (cards.isNotEmpty()) {
+            TranscriptionCards(cards, Modifier.onSizeChanged { cardsH = it.height })
+        }
         visibleIds().forEach { id ->
             key(id) {
                 val dragged = dragKey == id
@@ -487,12 +527,29 @@ private fun WordGroupsContent(groups: List<WordGroup>, onWord: (String) -> Unit)
 /** The pictures are only downloaded while this section is expanded (it is not composed otherwise). */
 @Composable
 private fun ImagesContent(images: List<ImageItem>) {
+    val copy = rememberCopier()
     Row(
         Modifier.horizontalScroll(rememberScrollState()),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         images.forEach { img ->
-            Column(Modifier.width(168.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Column(
+                Modifier
+                    .width(168.dp)
+                    .combinedClickable(
+                        onClick = {},
+                        onLongClick = {
+                            copy(
+                                listOfNotNull(
+                                    img.caption.takeIf { it.isNotBlank() },
+                                    img.definition?.takeIf { it.isNotBlank() },
+                                    img.translations.joinToString(" \u00B7 ").takeIf { it.isNotBlank() },
+                                ).joinToString("\n")
+                            )
+                        },
+                    ),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
                 RemoteImage(
                     url = img.url,
                     contentDescription = img.definition ?: img.caption,
@@ -531,6 +588,7 @@ private fun ImagesContent(images: List<ImageItem>) {
 
 @Composable
 private fun ExamplesContent(vm: MainViewModel, r: SearchResult) {
+    val copy = rememberCopier()
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         r.examples.forEach { ex ->
             Card(Modifier.fillMaxWidth()) {
@@ -538,7 +596,10 @@ private fun ExamplesContent(vm: MainViewModel, r: SearchResult) {
                     Row(verticalAlignment = Alignment.Top) {
                         Text(
                             ex.src.toAnnotated(),
-                            Modifier.weight(1f).padding(top = 6.dp),
+                            Modifier
+                                .weight(1f)
+                                .combinedClickable(onClick = {}, onLongClick = { copy(ex.src.plain()) })
+                                .padding(top = 6.dp),
                             style = MaterialTheme.typography.bodyLarge,
                         )
                         SpeakButton { vm.speak(ex.src.plain(), vm.resultSrc) }
@@ -546,7 +607,10 @@ private fun ExamplesContent(vm: MainViewModel, r: SearchResult) {
                     Row(verticalAlignment = Alignment.Top) {
                         Text(
                             ex.trg.toAnnotated(),
-                            Modifier.weight(1f).padding(top = 6.dp),
+                            Modifier
+                                .weight(1f)
+                                .combinedClickable(onClick = {}, onLongClick = { copy(ex.trg.plain()) })
+                                .padding(top = 6.dp),
                             style = MaterialTheme.typography.bodyLarge,
                             color = MaterialTheme.colorScheme.primary,
                         )
@@ -560,13 +624,17 @@ private fun ExamplesContent(vm: MainViewModel, r: SearchResult) {
 
 @Composable
 private fun ExpressionsContent(vm: MainViewModel, r: SearchResult) {
+    val copy = rememberCopier()
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         r.expressions.forEach { e ->
             Card(Modifier.fillMaxWidth()) {
                 Column(
                     Modifier
                         .fillMaxWidth()
-                        .clickable { vm.openExpression(e.phrase) }
+                        .combinedClickable(
+                            onClick = { vm.openExpression(e.phrase) },
+                            onLongClick = { copy(listOfNotNull(e.phrase, e.translation, e.example).joinToString("\n")) },
+                        )
                         .padding(12.dp)
                 ) {
                     Text(e.phrase, fontWeight = FontWeight.Medium)

@@ -348,15 +348,6 @@ fun SettingsScreen(
                     }
                 }
             }
-            Spacer(Modifier.height(8.dp))
-            Text(
-                "Choose none, one, two or all three. Merriam-Webster and Cambridge are only " +
-                    "contacted when they are selected, and only for English words. Reverso's " +
-                    "transcription comes with its result page, so turning it off only hides it.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-
             Spacer(Modifier.height(24.dp))
 
             // ---------- Pronunciation ----------
@@ -379,21 +370,6 @@ fun SettingsScreen(
                 }
                 Switch(checked = onlineVoice, onCheckedChange = onOnlineVoiceChange)
             }
-            Spacer(Modifier.height(12.dp))
-            Text(
-                "Online uses Reverso's data: the same voices as the Reverso website, downloaded from " +
-                    "Reverso's servers. The word or sentence you listen to is sent to Reverso, and it " +
-                    "needs an internet connection.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Spacer(Modifier.height(8.dp))
-            Text(
-                "Off uses your phone's built-in text-to-speech. It works offline, but the language's " +
-                    "voice must be installed on your phone.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
         }
     }
 }

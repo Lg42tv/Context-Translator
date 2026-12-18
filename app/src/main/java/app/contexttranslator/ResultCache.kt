@@ -1,0 +1,162 @@
+package app.contexttranslator
+
+import android.content.Context
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+import java.security.MessageDigest
+
+/** Everything shown for one search, so a history item can be opened without the network. */
+class CachedResult(
+    val result: SearchResult,
+    val synonyms: Synonyms?,
+    val mw: List<String>,
+    val cambridge: List<Ipa>,
+)
+
+/**
+ * Results of searches that are in the history, stored as small JSON files on the device
+ * (files/cache/). One file per history entry (query + language pair). An entry's file is removed
+ * when the entry is removed from the history or the history is cleared.
+ */
+class ResultCache(context: Context) {
+    private val dir = File(context.applicationContext.filesDir, "cache")
+
+    private fun fileFor(e: HistoryEntry): File {
+        val digest = MessageDigest.getInstance("SHA-1")
+            .digest("${e.srcCode}\n${e.trgCode}\n${e.query}".toByteArray(Charsets.UTF_8))
+        return File(dir, digest.joinToString("") { "%02x".format(it) } + ".json")
+    }
+
+    fun save(entry: HistoryEntry, data: CachedResult) {
+        try {
+            dir.mkdirs()
+            fileFor(entry).writeText(toJson(data).toString())
+        } catch (ex: Exception) {
+            // the cache is optional
+        }
+    }
+
+    fun load(entry: HistoryEntry): CachedResult? {
+        val f = fileFor(entry)
+        if (!f.isFile) return null
+        return try {
+            fromJson(JSONObject(f.readText()))
+        } catch (ex: Exception) {
+            f.delete()
+            null
+        }
+    }
+
+    fun remove(entry: HistoryEntry) {
+        try {
+            fileFor(entry).delete()
+        } catch (ex: Exception) {
+            // ignored
+        }
+    }
+
+    fun clear() {
+        try {
+            dir.listFiles()?.forEach { it.delete() }
+        } catch (ex: Exception) {
+            // ignored
+        }
+    }
+
+    /** Deletes every cached file that does not belong to one of [entries]. */
+    fun prune(entries: List<HistoryEntry>) {
+        try {
+            val keep = entries.map { fileFor(it).name }.toSet()
+            dir.listFiles()?.filter { it.name !in keep }?.forEach { it.delete() }
+        } catch (ex: Exception) {
+            // ignored
+        }
+    }
+
+    // ---------------------------------------------------------------- JSON
+
+    private fun toJson(c: CachedResult): JSONObject {
+        val r = c.result
+        val o = JSONObject()
+        o.put("v", 1)
+        o.put("ipas", arr(r.ipas) { JSONObject().putOpt("l", it.label).put("t", it.text) })
+        o.put("pos", arr(r.posFilters) { JSONObject().put("i", it.index).put("k", it.key).put("l", it.label) })
+        o.put(
+            "tr",
+            arr(r.translations) {
+                JSONObject().put("t", it.term).putOpt("a", it.article).putOpt("p", it.posIndex)
+            },
+        )
+        o.put("ex", arr(r.examples) { JSONObject().put("s", segs(it.src)).put("t", segs(it.trg)) })
+        o.put(
+            "xp",
+            arr(r.expressions) {
+                JSONObject().put("p", it.phrase).put("t", it.translation).putOpt("e", it.example)
+            },
+        )
+        o.put(
+            "im",
+            arr(r.images) {
+                JSONObject().put("u", it.url).put("c", it.caption).putOpt("d", it.definition)
+                    .put("t", JSONArray(it.translations))
+            },
+        )
+        c.synonyms?.let { s ->
+            o.put("syn", JSONObject().put("s", groups(s.synonyms)).put("a", groups(s.antonyms)))
+        }
+        o.put("mw", JSONArray(c.mw))
+        o.put("cb", arr(c.cambridge) { JSONObject().putOpt("l", it.label).put("t", it.text) })
+        return o
+    }
+
+    private fun fromJson(o: JSONObject): CachedResult {
+        val result = SearchResult(
+            ipas = o.optJSONArray("ipas").objs { Ipa(it.str("l"), it.getString("t")) },
+            posFilters = o.optJSONArray("pos").objs { PosFilter(it.getInt("i"), it.getString("k"), it.getString("l")) },
+            translations = o.optJSONArray("tr").objs { Translation(it.getString("t"), it.str("a"), it.int("p")) },
+            examples = o.optJSONArray("ex").objs { Example(readSegs(it.optJSONArray("s")), readSegs(it.optJSONArray("t"))) },
+            expressions = o.optJSONArray("xp").objs { Expression(it.getString("p"), it.getString("t"), it.str("e")) },
+            images = o.optJSONArray("im").objs {
+                ImageItem(it.getString("u"), it.getString("c"), it.str("d"), it.optJSONArray("t").strings())
+            },
+        )
+        val synonyms = o.optJSONObject("syn")?.let {
+            Synonyms(readGroups(it.optJSONArray("s")), readGroups(it.optJSONArray("a")))
+        }
+        return CachedResult(
+            result = result,
+            synonyms = synonyms,
+            mw = o.optJSONArray("mw").strings(),
+            cambridge = o.optJSONArray("cb").objs { Ipa(it.str("l"), it.getString("t")) },
+        )
+    }
+
+    private fun <T> arr(items: List<T>, f: (T) -> JSONObject): JSONArray {
+        val a = JSONArray()
+        items.forEach { a.put(f(it)) }
+        return a
+    }
+
+    private fun segs(list: List<Segment>): JSONArray = arr(list) { JSONObject().put("t", it.text).put("b", it.bold) }
+
+    private fun readSegs(a: JSONArray?): List<Segment> = a.objs { Segment(it.getString("t"), it.optBoolean("b")) }
+
+    private fun groups(list: List<WordGroup>): JSONArray = arr(list) { g ->
+        JSONObject().put("p", g.pos).put("w", arr(g.words) { JSONObject().put("w", it.word).putOpt("r", it.register) })
+    }
+
+    private fun readGroups(a: JSONArray?): List<WordGroup> = a.objs { g ->
+        WordGroup(g.getString("p"), g.optJSONArray("w").objs { SynWord(it.getString("w"), it.str("r")) })
+    }
+
+    private fun <T> JSONArray?.objs(f: (JSONObject) -> T): List<T> =
+        if (this == null) emptyList() else (0 until length()).map { f(getJSONObject(it)) }
+
+    private fun JSONArray?.strings(): List<String> =
+        if (this == null) emptyList() else (0 until length()).map { getString(it) }
+
+    private fun JSONObject.str(k: String): String? = if (isNull(k)) null else getString(k)
+
+    private fun JSONObject.int(k: String): Int? = if (isNull(k)) null else getInt(k)
+}
