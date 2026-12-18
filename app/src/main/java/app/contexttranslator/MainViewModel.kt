@@ -62,6 +62,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     var mwError by mutableStateOf<String?>(null)
         private set
 
+    /** Cambridge Dictionary IPA (UK/US) of the searched English word (loaded separately, may stay empty). */
+    var cambridgeIpas by mutableStateOf<List<Ipa>>(emptyList())
+        private set
+
+    /** Why the Cambridge lookup failed (shown next to "Cambridge"), or null. */
+    var cambridgeError by mutableStateOf<String?>(null)
+        private set
+
     // What the current result was searched with (the dropdowns may change afterwards).
     var resultQuery by mutableStateOf("")
     var resultSrc by mutableStateOf(src)
@@ -155,6 +163,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         synonyms = null
         mwTranscriptions = emptyList()
         mwError = null
+        cambridgeIpas = emptyList()
+        cambridgeError = null
         job = viewModelScope.launch {
             // Optional as well: the English transcription from Merriam-Webster (words and short phrases).
             if (s.code == "en" && q.split(Regex("\\s+")).size <= 3) {
@@ -167,6 +177,19 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     } catch (e: Exception) {
                         // Never breaks the result; the reason is shown next to "MW" instead.
                         if (id == counter) mwError = e.message ?: e.javaClass.simpleName
+                    }
+                }
+            }
+            // Also optional: the Cambridge Dictionary IPA (UK and US) for English words and short phrases.
+            if (s.code == "en" && q.split(Regex("\\s+")).size <= 3) {
+                launch {
+                    try {
+                        val list = repo.cambridgeTranscriptions(q)
+                        if (id == counter) cambridgeIpas = list
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        if (id == counter) cambridgeError = e.message ?: e.javaClass.simpleName
                     }
                 }
             }

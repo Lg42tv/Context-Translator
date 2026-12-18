@@ -58,6 +58,7 @@ It is an **unofficial** client for the free [Reverso Context](https://context.re
 
 - **Unofficial and fragile.** The app reads public Reverso pages and APIs. If Reverso changes its website, parts of the app can stop working until it is updated. Reverso has no public API for this.
 - **Your searches reach Reverso.** The words you look up, and the text you play with online pronunciation, are sent to Reverso's servers. This is how it works. The online voice setting can be turned off in Settings to use only your phone's voice.
+- **For English words, the word is also sent to merriam-webster.com** to show its transcription (nothing else is taken from that site; the app is not affiliated with Merriam-Webster)
 - **Internet required.** There is no offline dictionary yet. Only the phone's text-to-speech works offline.
 - **Best for words and short phrases.** The selection popup takes up to 500 characters, and online pronunciation reads about the first 180 characters, like the website. Not every language pair exists on Reverso, and some combinations return nothing.
 - **Voices.** Catalan, Danish, Thai and Vietnamese have no online voice, so the phone's voice is used. For the phone's voice, the language's voice data must be installed in Android's text-to-speech settings.

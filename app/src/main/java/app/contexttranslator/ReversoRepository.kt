@@ -158,6 +158,24 @@ class ReversoRepository(context: Context) {
         return list
     }
 
+    /**
+     * The Cambridge Dictionary transcriptions (UK and US IPA) of an English word.
+     * Plain HTTP first, then a hidden WebView if the site refuses plain requests.
+     */
+    suspend fun cambridgeTranscriptions(word: String): List<Ipa> {
+        val url = CambridgeDictionary.urlFor(word)
+        val html = try {
+            CambridgeDictionary.fetch(url)
+        } catch (e: BlockedException) {
+            webViewGet(url, listOf("pos-header", "dpos-h", "dictionary"), MerriamWebster.UA)
+        }
+        val list = withContext(Dispatchers.Default) { CambridgeDictionary.parse(html) }
+        if (list.isEmpty()) {
+            throw IOException(if (html.isBlank()) "word not found" else "no transcription in page, ${html.length} chars")
+        }
+        return list
+    }
+
     private suspend fun webViewGet(
         url: String,
         markers: List<String> = listOf("examples-content", "no-results"),

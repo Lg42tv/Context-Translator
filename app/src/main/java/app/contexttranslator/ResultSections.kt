@@ -85,6 +85,24 @@ private fun WordHeader(vm: MainViewModel, r: SearchResult) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
+            val cambridgeError = vm.cambridgeError
+            if (vm.resultSrc.code == "en") {
+                if (cambridgeError != null) {
+                    Text(
+                        "Cambridge  unavailable ($cambridgeError)",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                } else {
+                    vm.cambridgeIpas.forEach {
+                        Text(
+                            "Cambridge ${it.label}  ${it.text}",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
             r.ipas.forEach {
                 Text(
                     (if (it.label != null) "${it.label}  " else "") + it.text,
