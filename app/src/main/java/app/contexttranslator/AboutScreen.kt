@@ -84,7 +84,7 @@ private val LIBRARIES = listOf(
         "OkHttp",
         "Network requests, audio and image downloads",
         "Apache 2.0",
-        "https://square.github.io/okhttp/",
+        "https://github.com/lysine-dev/okhttp",
     ),
     Library(
         "jsoup",
@@ -209,13 +209,33 @@ fun AboutScreen(onBack: () -> Unit, onOpenLicenses: () -> Unit) {
                 Column {
                     CreditItem(
                         "Reverso Context",
-                        "Translations, example sentences, expressions, synonyms, antonyms, images and voices. " +
-                            "All of that content belongs to Reverso and its sources.",
+                        "Translations, example sentences, expressions, synonyms, antonyms, images and online " +
+                            "voices. All of that content belongs to Reverso and its sources. Reverso and " +
+                            "Reverso Context are products of Reverso Technologies Inc.",
                     )
                     HorizontalDivider(Modifier.padding(horizontal = 16.dp))
-                    CreditItem("Merriam-Webster", "Transcriptions of English words.")
+                    CreditItem(
+                        "Wikipedia and Wikidata",
+                        "Article search, article titles, short descriptions and the list of languages in the " +
+                            "Wikipedia tab. Wikipedia text is available under CC BY-SA 4.0 and Wikidata " +
+                            "under CC0. Wikipedia and Wikidata are projects of the Wikimedia Foundation.",
+                    )
                     HorizontalDivider(Modifier.padding(horizontal = 16.dp))
-                    CreditItem("Cambridge Dictionary", "IPA transcriptions of English words.")
+                    CreditItem(
+                        "Merriam-Webster",
+                        "Transcriptions of English words. Content belongs to Merriam-Webster, Incorporated.",
+                    )
+                    HorizontalDivider(Modifier.padding(horizontal = 16.dp))
+                    CreditItem(
+                        "Cambridge Dictionary",
+                        "IPA transcriptions of English words. Content belongs to Cambridge University " +
+                            "Press & Assessment.",
+                    )
+                    HorizontalDivider(Modifier.padding(horizontal = 16.dp))
+                    CreditItem(
+                        "Material Color Utilities",
+                        "Color palettes use a modified port of Google's open source color algorithm.",
+                    )
                     HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                     CreditItem("Material Design 3 and Jetpack Compose", "The design system and UI toolkit.")
                 }
@@ -223,7 +243,8 @@ fun AboutScreen(onBack: () -> Unit, onOpenLicenses: () -> Unit) {
             Spacer(Modifier.height(16.dp))
             Text(
                 "Context Translator is an unofficial app. It is not affiliated with, endorsed by or " +
-                    "sponsored by Reverso, Merriam-Webster or Cambridge University Press & Assessment.",
+                    "sponsored by Reverso, Merriam-Webster, Cambridge University Press & Assessment, Wikipedia or " +
+                    "the Wikimedia Foundation. All names and trademarks belong to their owners.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,

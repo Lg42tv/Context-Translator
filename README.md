@@ -6,9 +6,7 @@
 
 ## Overview
 
-Context Translator is a small Android app that shows how words and phrases are really used. Type a word, an expression or a short sentence, pick two languages, and get translations together with real example sentences, expressions, synonyms, antonyms, images and pronunciation, in a Material 3 design.
-
-It is an **unofficial** client for the free [Reverso Context](https://context.reverso.net) website. It is not affiliated with, endorsed by or sponsored by Reverso.
+Context Translator is a small Android app that shows how words and phrases are really used. Type a word, an expression or a short sentence, pick two languages, and get translations together with real example sentences, expressions, synonyms, antonyms, images and pronunciation.
 
 - Requires Android 8.0 (API 26) or newer
 - Needs only the `INTERNET` permission, with no account, ads or analytics
@@ -36,9 +34,9 @@ It is an **unofficial** client for the free [Reverso Context](https://context.re
 - 22 languages
 - Translations in context, underlined in a color by part of speech (noun, verb, adjective, adverb) with tap-to-filter chips
 - Real example sentences with the searched word highlighted, and common expressions and idioms
-- Synonyms and antonyms for 13 languages (Arabic, German, English, Spanish, French, Hebrew, Italian, Japanese, Dutch, Polish, Portuguese, Romanian and Russian)
-- Images for words that have them, downloaded only while the Images section is open
-- A **Wikipedia** tab (bottom bar): search for an article in one language, pick the one you meant, and get its title in any other Wikipedia language (about 340), also when only a Wikidata label exists
+- Synonyms and antonyms for 13 languages
+- Images for words that have them
+- A **Wikipedia** tab : search for an article in one language, pick the one you meant, and get its title in any other Wikipedia language (about 340)
 
 **Pronunciation**
 - Online: Reverso's own voices, including separate American (US) and British (UK) English buttons
@@ -47,16 +45,16 @@ It is an **unofficial** client for the free [Reverso Context](https://context.re
 
 **Fast to use**
 - Select text in any app and choose **Context Translator** in the selection menu: a small popup shows the translations
-- A **Quick Settings tile** ("Translate"): add it from the tile editor and a popup opens with a text box, where you can also change the languages
-- Search history stored only on your device, with remove-one and **Clear all**. Each saved search keeps its result, so opening it from the history needs no internet. It can be switched off in Settings
+- A **Quick Settings tile** ("Translate"): add it from the tile editor and a popup opens with a text box
+- Long press a word, transcription, translation, synonym, example or expression to copy it
+- Search history stored only on your device, with remove-one and **Clear all**. Each saved search keeps its result, so opening it from the history needs no internet.
 - **Favourites**: tap the heart on a result to save it with all its data. Favourites (menu, above About) open without internet and stay when the history is cleared
 - History and favourites hold both kinds of searches (Context and Wikipedia), with two chips at the top to filter them
-- Long press a word, transcription, translation, synonym, example or expression to copy it
 
 **Your layout and look**
 - Sections (Transcription, Translation, Synonyms, Antonyms, Images, Examples, Expressions) can be pressed, held and dragged to a new position, and collapsed or expanded; the order and your choices are remembered
 - Themes: System default, Light, Dark and Black (pure black for OLED screens)
-- Color palettes generated with Google's Material 3 color algorithm, plus Material You dynamic colors from your wallpaper on Android 12 and newer
+- Color palettes, plus Material You dynamic colors from your wallpaper on Android 12 and newer
 
 ## Things to know
 
@@ -73,8 +71,15 @@ It is an **unofficial** client for the free [Reverso Context](https://context.re
 
 ## Credits
 
-- **[Reverso](https://www.reverso.net)** for the translations, examples, expressions, images and voices this app displays. All of that content belongs to Reverso and its sources. *Reverso* and *Reverso Context* are names of products by Reverso Technologies Inc.
-- **Material Design 3** and **Jetpack Compose** for the design system and UI toolkit.
+Context Translator is an unofficial app and shows content from these sources. All of it belongs to the respective owners, and the app is not affiliated with, endorsed by or sponsored by any of them.
+
+- **[Reverso](https://www.reverso.net)** (Reverso Context) for the translations, examples, expressions, synonyms, antonyms, images, transcriptions and online voices. *Reverso* and *Reverso Context* are products of Reverso Technologies Inc.
+- **[Wikipedia](https://www.wikipedia.org)** and **[Wikidata](https://www.wikidata.org)** (Wikimedia Foundation) for the article search, article titles, short descriptions and language list in the Wikipedia tab. Wikipedia text is available under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) and Wikidata under [CC0](https://creativecommons.org/publicdomain/zero/1.0/).
+- **[Merriam-Webster](https://www.merriam-webster.com)** for the transcriptions of English words. Content belongs to Merriam-Webster, Incorporated.
+- **[Cambridge Dictionary](https://dictionary.cambridge.org)** for the IPA transcriptions of English words. Content belongs to Cambridge University Press & Assessment.
+- **[Material Design 3](https://m3.material.io)** and **[Jetpack Compose](https://developer.android.com/jetpack/compose)** for the design system and UI toolkit.
+- **[Material Color Utilities](https://github.com/material-foundation/material-color-utilities)** by Google for the color algorithm behind the palettes (modified port, Apache 2.0).
+- The open source libraries listed below.
 
 ## Libraries
 
@@ -84,7 +89,7 @@ It is an **unofficial** client for the free [Reverso Context](https://context.re
 | [AndroidX Activity Compose](https://developer.android.com/jetpack/androidx/releases/activity) | Activity integration, edge-to-edge, back handling | Apache 2.0 |
 | [AndroidX Lifecycle ViewModel Compose](https://developer.android.com/jetpack/androidx/releases/lifecycle) | State holders | Apache 2.0 |
 | [Kotlin Coroutines](https://github.com/Kotlin/kotlinx.coroutines) | Background work | Apache 2.0 |
-| [OkHttp](https://square.github.io/okhttp/) | Network requests, audio and image downloads | Apache 2.0 |
+| [OkHttp](https://github.com/lysine-dev/okhttp) | Network requests, audio and image downloads | Apache 2.0 |
 | [jsoup](https://jsoup.org) | Parsing Reverso's result pages | MIT |
 | [Material Color Utilities](https://github.com/material-foundation/material-color-utilities) (modified port in `Mcu.java`) | Color palettes | Apache 2.0 |
 
