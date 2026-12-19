@@ -19,6 +19,7 @@ It is an **unofficial** client for the free [Reverso Context](https://context.re
   <tr>
     <td><img src="fastlane/metadata/android/en-US/images/phoneScreenshots/1.png" width="150"></td>
     <td><img src="fastlane/metadata/android/en-US/images/phoneScreenshots/2.png" width="150"></td>
+    <td><img src="fastlane/metadata/android/en-US/images/phoneScreenshots/3.png" width="150"></td>
   </tr>
 </table>
 
