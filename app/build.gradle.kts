@@ -4,8 +4,8 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
-// Release signing: used when the CI (or your shell) provides these environment variables,
-// otherwise the release APK falls back to the debug key so local builds keep working.
+// Release signing: used when the CI (or your shell) provides these environment variables.
+// Without them the release APK is left unsigned (this is what F-Droid builds and compares).
 val keystorePath: String? = System.getenv("KEYSTORE_PATH")
 val hasKeystore = !keystorePath.isNullOrEmpty() && File(keystorePath.orEmpty()).exists()
 
@@ -17,8 +17,13 @@ android {
         applicationId = "app.contexttranslator"
         minSdk = 26
         targetSdk = 34
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 2
+        versionName = "1.2.0"
+    }
+
+    dependenciesInfo {
+        includeInApk = false
+        includeInBundle = false
     }
 
     signingConfigs {
@@ -40,11 +45,10 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
-            signingConfig = if (hasKeystore) {
-                signingConfigs.getByName("release")
-            } else {
-                signingConfigs.getByName("debug")
+            if (hasKeystore) {
+                signingConfig = signingConfigs.getByName("release")
             }
+            vcsInfo { include = false }
         }
     }
 

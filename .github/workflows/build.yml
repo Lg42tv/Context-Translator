@@ -40,10 +40,10 @@ jobs:
             echo "KEYSTORE_PATH=$RUNNER_TEMP/contexttranslator.jks" >> "$GITHUB_ENV"
             echo "Release signing key found."
           else
-            echo "No signing key secret set; the release APK uses the debug key."
+            echo "No signing key secret set; the release APK will be unsigned."
           fi
 
-      # Uses the wrapper if you add one later, otherwise the Gradle installed above.
+      # Uses the Gradle wrapper (gradlew) pinned in gradle/wrapper/gradle-wrapper.properties.
       - name: Build release APK
         env:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
@@ -56,6 +56,12 @@ jobs:
           else
             gradle assembleRelease --stacktrace
           fi
+
+      - name: Name the APK
+        run: |
+          V=$(grep -m1 'versionName' app/build.gradle.kts | sed 's/.*"\(.*\)".*/\1/')
+          F=$(ls app/build/outputs/apk/release/*.apk | head -n1)
+          mv "$F" "app/build/outputs/apk/release/context-translator-$V.apk"
 
       - name: Upload APKs
         uses: actions/upload-artifact@v6
