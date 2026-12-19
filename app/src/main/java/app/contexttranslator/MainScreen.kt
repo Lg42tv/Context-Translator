@@ -255,13 +255,17 @@ fun LangDropdown(
             )
             Icon(Icons.Default.ArrowDropDown, contentDescription = null)
         }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            LANGS.filter { it != exclude }.forEach { l ->
-                DropdownMenuItem(text = { Text(l.name) }, onClick = {
-                    onSelect(l)
+        if (open) {
+            // Same searchable dialog as the Wikipedia tab.
+            WikiLangDialog(
+                langs = LANGS.filter { it != exclude }.map { WikiLang(it.code, it.name, "") },
+                selected = WikiLang(selected.code, selected.name, ""),
+                onSelect = { w ->
+                    LANGS.firstOrNull { it.code == w.code }?.let(onSelect)
                     open = false
-                })
-            }
+                },
+                onDismiss = { open = false },
+            )
         }
     }
 }

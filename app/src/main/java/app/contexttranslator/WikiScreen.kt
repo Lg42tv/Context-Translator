@@ -289,7 +289,7 @@ private fun WikiLangButton(
 }
 
 @Composable
-private fun WikiLangDialog(
+internal fun WikiLangDialog(
     langs: List<WikiLang>,
     selected: WikiLang,
     onSelect: (WikiLang) -> Unit,
