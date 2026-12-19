@@ -21,7 +21,10 @@ class HistoryStore(
             val arr = JSONArray(raw)
             (0 until arr.length()).map { i ->
                 val o = arr.getJSONObject(i)
-                HistoryEntry(o.getString("q"), o.getString("s"), o.getString("t"), o.optLong("ts", 0L))
+                HistoryEntry(
+                    o.getString("q"), o.getString("s"), o.getString("t"), o.optLong("ts", 0L),
+                    o.optString("m", MODE_CONTEXT),
+                )
             }
         } catch (e: Exception) {
             emptyList()
@@ -36,19 +39,20 @@ class HistoryStore(
             o.put("s", e.srcCode)
             o.put("t", e.trgCode)
             o.put("ts", e.time)
+            if (e.mode != MODE_CONTEXT) o.put("m", e.mode)
             arr.put(o)
         }
         sp.edit().putString("items", arr.toString()).apply()
     }
 
     /** The same query + language pair is moved to the top instead of being saved twice. */
-    fun add(query: String, srcCode: String, trgCode: String): List<HistoryEntry> {
+    fun add(query: String, srcCode: String, trgCode: String, mode: String = MODE_CONTEXT): List<HistoryEntry> {
         val q = query.trim()
         if (q.isEmpty()) return load()
         val items = load()
-            .filterNot { it.query == q && it.srcCode == srcCode && it.trgCode == trgCode }
+            .filterNot { it.query == q && it.srcCode == srcCode && it.trgCode == trgCode && it.mode == mode }
             .toMutableList()
-        items.add(0, HistoryEntry(q, srcCode, trgCode, System.currentTimeMillis()))
+        items.add(0, HistoryEntry(q, srcCode, trgCode, System.currentTimeMillis(), mode))
         val kept = items.take(maxItems)
         save(kept)
         return kept
@@ -61,8 +65,10 @@ class HistoryStore(
     }
 
     /** Removes the entry for this query + language pair, whatever its time stamp is. */
-    fun removeKey(query: String, srcCode: String, trgCode: String): List<HistoryEntry> {
-        val kept = load().filterNot { it.query == query && it.srcCode == srcCode && it.trgCode == trgCode }
+    fun removeKey(query: String, srcCode: String, trgCode: String, mode: String = MODE_CONTEXT): List<HistoryEntry> {
+        val kept = load().filterNot {
+            it.query == query && it.srcCode == srcCode && it.trgCode == trgCode && it.mode == mode
+        }
         save(kept)
         return kept
     }

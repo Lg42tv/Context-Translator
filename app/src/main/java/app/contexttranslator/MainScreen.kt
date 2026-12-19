@@ -37,6 +37,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -88,12 +90,28 @@ fun MainScreen(
     val focus = LocalFocusManager.current
 
     Scaffold(
+        bottomBar = {
+            NavigationBar {
+                NavigationBarItem(
+                    selected = vm.mode == MODE_CONTEXT,
+                    onClick = { vm.updateMode(MODE_CONTEXT) },
+                    icon = { Icon(painterResource(R.drawable.ic_tile), contentDescription = null) },
+                    label = { Text("Context") },
+                )
+                NavigationBarItem(
+                    selected = vm.mode == MODE_WIKI,
+                    onClick = { vm.updateMode(MODE_WIKI) },
+                    icon = { Icon(painterResource(R.drawable.ic_wiki), contentDescription = null) },
+                    label = { Text("Wikipedia") },
+                )
+            }
+        },
         topBar = {
             TopAppBar(
                 title = { Text("Context Translator") },
                 actions = {
                     // The heart: saves the result on screen (with all its data) to the favourites.
-                    if (vm.error == null && vm.result?.isEmpty == false) {
+                    if (vm.canFavorite) {
                         val fav = vm.isFavorite
                         IconButton(onClick = vm::toggleFavorite) {
                             Icon(
@@ -131,6 +149,9 @@ fun MainScreen(
         }
     ) { pad ->
         Column(Modifier.padding(pad).fillMaxSize()) {
+            if (vm.mode == MODE_WIKI) {
+                WikiContent(vm)
+            } else {
             Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
                 // One rounded bar: [ language | swap | language ], both halves the same width.
                 Surface(
@@ -200,6 +221,7 @@ fun MainScreen(
                 res == null -> Unit
                 res.isEmpty -> Text("No results found.", modifier = Modifier.padding(16.dp))
                 else -> Results(vm, res)
+            }
             }
         }
     }

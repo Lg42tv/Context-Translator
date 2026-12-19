@@ -42,7 +42,38 @@ val LANGS = listOf(
     Lang("uk", "Ukrainian"), Lang("vi", "Vietnamese"),
 )
 
-data class HistoryEntry(val query: String, val srcCode: String, val trgCode: String, val time: Long)
+/** Which backend a saved search belongs to. */
+const val MODE_CONTEXT = "c"
+const val MODE_WIKI = "w"
+
+/** [mode] = MODE_CONTEXT (a Reverso Context search) or MODE_WIKI ([query] is then an article title). */
+data class HistoryEntry(
+    val query: String,
+    val srcCode: String,
+    val trgCode: String,
+    val time: Long,
+    val mode: String = MODE_CONTEXT,
+)
+
+/** A Wikipedia language: [code] is the subdomain (en, ar, zh-min-nan), [db] the Wikidata site id (enwiki). */
+data class WikiLang(val code: String, val name: String, val db: String)
+
+/** One article found by the Wikipedia search. [qid] is its Wikidata item (links the languages together). */
+data class WikiCandidate(val title: String, val description: String?, val qid: String?)
+
+/**
+ * The chosen article and its counterpart in the target language. [trgTitle] is the article title there;
+ * when there is no article, [trgLabel] is the Wikidata label in that language (if any).
+ */
+data class WikiResult(
+    val srcTitle: String,
+    val srcDescription: String?,
+    val qid: String?,
+    val trgTitle: String?,
+    val trgUrl: String?,
+    val trgLabel: String?,
+    val trgDescription: String?,
+)
 
 /** A language that differs from [l]; used when a saved or chosen pair would be one language twice. */
 fun defaultPartner(l: Lang): Lang = LANGS.first { it.code == (if (l.code == "en") "fr" else "en") }

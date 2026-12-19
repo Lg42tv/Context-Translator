@@ -12,6 +12,7 @@ class CachedResult(
     val synonyms: Synonyms?,
     val mw: List<String>,
     val cambridge: List<Ipa>,
+    val wiki: WikiResult? = null, // set for a Wikipedia entry (the other fields are then empty)
 )
 
 /**
@@ -25,8 +26,10 @@ class ResultCache(context: Context, dirName: String = "cache") {
     private val dir = File(context.applicationContext.filesDir, dirName)
 
     private fun fileFor(e: HistoryEntry): File {
-        val digest = MessageDigest.getInstance("SHA-1")
-            .digest("${e.srcCode}\n${e.trgCode}\n${e.query}".toByteArray(Charsets.UTF_8))
+        // Context entries keep their original file names; other modes get the mode in the key.
+        val key = if (e.mode == MODE_CONTEXT) "${e.srcCode}\n${e.trgCode}\n${e.query}"
+        else "${e.mode}\n${e.srcCode}\n${e.trgCode}\n${e.query}"
+        val digest = MessageDigest.getInstance("SHA-1").digest(key.toByteArray(Charsets.UTF_8))
         return File(dir, digest.joinToString("") { "%02x".format(it) } + ".json")
     }
 
@@ -109,6 +112,14 @@ class ResultCache(context: Context, dirName: String = "cache") {
         }
         o.put("mw", JSONArray(c.mw))
         o.put("cb", arr(c.cambridge) { JSONObject().putOpt("l", it.label).put("t", it.text) })
+        c.wiki?.let { w ->
+            o.put(
+                "wk",
+                JSONObject().put("st", w.srcTitle).putOpt("sd", w.srcDescription).putOpt("q", w.qid)
+                    .putOpt("tt", w.trgTitle).putOpt("tu", w.trgUrl).putOpt("tl", w.trgLabel)
+                    .putOpt("td", w.trgDescription),
+            )
+        }
         return o
     }
 
@@ -131,6 +142,12 @@ class ResultCache(context: Context, dirName: String = "cache") {
             synonyms = synonyms,
             mw = o.optJSONArray("mw").strings(),
             cambridge = o.optJSONArray("cb").objs { Ipa(it.str("l"), it.getString("t")) },
+            wiki = o.optJSONObject("wk")?.let {
+                WikiResult(
+                    it.getString("st"), it.str("sd"), it.str("q"), it.str("tt"),
+                    it.str("tu"), it.str("tl"), it.str("td"),
+                )
+            },
         )
     }
 

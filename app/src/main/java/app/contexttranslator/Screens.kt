@@ -33,6 +33,7 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -128,6 +129,7 @@ fun AppRoot(
             )
             "history" -> HistoryScreen(
                 entries = vm.historyItems,
+                nameOf = vm::langName,
                 onOpen = {
                     vm.openHistory(it)
                     screen = "main"
@@ -138,6 +140,7 @@ fun AppRoot(
             )
             "favorites" -> FavoritesScreen(
                 entries = vm.favoriteItems,
+                nameOf = vm::langName,
                 onOpen = {
                     vm.openFavorite(it)
                     screen = "main"
@@ -172,12 +175,15 @@ fun AppRoot(
 @Composable
 fun HistoryScreen(
     entries: List<HistoryEntry>,
+    nameOf: (String) -> String,
     onOpen: (HistoryEntry) -> Unit,
     onDelete: (HistoryEntry) -> Unit,
     onClearAll: () -> Unit,
     onBack: () -> Unit,
 ) {
     var confirmClear by rememberSaveable { mutableStateOf(false) }
+    var showContext by rememberSaveable { mutableStateOf(true) }
+    var showWiki by rememberSaveable { mutableStateOf(true) }
 
     Scaffold(
         topBar = {
@@ -213,7 +219,18 @@ fun HistoryScreen(
                         modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 8.dp),
                     )
                 }
-                items(entries) { e -> HistoryRow(e, onOpen, onDelete) }
+                item { ModeChips(showContext, showWiki, { showContext = it }, { showWiki = it }) }
+                val shown = filterByMode(entries, showContext, showWiki)
+                if (shown.isEmpty()) {
+                    item {
+                        Text(
+                            "Nothing here.",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(16.dp),
+                        )
+                    }
+                }
+                items(shown) { e -> HistoryRow(e, nameOf, onOpen, onDelete) }
             }
         }
     }
@@ -236,14 +253,39 @@ fun HistoryScreen(
     }
 }
 
+/** The two filter chips at the top of the history and favourites lists. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ModeChips(
+    context: Boolean,
+    wiki: Boolean,
+    onContext: (Boolean) -> Unit,
+    onWiki: (Boolean) -> Unit,
+) {
+    Row(
+        Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        FilterChip(selected = context, onClick = { onContext(!context) }, label = { Text("Context") })
+        FilterChip(selected = wiki, onClick = { onWiki(!wiki) }, label = { Text("Wikipedia") })
+    }
+}
+
+/** Both chips on (or both off) shows everything; one chip shows only that backend's entries. */
+private fun filterByMode(entries: List<HistoryEntry>, context: Boolean, wiki: Boolean): List<HistoryEntry> =
+    if (context == wiki) entries else entries.filter { (it.mode == MODE_WIKI) == wiki }
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FavoritesScreen(
     entries: List<HistoryEntry>,
+    nameOf: (String) -> String,
     onOpen: (HistoryEntry) -> Unit,
     onRemove: (HistoryEntry) -> Unit,
     onBack: () -> Unit,
 ) {
+    var showContext by rememberSaveable { mutableStateOf(true) }
+    var showWiki by rememberSaveable { mutableStateOf(true) }
     Scaffold(
         topBar = {
             TopAppBar(
@@ -274,7 +316,18 @@ fun FavoritesScreen(
                         modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 8.dp),
                     )
                 }
-                items(entries) { e -> HistoryRow(e, onOpen, onRemove, heart = true) }
+                item { ModeChips(showContext, showWiki, { showContext = it }, { showWiki = it }) }
+                val shown = filterByMode(entries, showContext, showWiki)
+                if (shown.isEmpty()) {
+                    item {
+                        Text(
+                            "Nothing here.",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(16.dp),
+                        )
+                    }
+                }
+                items(shown) { e -> HistoryRow(e, nameOf, onOpen, onRemove, heart = true) }
             }
         }
     }
@@ -283,12 +336,14 @@ fun FavoritesScreen(
 @Composable
 private fun HistoryRow(
     e: HistoryEntry,
+    nameOf: (String) -> String,
     onOpen: (HistoryEntry) -> Unit,
     onDelete: (HistoryEntry) -> Unit,
     heart: Boolean = false, // true in the favourites list: the button is a filled heart
 ) {
-    val srcName = LANGS.firstOrNull { it.code == e.srcCode }?.name ?: e.srcCode
-    val trgName = LANGS.firstOrNull { it.code == e.trgCode }?.name ?: e.trgCode
+    val srcName = nameOf(e.srcCode)
+    val trgName = nameOf(e.trgCode)
+    val tag = if (e.mode == MODE_WIKI) " \u00b7 Wikipedia" else ""
     Row(
         Modifier
             .fillMaxWidth()
@@ -304,7 +359,7 @@ private fun HistoryRow(
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                "$srcName \u2192 $trgName",
+                "$srcName \u2192 $trgName$tag",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

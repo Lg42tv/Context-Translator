@@ -17,6 +17,19 @@ class Prefs(context: Context) {
             sp.edit().putString("trg", v).apply()
         }
 
+    /** Languages of the Wikipedia tab (they start as the same pair as the Context tab). */
+    var wikiSrcCode: String
+        get() = sp.getString("wiki_src", null) ?: srcCode
+        set(v) {
+            sp.edit().putString("wiki_src", v).apply()
+        }
+
+    var wikiTrgCode: String
+        get() = sp.getString("wiki_trg", null) ?: trgCode
+        set(v) {
+            sp.edit().putString("wiki_trg", v).apply()
+        }
+
     /** true = Reverso's own voices (default), false = phone text-to-speech */
     var onlineVoice: Boolean
         get() = sp.getBoolean("online_voice", true)

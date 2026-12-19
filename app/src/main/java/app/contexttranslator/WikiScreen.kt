@@ -1,0 +1,343 @@
+@file:OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+
+package app.contexttranslator
+
+import android.content.Intent
+import android.net.Uri
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Card
+import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+
+/**
+ * The Wikipedia tab: two language boxes (source -> target, one way), a search box, then the articles
+ * that match. Tap the one you meant to get its title in the target language.
+ */
+@Composable
+fun WikiContent(vm: MainViewModel) {
+    val focus = LocalFocusManager.current
+    LaunchedEffect(Unit) { vm.ensureWikiLanguages() }
+
+    Column(Modifier.fillMaxSize()) {
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+            Surface(
+                shape = RoundedCornerShape(28.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Row(Modifier.padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    WikiLangButton(vm.wikiSrc, vm.wikiLangs, null, { vm.updateWikiSrc(it) }, Modifier.weight(1f))
+                    IconButton(onClick = vm::swapWiki, modifier = Modifier.size(48.dp)) {
+                        Icon(painterResource(R.drawable.ic_swap), "Swap languages")
+                    }
+                    WikiLangButton(vm.wikiTrg, vm.wikiLangs, vm.wikiSrc, { vm.updateWikiTrg(it) }, Modifier.weight(1f))
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+            OutlinedTextField(
+                value = vm.wikiQuery,
+                onValueChange = { vm.wikiQuery = it },
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(24.dp),
+                minLines = 3,
+                maxLines = 6,
+                placeholder = { Text("Search for a Wikipedia article") },
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                keyboardActions = KeyboardActions(onSearch = {
+                    focus.clearFocus()
+                    vm.wikiSearch()
+                }),
+                trailingIcon = {
+                    Row(
+                        Modifier.padding(end = 6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        if (vm.wikiQuery.isNotEmpty()) {
+                            IconButton(onClick = vm::wikiClear, modifier = Modifier.size(48.dp)) {
+                                Icon(Icons.Default.Close, "Clear")
+                            }
+                        }
+                        FilledIconButton(
+                            onClick = {
+                                focus.clearFocus()
+                                vm.wikiSearch()
+                            },
+                            modifier = Modifier.size(48.dp),
+                        ) { Icon(Icons.Default.Search, "Search") }
+                    }
+                },
+            )
+        }
+
+        if (vm.wikiLoading) LinearProgressIndicator(Modifier.fillMaxWidth())
+
+        val err = vm.wikiError
+        val res = vm.wikiResult
+        val list = vm.wikiCandidates
+        Column(
+            Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            if (err != null) {
+                Text("Error: $err", color = MaterialTheme.colorScheme.error)
+            }
+            if (res != null) WikiResultCard(vm, res)
+            if (list != null) {
+                if (list.isEmpty()) {
+                    Text("No articles found.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                } else {
+                    Text(
+                        if (res == null) "Which article do you mean?" else "Other matches",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                    list.forEach { c ->
+                        WikiCandidateCard(
+                            c = c,
+                            selected = res != null && res.srcTitle == c.title,
+                            onClick = {
+                                focus.clearFocus()
+                                vm.wikiPick(c)
+                            },
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun WikiCandidateCard(c: WikiCandidate, selected: Boolean, onClick: () -> Unit) {
+    Card(
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
+        border = if (selected) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null,
+    ) {
+        Column(Modifier.padding(12.dp)) {
+            Text(c.title, style = MaterialTheme.typography.titleMedium)
+            val d = c.description
+            if (d != null) {
+                Text(
+                    d,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun WikiResultCard(vm: MainViewModel, r: WikiResult) {
+    val ctx = LocalContext.current
+    val copy = rememberCopier()
+    val trgName = vm.langName(vm.wikiResultTrg)
+    val srcName = vm.langName(vm.wikiResultSrc)
+    val shown = r.trgTitle ?: r.trgLabel
+    val url = r.trgUrl
+
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp)) {
+            Text(trgName, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(Modifier.height(4.dp))
+            if (shown != null) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.weight(1f).combinedClickable(onClick = {}, onLongClick = { copy(shown) })) {
+                        Text(shown, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                    }
+                    SpeakButton { vm.speak(shown, Lang(vm.wikiResultTrg, trgName)) }
+                }
+                if (r.trgTitle == null) {
+                    Text(
+                        "No $trgName Wikipedia article for this. This is its Wikidata label.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                val td = r.trgDescription
+                if (td != null) {
+                    Spacer(Modifier.height(4.dp))
+                    Text(td, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            } else {
+                Text(
+                    if (r.qid == null) "This article is not linked to other languages." else "Nothing found in $trgName.",
+                    style = MaterialTheme.typography.bodyLarge,
+                )
+            }
+            Spacer(Modifier.height(12.dp))
+            Text(
+                "$srcName: ${r.srcTitle}",
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.combinedClickable(onClick = {}, onLongClick = { copy(r.srcTitle) }),
+            )
+            val sd = r.srcDescription
+            if (sd != null) {
+                Text(sd, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            if (url != null) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                    TextButton(onClick = {
+                        try {
+                            ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                        } catch (e: Exception) {
+                            // no browser installed
+                        }
+                    }) { Text("Open article") }
+                }
+            }
+        }
+    }
+}
+
+/** Looks like the Context tab's language boxes, but opens a searchable list (Wikipedia has ~340 languages). */
+@Composable
+private fun WikiLangButton(
+    selected: WikiLang,
+    langs: List<WikiLang>,
+    exclude: WikiLang?,
+    onSelect: (WikiLang) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var open by remember { mutableStateOf(false) }
+    Box(modifier) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .height(48.dp)
+                .clip(RoundedCornerShape(24.dp))
+                .clickable { open = true }
+                .padding(horizontal = 8.dp),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                selected.name,
+                style = MaterialTheme.typography.titleMedium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false),
+            )
+            Icon(Icons.Default.ArrowDropDown, contentDescription = null)
+        }
+        if (open) {
+            WikiLangDialog(
+                langs = langs.filter { it.code != exclude?.code },
+                selected = selected,
+                onSelect = {
+                    onSelect(it)
+                    open = false
+                },
+                onDismiss = { open = false },
+            )
+        }
+    }
+}
+
+@Composable
+private fun WikiLangDialog(
+    langs: List<WikiLang>,
+    selected: WikiLang,
+    onSelect: (WikiLang) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var filter by rememberSaveable { mutableStateOf("") }
+    val f = filter.trim().lowercase()
+    val shown = if (f.isEmpty()) langs else langs.filter { it.name.lowercase().contains(f) || it.code.lowercase().startsWith(f) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = {},
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        title = { Text("Language") },
+        text = {
+            Column {
+                OutlinedTextField(
+                    value = filter,
+                    onValueChange = { filter = it },
+                    singleLine = true,
+                    placeholder = { Text("Search") },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(8.dp))
+                LazyColumn(Modifier.heightIn(max = 360.dp)) {
+                    items(shown, key = { it.code }) { l ->
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .clickable { onSelect(l) }
+                                .padding(vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                l.name,
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = if (l.code == selected.code) MaterialTheme.colorScheme.primary
+                                else MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.weight(1f),
+                            )
+                            Text(
+                                l.code,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+            }
+        },
+    )
+}

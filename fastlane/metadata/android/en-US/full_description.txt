@@ -8,6 +8,7 @@ WHAT YOU GET
 - Real example sentences with the searched word highlighted, and common expressions and idioms
 - Synonyms and antonyms for 13 languages (Arabic, German, English, Spanish, French, Hebrew, Italian, Japanese, Dutch, Polish, Portuguese, Romanian and Russian)
 - Pictures for words that have them, loaded only when you open the Images section
+- A Wikipedia tab: find an article in one language and get its title in any other Wikipedia language
 - Pronunciation with Reverso's own voices, including separate US and UK English, or your phone's built-in voice offline
 
 MADE FOR QUICK LOOKUPS
@@ -23,7 +24,7 @@ YOUR LOOK
 
 PRIVACY
 - No account, no ads, no analytics, and only the Internet permission
-- Words you look up and text you listen to are sent to Reverso's servers, which is how the lookups and online voices work. English words are also sent to merriam-webster.com and dictionary.cambridge.org for their transcriptions
+- Words you look up and text you listen to are sent to Reverso's servers, which is how the lookups and online voices work. English words are also sent to merriam-webster.com and dictionary.cambridge.org for their transcriptions. Wikipedia tab searches go to wikipedia.org and wikidata.org
 - Search history, saved results and settings are stored only on your device
 
 GOOD TO KNOW

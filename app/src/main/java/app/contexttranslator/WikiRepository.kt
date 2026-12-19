@@ -1,0 +1,147 @@
+package app.contexttranslator
+
+import android.content.Context
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+import java.io.IOException
+import java.net.URLEncoder
+import java.util.concurrent.TimeUnit
+
+private const val WIKI_UA =
+    "ContextTranslator/1.0 (https://github.com/Lg42tv/Context-Translator; unofficial Android client)"
+
+/** The Context tab's 22 languages as Wikipedia languages; used until the full list has been downloaded. */
+fun fallbackWikiLangs(): List<WikiLang> = LANGS.map { WikiLang(it.code, it.name, it.code + "wiki") }
+
+/**
+ * Wikipedia tab: article search on `<lang>.wikipedia.org` (MediaWiki API) and the matching article in
+ * another language from Wikidata (wbgetentities). Official, public JSON APIs; no HTML is read.
+ */
+class WikiRepository(context: Context) {
+    private val langFile = File(context.applicationContext.filesDir, "wiki_languages.json")
+
+    private val client = OkHttpClient.Builder()
+        .connectTimeout(15, TimeUnit.SECONDS)
+        .readTimeout(20, TimeUnit.SECONDS)
+        .build()
+
+    private fun enc(s: String): String = URLEncoder.encode(s, "UTF-8")
+
+    private fun get(url: String): String {
+        val req = Request.Builder()
+            .url(url)
+            .header("User-Agent", WIKI_UA)
+            .header("Accept", "application/json")
+            .build()
+        client.newCall(req).execute().use { resp ->
+            if (!resp.isSuccessful) throw IOException("HTTP ${resp.code}")
+            return resp.body?.string().orEmpty()
+        }
+    }
+
+    private fun errorOf(root: JSONObject): String? =
+        root.optJSONObject("error")?.let { it.optString("info").ifBlank { it.optString("code") } }
+
+    /** Articles whose title or text is close to [text], best match first. */
+    suspend fun search(src: WikiLang, text: String): List<WikiCandidate> = withContext(Dispatchers.IO) {
+        val url = "https://${src.code}.wikipedia.org/w/api.php?action=query&format=json&formatversion=2" +
+            "&generator=search&gsrsearch=${enc(text.trim())}&gsrnamespace=0&gsrlimit=10" +
+            "&prop=pageprops%7Cdescription&ppprop=wikibase_item&redirects=1"
+        val root = JSONObject(get(url))
+        errorOf(root)?.let { throw IOException(it) }
+        val pages = root.optJSONObject("query")?.optJSONArray("pages") ?: return@withContext emptyList()
+        val found = mutableListOf<Pair<Int, WikiCandidate>>()
+        for (i in 0 until pages.length()) {
+            val p = pages.optJSONObject(i) ?: continue
+            val title = p.optString("title")
+            if (title.isBlank()) continue
+            val desc = p.optString("description").ifBlank { null }
+            val qid = p.optJSONObject("pageprops")?.optString("wikibase_item")?.ifBlank { null }
+            found.add(Pair(p.optInt("index", i), WikiCandidate(title, desc, qid)))
+        }
+        found.sortedBy { it.first }.map { it.second }
+    }
+
+    /** The chosen article in the target language, found through its Wikidata item. */
+    suspend fun resolve(c: WikiCandidate, trg: WikiLang): WikiResult = withContext(Dispatchers.IO) {
+        val qid = c.qid ?: return@withContext WikiResult(c.title, c.description, null, null, null, null, null)
+        val base = "https://www.wikidata.org/w/api.php?action=wbgetentities&format=json&ids=${enc(qid)}" +
+            "&sitefilter=${enc(trg.db)}"
+        var root = JSONObject(get(base + "&props=sitelinks%2Furls%7Clabels%7Cdescriptions&languages=${enc(trg.code)}"))
+        if (errorOf(root) != null) {
+            // Some wiki codes are not Wikidata language codes: ask for the article link only.
+            root = JSONObject(get(base + "&props=sitelinks%2Furls"))
+            errorOf(root)?.let { throw IOException(it) }
+        }
+        val entities = root.optJSONObject("entities")
+        val ent = if (entities != null && entities.length() > 0) entities.optJSONObject(entities.keys().next()) else null
+        val site = ent?.optJSONObject("sitelinks")?.optJSONObject(trg.db)
+        val title = site?.optString("title")?.ifBlank { null }
+        var url = site?.optString("url")?.ifBlank { null }
+        if (title != null && url == null) {
+            url = "https://${trg.code}.wikipedia.org/wiki/" + enc(title.replace(' ', '_')).replace("+", "%20")
+        }
+        val label = ent?.optJSONObject("labels")?.optJSONObject(trg.code)?.optString("value")?.ifBlank { null }
+        val desc = ent?.optJSONObject("descriptions")?.optJSONObject(trg.code)?.optString("value")?.ifBlank { null }
+        WikiResult(c.title, c.description, qid, title, url, label, desc)
+    }
+
+    // ------------------------------------------------------------ languages
+
+    /** The language list saved by [fetchLanguages], or empty if it was never downloaded. */
+    fun cachedLanguages(): List<WikiLang> {
+        if (!langFile.isFile) return emptyList()
+        return try {
+            val arr = JSONArray(langFile.readText())
+            val list = mutableListOf<WikiLang>()
+            for (i in 0 until arr.length()) {
+                val o = arr.getJSONObject(i)
+                list.add(WikiLang(o.getString("c"), o.getString("n"), o.getString("d")))
+            }
+            list
+        } catch (e: Exception) {
+            emptyList()
+        }
+    }
+
+    /** Every language that has a (not closed) Wikipedia, from the site matrix. Saved for next time. */
+    suspend fun fetchLanguages(): List<WikiLang> = withContext(Dispatchers.IO) {
+        val url = "https://en.wikipedia.org/w/api.php?action=sitematrix&format=json&smtype=language" +
+            "&smlangprop=code%7Clocalname%7Csite&smsiteprop=dbname%7Ccode%7Cclosed&uselang=en"
+        val matrix = JSONObject(get(url)).optJSONObject("sitematrix") ?: return@withContext emptyList()
+        val list = mutableListOf<WikiLang>()
+        val keys = matrix.keys()
+        while (keys.hasNext()) {
+            val k = keys.next()
+            if (k == "count" || k == "specials") continue
+            val lang = matrix.optJSONObject(k) ?: continue
+            val code = lang.optString("code")
+            val sites = lang.optJSONArray("site") ?: continue
+            if (code.isBlank()) continue
+            for (i in 0 until sites.length()) {
+                val s = sites.optJSONObject(i) ?: continue
+                if (s.optString("code") == "wiki" && !s.has("closed")) {
+                    val name = lang.optString("localname").ifBlank { code }
+                    list.add(WikiLang(code, name, s.optString("dbname").ifBlank { code + "wiki" }))
+                    break
+                }
+            }
+        }
+        val sorted = list.distinctBy { it.code }.sortedBy { it.name.lowercase() }
+        if (sorted.size > 30) {
+            try {
+                val arr = JSONArray()
+                sorted.forEach { arr.put(JSONObject().put("c", it.code).put("n", it.name).put("d", it.db)) }
+                langFile.writeText(arr.toString())
+            } catch (e: Exception) {
+                // the list is only a convenience cache
+            }
+        }
+        sorted
+    }
+}

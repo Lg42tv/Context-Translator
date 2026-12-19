@@ -22,6 +22,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val favorites = HistoryStore(app, "favorites", Int.MAX_VALUE)
     private val favCache = ResultCache(app, "favorites")
     private val repo = ReversoRepository(app)
+    private val wikiRepo = WikiRepository(app)
     private val speaker = Speaker(app)
     private val initialPair = langPair(prefs.srcCode, prefs.trgCode)
 
@@ -60,6 +61,214 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     var favoriteItems by mutableStateOf(favorites.load())
         private set
+
+    // ---------------------------------------------------------------- Wikipedia tab
+
+    /** MODE_CONTEXT or MODE_WIKI: the tab that is showing. */
+    var mode by mutableStateOf(MODE_CONTEXT)
+        private set
+
+    /** Every Wikipedia language (downloaded once and saved); the Context tab's 22 until then. */
+    var wikiLangs by mutableStateOf(wikiRepo.cachedLanguages().ifEmpty { fallbackWikiLangs() })
+        private set
+    private var wikiLangsLoaded = wikiLangs.size > 30
+    private var wikiLangsJob: Job? = null
+
+    private val wikiPair = prefs.wikiSrcCode.let { a ->
+        val b = prefs.wikiTrgCode
+        if (a != b) Pair(a, b) else Pair(a, if (a == "en") "fr" else "en")
+    }
+    var wikiSrcCode by mutableStateOf(wikiPair.first)
+        private set
+    var wikiTrgCode by mutableStateOf(wikiPair.second)
+        private set
+
+    var wikiQuery by mutableStateOf("")
+    var wikiLoading by mutableStateOf(false)
+        private set
+    var wikiError by mutableStateOf<String?>(null)
+        private set
+
+    /** Articles found for the typed text; null until a search was made. */
+    var wikiCandidates by mutableStateOf<List<WikiCandidate>?>(null)
+        private set
+
+    /** The chosen article and its target-language counterpart, with the languages it was made with. */
+    var wikiResult by mutableStateOf<WikiResult?>(null)
+        private set
+    var wikiResultSrc by mutableStateOf("")
+        private set
+    var wikiResultTrg by mutableStateOf("")
+        private set
+
+    private var wikiJob: Job? = null
+    private var wikiCounter = 0
+
+    val wikiSrc: WikiLang get() = wikiLang(wikiSrcCode)
+    val wikiTrg: WikiLang get() = wikiLang(wikiTrgCode)
+
+    fun wikiLang(code: String): WikiLang =
+        wikiLangs.firstOrNull { it.code == code }
+            ?: WikiLang(code, LANGS.firstOrNull { it.code == code }?.name ?: code, code + "wiki")
+
+    /** Display name of a language code of either tab (used by the history and favourites lists). */
+    fun langName(code: String): String =
+        LANGS.firstOrNull { it.code == code }?.name ?: wikiLangs.firstOrNull { it.code == code }?.name ?: code
+
+    fun updateMode(m: String) {
+        mode = m
+    }
+
+    /** Downloads the full language list the first time the Wikipedia tab is used. */
+    fun ensureWikiLanguages() {
+        if (wikiLangsLoaded || wikiLangsJob?.isActive == true) return
+        wikiLangsJob = viewModelScope.launch {
+            try {
+                val list = wikiRepo.fetchLanguages()
+                if (list.size > 30) {
+                    wikiLangs = list
+                    wikiLangsLoaded = true
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // the Context tab's languages stay available
+            }
+        }
+    }
+
+    fun updateWikiSrc(l: WikiLang) {
+        val old = wikiSrcCode
+        if (l.code == wikiTrgCode) {
+            wikiTrgCode = old
+            prefs.wikiTrgCode = old
+        }
+        wikiSrcCode = l.code
+        prefs.wikiSrcCode = l.code
+    }
+
+    fun updateWikiTrg(l: WikiLang) {
+        val old = wikiTrgCode
+        if (l.code == wikiSrcCode) {
+            wikiSrcCode = old
+            prefs.wikiSrcCode = old
+        }
+        wikiTrgCode = l.code
+        prefs.wikiTrgCode = l.code
+    }
+
+    fun swapWiki() {
+        val a = wikiSrcCode
+        val b = wikiTrgCode
+        wikiSrcCode = b
+        wikiTrgCode = a
+        prefs.wikiSrcCode = b
+        prefs.wikiTrgCode = a
+    }
+
+    fun wikiClear() {
+        wikiJob?.cancel()
+        wikiCounter++
+        wikiLoading = false
+        wikiQuery = ""
+        wikiError = null
+        wikiCandidates = null
+        wikiResult = null
+    }
+
+    /** Step 1: look for articles in the source language whose title is close to the typed text. */
+    fun wikiSearch() {
+        val q = wikiQuery.trim()
+        if (q.isEmpty()) return
+        val s = wikiSrc
+        wikiJob?.cancel()
+        val id = ++wikiCounter
+        wikiLoading = true
+        wikiError = null
+        wikiResult = null
+        wikiCandidates = null
+        wikiJob = viewModelScope.launch {
+            try {
+                val list = wikiRepo.search(s, q)
+                if (id == wikiCounter) wikiCandidates = list
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                if (id == wikiCounter) wikiError = e.message ?: "Something went wrong"
+            } finally {
+                if (id == wikiCounter) wikiLoading = false
+            }
+        }
+    }
+
+    /** Step 2: the article the user meant. Finds its title in the target language and saves it. */
+    fun wikiPick(c: WikiCandidate) {
+        val s = wikiSrc
+        val t = wikiTrg
+        wikiJob?.cancel()
+        val id = ++wikiCounter
+        wikiLoading = true
+        wikiError = null
+        wikiJob = viewModelScope.launch {
+            try {
+                val r = wikiRepo.resolve(c, t)
+                if (id == wikiCounter) {
+                    wikiResult = r
+                    wikiResultSrc = s.code
+                    wikiResultTrg = t.code
+                    if (historyEnabled) {
+                        val items = history.add(r.srcTitle, s.code, t.code, MODE_WIKI)
+                        historyItems = items
+                        launch(Dispatchers.IO) { cache.prune(items) }
+                    }
+                    saveWikiCache(r, s.code, t.code, toHistory = historyEnabled)
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                if (id == wikiCounter) wikiError = e.message ?: "Something went wrong"
+            } finally {
+                if (id == wikiCounter) wikiLoading = false
+            }
+        }
+    }
+
+    private suspend fun saveWikiCache(r: WikiResult, s: String, t: String, toHistory: Boolean) {
+        val data = CachedResult(SearchResult(), null, emptyList(), emptyList(), r)
+        val entry = HistoryEntry(r.srcTitle, s, t, 0L, MODE_WIKI)
+        val fav = isFavoriteKey(r.srcTitle, s, t, MODE_WIKI)
+        kotlinx.coroutines.withContext(Dispatchers.IO) {
+            if (toHistory) cache.save(entry, data)
+            if (fav) favCache.save(entry, data)
+        }
+    }
+
+    /** Opens a saved Wikipedia entry (history or favourites) from its saved copy. */
+    private fun openWikiSaved(entry: HistoryEntry, fromFavorites: Boolean) {
+        val w = (if (fromFavorites) favCache else cache).load(entry)?.wiki
+        mode = MODE_WIKI
+        wikiSrcCode = entry.srcCode
+        wikiTrgCode = entry.trgCode
+        prefs.wikiSrcCode = entry.srcCode
+        prefs.wikiTrgCode = entry.trgCode
+        wikiQuery = entry.query
+        wikiJob?.cancel()
+        wikiCounter++
+        wikiLoading = false
+        wikiError = null
+        wikiCandidates = null
+        if (w != null) {
+            wikiResult = w
+            wikiResultSrc = entry.srcCode
+            wikiResultTrg = entry.trgCode
+            if (!fromFavorites && historyEnabled) {
+                historyItems = history.add(entry.query, entry.srcCode, entry.trgCode, MODE_WIKI)
+            }
+        } else {
+            wikiResult = null
+            wikiSearch() // no saved copy: look the title up again
+        }
+    }
 
     init {
         // Cached results whose history / favourite entry no longer exists are not kept.
@@ -180,17 +389,29 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         prefs.sectionOrder = list.joinToString(",")
     }
 
+    /** True when there is a result on screen (in the current tab) that the heart can save. */
+    val canFavorite: Boolean
+        get() = if (mode == MODE_WIKI) wikiResult != null && wikiError == null
+        else error == null && result?.isEmpty == false
+
     /** True when the result on screen is saved in the favourites. */
     val isFavorite: Boolean
-        get() = favoriteItems.any {
-            it.query == resultQuery && it.srcCode == resultSrc.code && it.trgCode == resultTrg.code
+        get() = if (mode == MODE_WIKI) {
+            val w = wikiResult
+            w != null && isFavoriteKey(w.srcTitle, wikiResultSrc, wikiResultTrg, MODE_WIKI)
+        } else {
+            isFavoriteKey(resultQuery, resultSrc.code, resultTrg.code, MODE_CONTEXT)
         }
 
-    private fun isFavoriteKey(q: String, s: Lang, t: Lang): Boolean =
-        favoriteItems.any { it.query == q && it.srcCode == s.code && it.trgCode == t.code }
+    private fun isFavoriteKey(q: String, s: String, t: String, m: String): Boolean =
+        favoriteItems.any { it.query == q && it.srcCode == s && it.trgCode == t && it.mode == m }
 
     /** The heart: saves the whole result on screen, or removes it (and its saved result) again. */
     fun toggleFavorite() {
+        if (mode == MODE_WIKI) {
+            toggleWikiFavorite()
+            return
+        }
         val r = result ?: return
         if (r.isEmpty) return
         val q = resultQuery
@@ -207,8 +428,23 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    private fun toggleWikiFavorite() {
+        val w = wikiResult ?: return
+        val s = wikiResultSrc
+        val t = wikiResultTrg
+        val entry = HistoryEntry(w.srcTitle, s, t, 0L, MODE_WIKI)
+        if (isFavorite) {
+            favoriteItems = favorites.removeKey(w.srcTitle, s, t, MODE_WIKI)
+            viewModelScope.launch(Dispatchers.IO) { favCache.remove(entry) }
+        } else {
+            favoriteItems = favorites.add(w.srcTitle, s, t, MODE_WIKI)
+            val data = CachedResult(SearchResult(), null, emptyList(), emptyList(), w)
+            viewModelScope.launch(Dispatchers.IO) { favCache.save(entry, data) }
+        }
+    }
+
     fun removeFavorite(entry: HistoryEntry) {
-        favoriteItems = favorites.removeKey(entry.query, entry.srcCode, entry.trgCode)
+        favoriteItems = favorites.removeKey(entry.query, entry.srcCode, entry.trgCode, entry.mode)
         viewModelScope.launch(Dispatchers.IO) { favCache.remove(entry) }
     }
 
@@ -319,7 +555,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (r.isEmpty) return
         val data = CachedResult(r, synonyms, mwTranscriptions, cambridgeIpas)
         val entry = HistoryEntry(q, s.code, t.code, 0L)
-        val fav = isFavoriteKey(q, s, t)
+        val fav = isFavoriteKey(q, s.code, t.code, MODE_CONTEXT)
         kotlinx.coroutines.withContext(Dispatchers.IO) {
             if (toHistory) cache.save(entry, data)
             if (fav) favCache.save(entry, data)
@@ -341,6 +577,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Used by history items and by the text-selection popup: search [text] with a given pair. */
     fun openExternal(text: String, srcCode: String?, trgCode: String?) {
+        mode = MODE_CONTEXT
         val pair = langPair(srcCode ?: src.code, trgCode ?: trg.code)
         src = pair.first
         trg = pair.second
@@ -360,6 +597,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun openFavorite(entry: HistoryEntry) = openSaved(entry, fromFavorites = true)
 
     private fun openSaved(entry: HistoryEntry, fromFavorites: Boolean) {
+        if (entry.mode == MODE_WIKI) {
+            openWikiSaved(entry, fromFavorites)
+            return
+        }
+        mode = MODE_CONTEXT
         val cached = (if (fromFavorites) favCache else cache).load(entry)
         if (cached == null) {
             openExternal(entry.query, entry.srcCode, entry.trgCode)

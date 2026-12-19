@@ -39,6 +39,7 @@ It is an **unofficial** client for the free [Reverso Context](https://context.re
 - Real example sentences with the searched word highlighted, and common expressions and idioms
 - Synonyms and antonyms for 13 languages (Arabic, German, English, Spanish, French, Hebrew, Italian, Japanese, Dutch, Polish, Portuguese, Romanian and Russian)
 - Images for words that have them, downloaded only while the Images section is open
+- A **Wikipedia** tab (bottom bar): search for an article in one language, pick the one you meant, and get its title in any other Wikipedia language (about 340), also when only a Wikidata label exists
 
 **Pronunciation**
 - Online: Reverso's own voices, including separate American (US) and British (UK) English buttons
@@ -50,6 +51,7 @@ It is an **unofficial** client for the free [Reverso Context](https://context.re
 - A **Quick Settings tile** ("Translate"): add it from the tile editor and a popup opens with a text box, where you can also change the languages
 - Search history stored only on your device, with remove-one and **Clear all**. Each saved search keeps its result, so opening it from the history needs no internet. It can be switched off in Settings
 - **Favourites**: tap the heart on a result to save it with all its data. Favourites (menu, above About) open without internet and stay when the history is cleared
+- History and favourites hold both kinds of searches (Context and Wikipedia), with two chips at the top to filter them
 - Long press a word, transcription, translation, synonym, example or expression to copy it
 
 **Your layout and look**
@@ -63,6 +65,7 @@ It is an **unofficial** client for the free [Reverso Context](https://context.re
 - **Your searches reach Reverso.** The words you look up, and the text you play with online pronunciation, are sent to Reverso's servers. This is how it works. The online voice setting can be turned off in Settings to use only your phone's voice.
 - **Transcriptions are optional.** In Settings you can choose Reverso, Merriam-Webster and Cambridge, any combination or none; only the chosen ones are loaded. Reverso's transcription is shown for every language where its page has one; Merriam-Webster and Cambridge are only asked when English is the source language.
 - **For English words, the word is also sent to merriam-webster.com and dictionary.cambridge.org** to show their transcriptions (nothing else is taken from those sites; the app is not affiliated with Merriam-Webster or Cambridge University Press & Assessment)
+- **Wikipedia tab.** The words you type are sent to the chosen language's wikipedia.org, and the article you pick is looked up on wikidata.org. The list of Wikipedia languages is downloaded from wikipedia.org the first time you open the tab. The app is not affiliated with Wikipedia or the Wikimedia Foundation.
 - **Internet required for new searches.** History items open from their saved result, but there is no general offline dictionary yet (images and online voices still need internet). The phone's text-to-speech works offline.
 - **Best for words and short phrases.** The selection popup takes up to 500 characters, and online pronunciation reads about the first 180 characters, like the website. Not every language pair exists on Reverso, and some combinations return nothing.
 - **Voices.** Catalan, Danish, Thai and Vietnamese have no online voice, so the phone's voice is used. For the phone's voice, the language's voice data must be installed in Android's text-to-speech settings.
