@@ -309,11 +309,31 @@ private fun PopupContent(
                     )
                     else -> {
                         val posByIndex = result.posFilters.associateBy { it.index }
+                        // Same Noun / Verb / Adjective ... filters as in the app (tap to filter, tap again to clear).
+                        var posFilter by remember(result) { mutableStateOf(-1) }
+                        val shown = if (posFilter < 0) result.translations
+                        else result.translations.filter { posFilter in it.posIndexes }
+                        if (result.posFilters.isNotEmpty()) {
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                result.posFilters.forEach { f ->
+                                    ColorChip(
+                                        label = f.label,
+                                        colors = listOf(posColor(f.key)),
+                                        selected = posFilter == f.index,
+                                        onClick = { posFilter = if (posFilter == f.index) -1 else f.index },
+                                    )
+                                }
+                            }
+                            Spacer(Modifier.height(10.dp))
+                        }
                         FlowRow(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            result.translations.take(12).forEach { t ->
+                            shown.take(12).forEach { t ->
                                 val keys = t.posIndexes.mapNotNull { posByIndex[it]?.key }
                                 val label = (t.article?.let { "$it " } ?: "") + t.term
                                 // Tapping a translation opens it in the full app, looked up the other way round.
