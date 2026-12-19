@@ -24,6 +24,13 @@ class Prefs(context: Context) {
             sp.edit().putBoolean("online_voice", v).apply()
         }
 
+    /** true (default) = searches are added to the history and their results are saved with it */
+    var historyEnabled: Boolean
+        get() = sp.getBoolean("history_enabled", true)
+        set(v) {
+            sp.edit().putBoolean("history_enabled", v).apply()
+        }
+
     /** Which transcriptions are shown and loaded (ids from ALL_TRANSCRIPTIONS). Default: all; empty = none. */
     var transcriptions: Set<String>
         get() {

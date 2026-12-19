@@ -18,9 +18,11 @@ class CachedResult(
  * Results of searches that are in the history, stored as small JSON files on the device
  * (files/cache/). One file per history entry (query + language pair). An entry's file is removed
  * when the entry is removed from the history or the history is cleared.
+ * The favourites use a second instance with its own folder ("favorites"), so clearing the history
+ * never touches a favourite's saved result.
  */
-class ResultCache(context: Context) {
-    private val dir = File(context.applicationContext.filesDir, "cache")
+class ResultCache(context: Context, dirName: String = "cache") {
+    private val dir = File(context.applicationContext.filesDir, dirName)
 
     private fun fileFor(e: HistoryEntry): File {
         val digest = MessageDigest.getInstance("SHA-1")

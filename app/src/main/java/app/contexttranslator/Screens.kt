@@ -57,6 +57,7 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -117,6 +118,8 @@ fun AppRoot(
                 onTranscriptionChange = { id, on -> vm.updateTranscription(id, on) },
                 onlineVoice = vm.onlineVoice,
                 onOnlineVoiceChange = { vm.updateOnlineVoice(it) },
+                historyEnabled = vm.historyEnabled,
+                onHistoryEnabledChange = { vm.updateHistoryEnabled(it) },
                 themeMode = vm.themeMode,
                 onThemeModeChange = { vm.updateThemeMode(it) },
                 paletteId = vm.paletteId,
@@ -131,6 +134,15 @@ fun AppRoot(
                 },
                 onDelete = { vm.removeHistory(it) },
                 onClearAll = { vm.clearHistory() },
+                onBack = { screen = "main" },
+            )
+            "favorites" -> FavoritesScreen(
+                entries = vm.favoriteItems,
+                onOpen = {
+                    vm.openFavorite(it)
+                    screen = "main"
+                },
+                onRemove = { vm.removeFavorite(it) },
                 onBack = { screen = "main" },
             )
             "about" -> AboutScreen(onBack = { screen = "main" }, onOpenLicenses = { screen = "licenses" })
@@ -149,6 +161,7 @@ fun AppRoot(
                     vm.refreshHistory()
                     screen = "history"
                 },
+                onOpenFavorites = { screen = "favorites" },
                 onOpenAbout = { screen = "about" },
             )
         }
@@ -223,8 +236,57 @@ fun HistoryScreen(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun HistoryRow(e: HistoryEntry, onOpen: (HistoryEntry) -> Unit, onDelete: (HistoryEntry) -> Unit) {
+fun FavoritesScreen(
+    entries: List<HistoryEntry>,
+    onOpen: (HistoryEntry) -> Unit,
+    onRemove: (HistoryEntry) -> Unit,
+    onBack: () -> Unit,
+) {
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text("Favourites") },
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back")
+                    }
+                },
+            )
+        }
+    ) { pad ->
+        if (entries.isEmpty()) {
+            Box(Modifier.padding(pad).fillMaxSize(), contentAlignment = Alignment.Center) {
+                Text(
+                    "No favourites yet. Tap the heart on a result to save it.",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 32.dp),
+                )
+            }
+        } else {
+            LazyColumn(Modifier.padding(pad).fillMaxSize()) {
+                item {
+                    Text(
+                        "Saved on this device with their whole result. They stay here when the history is cleared.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 8.dp),
+                    )
+                }
+                items(entries) { e -> HistoryRow(e, onOpen, onRemove, heart = true) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun HistoryRow(
+    e: HistoryEntry,
+    onOpen: (HistoryEntry) -> Unit,
+    onDelete: (HistoryEntry) -> Unit,
+    heart: Boolean = false, // true in the favourites list: the button is a filled heart
+) {
     val srcName = LANGS.firstOrNull { it.code == e.srcCode }?.name ?: e.srcCode
     val trgName = LANGS.firstOrNull { it.code == e.trgCode }?.name ?: e.trgCode
     Row(
@@ -247,7 +309,17 @@ private fun HistoryRow(e: HistoryEntry, onOpen: (HistoryEntry) -> Unit, onDelete
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        IconButton(onClick = { onDelete(e) }) { Icon(Icons.Default.Close, "Remove from history") }
+        IconButton(onClick = { onDelete(e) }) {
+            if (heart) {
+                Icon(
+                    painterResource(R.drawable.ic_heart),
+                    "Remove from favourites",
+                    tint = MaterialTheme.colorScheme.primary,
+                )
+            } else {
+                Icon(Icons.Default.Close, "Remove from history")
+            }
+        }
     }
 }
 
@@ -258,6 +330,8 @@ fun SettingsScreen(
     onTranscriptionChange: (String, Boolean) -> Unit,
     onlineVoice: Boolean,
     onOnlineVoiceChange: (Boolean) -> Unit,
+    historyEnabled: Boolean,
+    onHistoryEnabledChange: (Boolean) -> Unit,
     themeMode: String,
     onThemeModeChange: (String) -> Unit,
     paletteId: String,
@@ -339,6 +413,28 @@ fun SettingsScreen(
                     )
                 }
                 Switch(checked = onlineVoice, onCheckedChange = onOnlineVoiceChange)
+            }
+            Spacer(Modifier.height(24.dp))
+
+            // ---------- History ----------
+            SectionTitle("History")
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .clickable { onHistoryEnabledChange(!historyEnabled) },
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text("Save search history", style = MaterialTheme.typography.bodyLarge)
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        if (historyEnabled) "On: searches are saved on this device" else "Off: searches are not saved",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                }
+                Switch(checked = historyEnabled, onCheckedChange = onHistoryEnabledChange)
             }
             Spacer(Modifier.height(24.dp))
 

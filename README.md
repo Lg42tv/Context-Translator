@@ -47,7 +47,9 @@ It is an **unofficial** client for the free [Reverso Context](https://context.re
 
 **Fast to use**
 - Select text in any app and choose **Context Translator** in the selection menu: a small popup shows the translations
-- Search history stored only on your device, with remove-one and **Clear all**. Each saved search keeps its result, so opening it from the history needs no internet
+- A **Quick Settings tile** ("Translate"): add it from the tile editor and a popup opens with a text box, where you can also change the languages
+- Search history stored only on your device, with remove-one and **Clear all**. Each saved search keeps its result, so opening it from the history needs no internet. It can be switched off in Settings
+- **Favourites**: tap the heart on a result to save it with all its data. Favourites (menu, above About) open without internet and stay when the history is cleared
 - Long press a word, transcription, translation, synonym, example or expression to copy it
 
 **Your layout and look**
@@ -65,7 +67,7 @@ It is an **unofficial** client for the free [Reverso Context](https://context.re
 - **Best for words and short phrases.** The selection popup takes up to 500 characters, and online pronunciation reads about the first 180 characters, like the website. Not every language pair exists on Reverso, and some combinations return nothing.
 - **Voices.** Catalan, Danish, Thai and Vietnamese have no online voice, so the phone's voice is used. For the phone's voice, the language's voice data must be installed in Android's text-to-speech settings.
 - **Blocked requests.** If Reverso refuses a normal request, the app retries through a hidden web view. It can still fail if a captcha is required.
-- **Storage.** Language choice, settings, section layout and history are stored on the device. History keeps the last 300 searches, and the saved result of a search is deleted together with its history item.
+- **Storage.** Language choice, settings, section layout, history and favourites are stored on the device. History keeps the last 300 searches (or nothing, if you turn it off in Settings), and the saved result of a search is deleted together with its history item. Favourites have no limit and keep their own saved result until you remove the heart.
 
 ## Credits
 

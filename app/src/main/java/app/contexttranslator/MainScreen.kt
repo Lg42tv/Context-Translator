@@ -82,6 +82,7 @@ fun MainScreen(
     vm: MainViewModel = viewModel(),
     onOpenSettings: () -> Unit = {},
     onOpenHistory: () -> Unit = {},
+    onOpenFavorites: () -> Unit = {},
     onOpenAbout: () -> Unit = {},
 ) {
     val focus = LocalFocusManager.current
@@ -91,6 +92,18 @@ fun MainScreen(
             TopAppBar(
                 title = { Text("Context Translator") },
                 actions = {
+                    // The heart: saves the result on screen (with all its data) to the favourites.
+                    if (vm.error == null && vm.result?.isEmpty == false) {
+                        val fav = vm.isFavorite
+                        IconButton(onClick = vm::toggleFavorite) {
+                            Icon(
+                                painterResource(if (fav) R.drawable.ic_heart else R.drawable.ic_heart_outline),
+                                if (fav) "Remove from favourites" else "Add to favourites",
+                                tint = if (fav) MaterialTheme.colorScheme.primary
+                                else MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
                     var menuOpen by remember { mutableStateOf(false) }
                     IconButton(onClick = { menuOpen = true }) {
                         Icon(Icons.Default.MoreVert, "More options")
@@ -103,6 +116,10 @@ fun MainScreen(
                         DropdownMenuItem(text = { Text("History") }, onClick = {
                             menuOpen = false
                             onOpenHistory()
+                        })
+                        DropdownMenuItem(text = { Text("Favourites") }, onClick = {
+                            menuOpen = false
+                            onOpenFavorites()
                         })
                         DropdownMenuItem(text = { Text("About") }, onClick = {
                             menuOpen = false

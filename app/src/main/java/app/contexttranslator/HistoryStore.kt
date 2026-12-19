@@ -4,9 +4,16 @@ import android.content.Context
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** Search history, stored only on this device (SharedPreferences, newest first). */
-class HistoryStore(context: Context) {
-    private val sp = context.getSharedPreferences("history", Context.MODE_PRIVATE)
+/**
+ * A list of searches stored only on this device (SharedPreferences, newest first).
+ * Used for the search history ("history", max 300) and for the favourites ("favorites", no limit).
+ */
+class HistoryStore(
+    context: Context,
+    name: String = "history",
+    private val maxItems: Int = MAX_ITEMS,
+) {
+    private val sp = context.getSharedPreferences(name, Context.MODE_PRIVATE)
 
     fun load(): List<HistoryEntry> {
         val raw = sp.getString("items", null) ?: return emptyList()
@@ -42,13 +49,20 @@ class HistoryStore(context: Context) {
             .filterNot { it.query == q && it.srcCode == srcCode && it.trgCode == trgCode }
             .toMutableList()
         items.add(0, HistoryEntry(q, srcCode, trgCode, System.currentTimeMillis()))
-        val kept = items.take(MAX_ITEMS)
+        val kept = items.take(maxItems)
         save(kept)
         return kept
     }
 
     fun remove(entry: HistoryEntry): List<HistoryEntry> {
         val kept = load().filterNot { it == entry }
+        save(kept)
+        return kept
+    }
+
+    /** Removes the entry for this query + language pair, whatever its time stamp is. */
+    fun removeKey(query: String, srcCode: String, trgCode: String): List<HistoryEntry> {
+        val kept = load().filterNot { it.query == query && it.srcCode == srcCode && it.trgCode == trgCode }
         save(kept)
         return kept
     }

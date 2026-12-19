@@ -1,3 +1,4 @@
 <resources>
     <string name="app_name">Context Translator</string>
+    <string name="tile_label">Translate</string>
 </resources>

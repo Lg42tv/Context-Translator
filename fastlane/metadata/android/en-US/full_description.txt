@@ -12,7 +12,9 @@ WHAT YOU GET
 
 MADE FOR QUICK LOOKUPS
 - Select text in any app and choose Context Translator: a small popup shows the translations, and one tap opens the full app
-- Local search history that never leaves your device, with a one-tap Clear all
+- A Quick Settings tile that opens a translate popup with its own text box and language choice
+- Local search history that never leaves your device, with a one-tap Clear all (and a switch to turn it off)
+- Favourites: tap the heart to keep a whole result on your device, even after the history is cleared
 - Press and hold a section to drag it up or down; the order and your expanded or collapsed choices are remembered
 
 YOUR LOOK

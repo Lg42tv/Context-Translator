@@ -21,17 +21,25 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilledIconButton
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -39,6 +47,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -58,6 +69,9 @@ const val EXTRA_QUERY = "app.contexttranslator.extra.QUERY"
 const val EXTRA_SRC = "app.contexttranslator.extra.SRC"
 const val EXTRA_TRG = "app.contexttranslator.extra.TRG"
 
+/** Set by the Quick Settings tile: the popup opens with an empty text box instead of selected text. */
+const val EXTRA_QUICK = "app.contexttranslator.extra.QUICK"
+
 /**
  * Small popup that appears when you select text in another app and choose "Context Translator"
  * from the selection menu (Android's PROCESS_TEXT action).
@@ -71,9 +85,10 @@ class PopupActivity : ComponentActivity() {
             navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
         )
 
+        val quick = intent?.getBooleanExtra(EXTRA_QUICK, false) == true
         val selected = intent?.getCharSequenceExtra(Intent.EXTRA_PROCESS_TEXT)
             ?.toString()?.trim().orEmpty().take(500)
-        if (selected.isEmpty()) {
+        if (selected.isEmpty() && !quick) {
             finish()
             return
         }
@@ -81,7 +96,7 @@ class PopupActivity : ComponentActivity() {
         val prefs = Prefs(this)
         setContent {
             val vm: PopupViewModel = viewModel()
-            LaunchedEffect(selected) { vm.start(selected) }
+            LaunchedEffect(selected, quick) { if (quick) vm.startQuick() else vm.start(selected) }
             AppTheme(themeMode = prefs.themeMode, paletteId = prefs.paletteId) {
                 PopupContent(
                     vm = vm,
@@ -107,9 +122,13 @@ class PopupViewModel(app: Application) : AndroidViewModel(app) {
     private val repo = ReversoRepository(app)
     private val history = HistoryStore(app)
     private val cache = ResultCache(app)
-    private val pair = Prefs(app).let { langPair(it.srcCode, it.trgCode) }
+    private val prefs = Prefs(app)
+    private val pair = langPair(prefs.srcCode, prefs.trgCode)
 
     var text by mutableStateOf("")
+        private set
+    /** true when opened from the Quick Settings tile: the text box is editable and so are the languages. */
+    var quick by mutableStateOf(false)
         private set
     var src by mutableStateOf(pair.first)
         private set
@@ -123,6 +142,7 @@ class PopupViewModel(app: Application) : AndroidViewModel(app) {
         private set
 
     private var started = false
+    private var searched = false
     private var job: Job? = null
     private var counter = 0
 
@@ -133,16 +153,52 @@ class PopupViewModel(app: Application) : AndroidViewModel(app) {
         load()
     }
 
+    fun startQuick() {
+        if (started) return
+        started = true
+        quick = true
+    }
+
+    fun updateText(v: String) {
+        text = v.take(500)
+    }
+
+    /** Search the typed text (quick mode). */
+    fun submit() {
+        if (text.isNotBlank()) load()
+    }
+
+    /** Language changes only apply to this popup. Picking the other box's language swaps the two. */
+    fun updateSrc(l: Lang) {
+        val old = src
+        if (l == trg) trg = old
+        src = l
+        reloadIfSearched()
+    }
+
+    fun updateTrg(l: Lang) {
+        val old = trg
+        if (l == src) src = old
+        trg = l
+        reloadIfSearched()
+    }
+
+    private fun reloadIfSearched() {
+        if (searched) load()
+    }
+
     /** Swaps the direction for this popup only (useful when the selected text is in the other language). */
     fun swap() {
         val s = src
         src = trg
         trg = s
-        load()
+        reloadIfSearched()
     }
 
     private fun load() {
-        val q = text
+        val q = text.trim()
+        if (q.isEmpty()) return
+        searched = true
         val s = src
         val t = trg
         job?.cancel()
@@ -155,7 +211,7 @@ class PopupViewModel(app: Application) : AndroidViewModel(app) {
                 val r = repo.search(s, t, q)
                 if (id == counter) {
                     result = r
-                    if (!r.isEmpty) {
+                    if (!r.isEmpty && prefs.historyEnabled) {
                         history.add(q, s.code, t.code)
                         // Remember the result for the history, unless the app already has a fuller one.
                         val entry = HistoryEntry(q, s.code, t.code, 0L)
@@ -190,6 +246,7 @@ private fun PopupContent(
         Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.5f))
+            .imePadding()
             .clickable(interactionSource = scrimSource, indication = null, onClick = onClose),
         contentAlignment = Alignment.Center,
     ) {
@@ -209,24 +266,28 @@ private fun PopupContent(
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         ) {
             Column(Modifier.padding(20.dp)) {
-                Row(verticalAlignment = Alignment.Top) {
-                    Column(Modifier.weight(1f)) {
-                        Text(
-                            vm.text,
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 3,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        Spacer(Modifier.height(2.dp))
-                        Text(
-                            "${vm.src.name} \u2192 ${vm.trg.name}",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    IconButton(onClick = vm::swap) {
-                        Icon(painterResource(R.drawable.ic_swap), "Swap languages")
+                if (vm.quick) {
+                    QuickInput(vm)
+                } else {
+                    Row(verticalAlignment = Alignment.Top) {
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                vm.text,
+                                style = MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 3,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Spacer(Modifier.height(2.dp))
+                            Text(
+                                "${vm.src.name} \u2192 ${vm.trg.name}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        IconButton(onClick = vm::swap) {
+                            Icon(painterResource(R.drawable.ic_swap), "Swap languages")
+                        }
                     }
                 }
 
@@ -274,9 +335,56 @@ private fun PopupContent(
                 ) {
                     TextButton(onClick = onClose) { Text("Close") }
                     Spacer(Modifier.size(8.dp))
-                    Button(onClick = { onOpenApp(vm.text, vm.src, vm.trg) }) { Text("Open in app") }
+                    Button(
+                        onClick = { onOpenApp(vm.text.trim(), vm.src, vm.trg) },
+                        enabled = vm.text.isNotBlank(),
+                    ) { Text("Open in app") }
                 }
             }
         }
     }
+}
+
+/** Quick mode (from the Quick Settings tile): language bar, a text box and a search button. */
+@Composable
+private fun QuickInput(vm: PopupViewModel) {
+    val focusRequester = remember { FocusRequester() }
+    LaunchedEffect(Unit) {
+        try {
+            focusRequester.requestFocus()
+        } catch (e: Exception) {
+            // the box is not on screen yet; the user can tap it
+        }
+    }
+    Surface(
+        shape = RoundedCornerShape(28.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Row(Modifier.padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
+            LangDropdown(vm.src, { vm.updateSrc(it) }, Modifier.weight(1f))
+            IconButton(onClick = vm::swap, modifier = Modifier.size(48.dp)) {
+                Icon(painterResource(R.drawable.ic_swap), "Swap languages")
+            }
+            LangDropdown(vm.trg, { vm.updateTrg(it) }, Modifier.weight(1f), exclude = vm.src)
+        }
+    }
+    Spacer(Modifier.height(12.dp))
+    OutlinedTextField(
+        value = vm.text,
+        onValueChange = { vm.updateText(it) },
+        modifier = Modifier.fillMaxWidth().focusRequester(focusRequester),
+        shape = RoundedCornerShape(24.dp),
+        minLines = 2,
+        maxLines = 4,
+        placeholder = { Text("Word, expression or text") },
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+        keyboardActions = KeyboardActions(onSearch = { vm.submit() }),
+        trailingIcon = {
+            FilledIconButton(
+                onClick = { vm.submit() },
+                modifier = Modifier.padding(end = 6.dp).size(48.dp),
+            ) { Icon(Icons.Default.Search, "Search") }
+        },
+    )
 }

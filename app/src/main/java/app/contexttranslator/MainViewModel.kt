@@ -18,6 +18,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val prefs = Prefs(app)
     private val history = HistoryStore(app)
     private val cache = ResultCache(app)
+    // Favourites keep their own list and their own saved results (not touched by the history).
+    private val favorites = HistoryStore(app, "favorites", Int.MAX_VALUE)
+    private val favCache = ResultCache(app, "favorites")
     private val repo = ReversoRepository(app)
     private val speaker = Speaker(app)
     private val initialPair = langPair(prefs.srcCode, prefs.trgCode)
@@ -34,6 +37,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     var transcriptions by mutableStateOf(prefs.transcriptions)
         private set
     var englishAccent by mutableStateOf(prefs.englishAccent)
+        private set
+    /** When off, searches are not added to the history and their results are not saved with it. */
+    var historyEnabled by mutableStateOf(prefs.historyEnabled)
         private set
 
     // Appearance is restored from the last session.
@@ -52,10 +58,17 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     var historyItems by mutableStateOf(history.load())
         private set
 
+    var favoriteItems by mutableStateOf(favorites.load())
+        private set
+
     init {
-        // Cached results whose history entry no longer exists are not kept.
+        // Cached results whose history / favourite entry no longer exists are not kept.
         val keep = historyItems
-        viewModelScope.launch(Dispatchers.IO) { cache.prune(keep) }
+        val keepFav = favoriteItems
+        viewModelScope.launch(Dispatchers.IO) {
+            cache.prune(keep)
+            favCache.prune(keepFav)
+        }
     }
 
     var query by mutableStateOf("")
@@ -127,6 +140,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         prefs.onlineVoice = on
     }
 
+    fun updateHistoryEnabled(on: Boolean) {
+        historyEnabled = on
+        prefs.historyEnabled = on
+    }
+
     fun updateTranscription(id: String, on: Boolean) {
         transcriptions = if (on) transcriptions + id else transcriptions - id
         prefs.transcriptions = transcriptions
@@ -160,6 +178,38 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         list[j] = a
         sectionOrder = list
         prefs.sectionOrder = list.joinToString(",")
+    }
+
+    /** True when the result on screen is saved in the favourites. */
+    val isFavorite: Boolean
+        get() = favoriteItems.any {
+            it.query == resultQuery && it.srcCode == resultSrc.code && it.trgCode == resultTrg.code
+        }
+
+    private fun isFavoriteKey(q: String, s: Lang, t: Lang): Boolean =
+        favoriteItems.any { it.query == q && it.srcCode == s.code && it.trgCode == t.code }
+
+    /** The heart: saves the whole result on screen, or removes it (and its saved result) again. */
+    fun toggleFavorite() {
+        val r = result ?: return
+        if (r.isEmpty) return
+        val q = resultQuery
+        val s = resultSrc
+        val t = resultTrg
+        val entry = HistoryEntry(q, s.code, t.code, 0L)
+        if (isFavorite) {
+            favoriteItems = favorites.removeKey(q, s.code, t.code)
+            viewModelScope.launch(Dispatchers.IO) { favCache.remove(entry) }
+        } else {
+            favoriteItems = favorites.add(q, s.code, t.code)
+            val data = CachedResult(r, synonyms, mwTranscriptions, cambridgeIpas)
+            viewModelScope.launch(Dispatchers.IO) { favCache.save(entry, data) }
+        }
+    }
+
+    fun removeFavorite(entry: HistoryEntry) {
+        favoriteItems = favorites.removeKey(entry.query, entry.srcCode, entry.trgCode)
+        viewModelScope.launch(Dispatchers.IO) { favCache.remove(entry) }
     }
 
     fun clear() {
@@ -196,7 +246,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     resultQuery = q
                     resultSrc = s
                     resultTrg = t
-                    if (!r.isEmpty) {
+                    if (!r.isEmpty && historyEnabled) {
                         val items = history.add(q, s.code, t.code)
                         historyItems = items
                         // Entries that fell off the end of the history lose their cached result too.
@@ -215,7 +265,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             }
             // Once everything has arrived, remember the whole result for the history.
             kids.joinAll()
-            if (id == counter) saveToCache(s, t, q)
+            if (id == counter) saveToCache(s, t, q, toHistory = historyEnabled)
         }
     }
 
@@ -260,13 +310,20 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** Stores what is on screen for [q] so that opening it from the history needs no network. */
-    private suspend fun saveToCache(s: Lang, t: Lang, q: String) {
+    /**
+     * Stores what is on screen for [q] so that opening it from the history needs no network
+     * ([toHistory]), and refreshes the favourite's saved copy when the search is a favourite.
+     */
+    private suspend fun saveToCache(s: Lang, t: Lang, q: String, toHistory: Boolean) {
         val r = result ?: return
         if (r.isEmpty) return
         val data = CachedResult(r, synonyms, mwTranscriptions, cambridgeIpas)
         val entry = HistoryEntry(q, s.code, t.code, 0L)
-        kotlinx.coroutines.withContext(Dispatchers.IO) { cache.save(entry, data) }
+        val fav = isFavoriteKey(q, s, t)
+        kotlinx.coroutines.withContext(Dispatchers.IO) {
+            if (toHistory) cache.save(entry, data)
+            if (fav) favCache.save(entry, data)
+        }
     }
 
     /** Tapping a translation looks it up in the reverse direction, like the site. */
@@ -297,8 +354,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * A history item opens from the cache when it has one. Sources that are switched on but are
      * missing from the cached result (they were off, or failed, when it was saved) are fetched now.
      */
-    fun openHistory(entry: HistoryEntry) {
-        val cached = cache.load(entry)
+    fun openHistory(entry: HistoryEntry) = openSaved(entry, fromFavorites = false)
+
+    /** Opens a favourite from its own saved result (it stays there even if the history is cleared). */
+    fun openFavorite(entry: HistoryEntry) = openSaved(entry, fromFavorites = true)
+
+    private fun openSaved(entry: HistoryEntry, fromFavorites: Boolean) {
+        val cached = (if (fromFavorites) favCache else cache).load(entry)
         if (cached == null) {
             openExternal(entry.query, entry.srcCode, entry.trgCode)
             return
@@ -323,7 +385,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         mwError = null
         cambridgeIpas = cached.cambridge
         cambridgeError = null
-        historyItems = history.add(q, pair.first.code, pair.second.code)
+        // Re-opening a history item moves it to the top; opening a favourite does not touch the history.
+        if (!fromFavorites && historyEnabled) historyItems = history.add(q, pair.first.code, pair.second.code)
 
         val s = pair.first
         val t = pair.second
@@ -337,7 +400,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             if (missingCambridge) kids += launchCambridge(this, id, q)
             if (missingSyn) kids += launchSynonyms(this, id, s, q)
             kids.joinAll()
-            if (id == counter) saveToCache(s, t, q)
+            if (id == counter) saveToCache(s, t, q, toHistory = !fromFavorites)
         }
     }
 
