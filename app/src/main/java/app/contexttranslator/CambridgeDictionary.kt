@@ -6,7 +6,6 @@ import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.jsoup.Jsoup
-import java.io.IOException
 import java.util.concurrent.TimeUnit
 
 /**
@@ -15,6 +14,9 @@ import java.util.concurrent.TimeUnit
  * is not affiliated with Cambridge University Press & Assessment.
  */
 object CambridgeDictionary {
+    /** Text found on a real entry page. */
+    val MARKERS = listOf("pos-header", "dpos-h")
+
     private val client = OkHttpClient.Builder()
         .connectTimeout(10, TimeUnit.SECONDS)
         .readTimeout(15, TimeUnit.SECONDS)
@@ -33,14 +35,7 @@ object CambridgeDictionary {
             .header("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8")
             .header("Accept-Language", "en-GB,en;q=0.9")
             .build()
-        client.newCall(req).execute().use { resp ->
-            when {
-                resp.code == 404 -> ""
-                resp.code == 403 || resp.code == 429 || resp.code == 503 -> throw BlockedException()
-                !resp.isSuccessful -> throw IOException("HTTP ${resp.code}")
-                else -> resp.body?.string().orEmpty()
-            }
-        }
+        client.newCall(req).execute().use { resp -> SiteCheck.read("Cambridge", resp, MARKERS) }
     }
 
     /**

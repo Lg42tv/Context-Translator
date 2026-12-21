@@ -1,0 +1,48 @@
+package app.contexttranslator
+
+import android.util.Log
+import okhttp3.Response
+import java.io.IOException
+
+/** The site refused a plain request; a real WebView may still get through. */
+class BlockedException(message: String) : IOException(message)
+
+/** Works out why a site returned no usable page, and writes the reason to Logcat (tag SiteCheck). */
+object SiteCheck {
+    private const val TAG = "SiteCheck"
+
+    /** Only strings found on challenge pages themselves, not on normal pages protected by the same service. */
+    private val CHALLENGE_SIGNS = listOf("<title>Just a moment", "cf_chl_opt", "geo.captcha-delivery.com")
+
+    fun isChallenge(html: String): Boolean = CHALLENGE_SIGNS.any { html.contains(it) }
+
+    /**
+     * The page's HTML, "" for 404. Throws [BlockedException] for a challenge or a refusal.
+     * A page containing one of [markers] is a real page, whatever else it contains.
+     */
+    fun read(site: String, resp: Response, markers: List<String>): String {
+        if (resp.code == 404) return ""
+        val body = resp.body?.string().orEmpty()
+        val real = resp.isSuccessful && markers.any { body.contains(it) }
+        val challenge = !real &&
+            (resp.header("cf-mitigated") == "challenge" || isChallenge(body))
+        if (resp.isSuccessful && !challenge) return body
+        log(
+            site,
+            "HTTP ${resp.code}, server=${resp.header("server")}, cf-ray=${resp.header("cf-ray")}, " +
+                "cf-mitigated=${resp.header("cf-mitigated")}",
+            body,
+        )
+        throw when {
+            challenge -> BlockedException("$site asked for a verification check (HTTP ${resp.code})")
+            resp.code == 429 -> IOException("$site: too many requests (HTTP 429), try again later")
+            resp.code == 403 || resp.code == 503 -> BlockedException("$site refused the request (HTTP ${resp.code})")
+            else -> IOException("$site: HTTP ${resp.code}")
+        }
+    }
+
+    fun log(site: String, what: String, html: String) {
+        val title = html.substringAfter("<title>", "").substringBefore("</title>").take(80)
+        Log.w(TAG, "$site: $what, title=\"$title\", ${html.length} chars")
+    }
+}

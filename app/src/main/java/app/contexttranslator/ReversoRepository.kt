@@ -5,12 +5,14 @@ import android.content.Context
 import android.net.Uri
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONArray
@@ -20,7 +22,6 @@ import java.io.IOException
 import java.net.URLEncoder
 import java.util.concurrent.TimeUnit
 import kotlin.coroutines.resume
-import kotlin.coroutines.resumeWithException
 
 private const val UA =
     "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) " +
@@ -29,7 +30,8 @@ private const val UA =
 /** Languages the synonyms API supports (the ones the website links to its synonyms pages for). */
 private val SYNONYM_LANGS = setOf("ar", "de", "en", "es", "fr", "he", "it", "ja", "nl", "pl", "pt", "ro", "ru")
 
-class BlockedException : IOException("Blocked by the site (HTTP 403/429/503)")
+/** Text found on a real Reverso result page. */
+private val REVERSO_MARKERS = listOf("examples-content", "no-results")
 
 class ReversoRepository(context: Context) {
     private val appContext = context.applicationContext
@@ -45,9 +47,15 @@ class ReversoRepository(context: Context) {
             httpGet(url)
         } catch (e: BlockedException) {
             // Plain HTTP got blocked: retry through a real (hidden) WebView.
-            webViewGet(url)
+            webViewGet("Reverso", url, REVERSO_MARKERS, UA)
         }
-        return withContext(Dispatchers.Default) { ReversoParser.parse(html) }
+        val result = withContext(Dispatchers.Default) { ReversoParser.parse(html) }
+        // Nothing parsed and none of the usual page parts: not the same as "no results".
+        if (result.isEmpty && html.isNotBlank() && REVERSO_MARKERS.none { html.contains(it) }) {
+            SiteCheck.log("Reverso", "unexpected page", html)
+            throw IOException("Reverso: unexpected page, its layout may have changed")
+        }
+        return result
     }
 
     private fun buildUrl(src: Lang, trg: Lang, query: String): String {
@@ -62,14 +70,7 @@ class ReversoRepository(context: Context) {
             .header("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8")
             .header("Accept-Language", "en-US,en;q=0.9")
             .build()
-        client.newCall(req).execute().use { resp ->
-            when {
-                resp.code == 404 -> ""
-                resp.code == 403 || resp.code == 429 || resp.code == 503 -> throw BlockedException()
-                !resp.isSuccessful -> throw IOException("HTTP ${resp.code}")
-                else -> resp.body?.string().orEmpty()
-            }
-        }
+        client.newCall(req).execute().use { resp -> SiteCheck.read("Reverso", resp, REVERSO_MARKERS) }
     }
 
     /**
@@ -138,7 +139,6 @@ class ReversoRepository(context: Context) {
         }
     }
 
-    @SuppressLint("SetJavaScriptEnabled")
     /**
      * The Merriam-Webster transcriptions of an English word (only the pronunciation is used).
      * Plain HTTP first, then a hidden WebView if the site refuses plain requests.
@@ -148,12 +148,13 @@ class ReversoRepository(context: Context) {
         val html = try {
             MerriamWebster.fetch(url)
         } catch (e: BlockedException) {
-            webViewGet(url, listOf("prons-entries-list-inline", "hword", "dictionary-entry"), MerriamWebster.UA)
+            webViewGet("Merriam-Webster", url, MerriamWebster.MARKERS, MerriamWebster.UA)
         }
         val list = withContext(Dispatchers.Default) { MerriamWebster.parse(html) }
         // Say why there is nothing, so it is visible in the app instead of silently missing.
         if (list.isEmpty()) {
-            throw IOException(if (html.isBlank()) "word not found" else "no transcription in page, ${html.length} chars")
+            if (html.isNotBlank()) SiteCheck.log("Merriam-Webster", "no transcription found", html)
+            throw IOException(if (html.isBlank()) "word not found" else "no transcription, the page layout may have changed")
         }
         return list
     }
@@ -167,60 +168,83 @@ class ReversoRepository(context: Context) {
         val html = try {
             CambridgeDictionary.fetch(url)
         } catch (e: BlockedException) {
-            webViewGet(url, listOf("pos-header", "dpos-h", "dictionary"), MerriamWebster.UA)
+            webViewGet("Cambridge", url, CambridgeDictionary.MARKERS, MerriamWebster.UA)
         }
         val list = withContext(Dispatchers.Default) { CambridgeDictionary.parse(html) }
         if (list.isEmpty()) {
-            throw IOException(if (html.isBlank()) "word not found" else "no transcription in page, ${html.length} chars")
+            if (html.isNotBlank()) SiteCheck.log("Cambridge", "no transcription found", html)
+            throw IOException(if (html.isBlank()) "word not found" else "no transcription, the page layout may have changed")
         }
         return list
     }
 
+    /**
+     * Loads the page in a hidden WebView. A challenge page can finish loading, run its check and
+     * then reload, so the page is polled until one of the [markers] appears (or time runs out).
+     */
+    @SuppressLint("SetJavaScriptEnabled")
     private suspend fun webViewGet(
+        site: String,
         url: String,
-        markers: List<String> = listOf("examples-content", "no-results"),
-        userAgent: String = UA,
-    ): String {
-        val html = withContext(Dispatchers.Main) {
-            withTimeout(30_000) {
-                suspendCancellableCoroutine<String> { cont ->
-                    val wv = WebView(appContext)
-                    wv.settings.javaScriptEnabled = true
-                    wv.settings.userAgentString = userAgent
-                    wv.webViewClient = object : WebViewClient() {
-                        override fun onPageFinished(view: WebView, finishedUrl: String?) {
-                            view.evaluateJavascript(
-                                "(function(){return document.documentElement.outerHTML;})()"
-                            ) { raw ->
-                                val text = try {
-                                    JSONTokener(raw).nextValue() as? String ?: ""
-                                } catch (e: Exception) {
-                                    ""
-                                }
-                                wv.destroy()
-                                if (cont.isActive) cont.resume(text)
-                            }
-                        }
+        markers: List<String>,
+        userAgent: String,
+    ): String = withContext(Dispatchers.Main) {
+        var failure: String? = null
+        var notFound = false
+        var html = ""
+        val wv = WebView(appContext)
+        try {
+            wv.settings.javaScriptEnabled = true
+            wv.settings.userAgentString = userAgent
+            wv.webViewClient = object : WebViewClient() {
+                override fun onReceivedError(
+                    view: WebView,
+                    request: WebResourceRequest,
+                    error: WebResourceError,
+                ) {
+                    if (request.isForMainFrame) failure = error.description.toString()
+                }
 
-                        override fun onReceivedError(
-                            view: WebView,
-                            request: WebResourceRequest,
-                            error: WebResourceError,
-                        ) {
-                            if (request.isForMainFrame && cont.isActive) {
-                                wv.destroy()
-                                cont.resumeWithException(IOException("WebView error: ${error.description}"))
-                            }
-                        }
-                    }
-                    cont.invokeOnCancellation { wv.destroy() }
-                    wv.loadUrl(url)
+                override fun onReceivedHttpError(
+                    view: WebView,
+                    request: WebResourceRequest,
+                    errorResponse: WebResourceResponse,
+                ) {
+                    if (request.isForMainFrame && errorResponse.statusCode == 404) notFound = true
                 }
             }
+            wv.loadUrl(url)
+            withTimeoutOrNull(20_000) {
+                while (failure == null && !notFound) {
+                    delay(500)
+                    html = wv.currentHtml()
+                    if (wv.progress == 100 && markers.any { html.contains(it) }) break
+                }
+            }
+        } finally {
+            wv.destroy()
         }
-        if (markers.none { html.contains(it) }) {
-            throw IOException("The site blocked this request (captcha/challenge). Try again later.")
+        when {
+            notFound -> ""
+            markers.any { html.contains(it) } -> html
+            else -> {
+                val why = failure?.let { "WebView error: $it" }
+                    ?: if (SiteCheck.isChallenge(html)) "verification check not passed"
+                    else "blocked, or the page layout changed"
+                SiteCheck.log(site, "WebView: $why", html)
+                throw IOException("$site: $why")
+            }
         }
-        return html
+    }
+
+    private suspend fun WebView.currentHtml(): String = suspendCancellableCoroutine { cont ->
+        evaluateJavascript("(function(){return document.documentElement.outerHTML;})()") { raw ->
+            val text = try {
+                JSONTokener(raw).nextValue() as? String ?: ""
+            } catch (e: Exception) {
+                ""
+            }
+            if (cont.isActive) cont.resume(text)
+        }
     }
 }

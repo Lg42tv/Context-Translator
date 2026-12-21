@@ -6,7 +6,6 @@ import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.jsoup.Jsoup
-import java.io.IOException
 import java.util.concurrent.TimeUnit
 
 /**
@@ -19,6 +18,9 @@ object MerriamWebster {
     const val UA =
         "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) " +
             "Chrome/124.0.0.0 Safari/537.36"
+
+    /** Text found on a real entry page. */
+    val MARKERS = listOf("prons-entries-list-inline", "hword", "dictionary-entry")
 
     private val client = OkHttpClient.Builder()
         .connectTimeout(10, TimeUnit.SECONDS)
@@ -36,14 +38,7 @@ object MerriamWebster {
             .header("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8")
             .header("Accept-Language", "en-US,en;q=0.9")
             .build()
-        client.newCall(req).execute().use { resp ->
-            when {
-                resp.code == 404 -> ""
-                resp.code == 403 || resp.code == 429 || resp.code == 503 -> throw BlockedException()
-                !resp.isSuccessful -> throw IOException("HTTP ${resp.code}")
-                else -> resp.body?.string().orEmpty()
-            }
-        }
+        client.newCall(req).execute().use { resp -> SiteCheck.read("Merriam-Webster", resp, MARKERS) }
     }
 
     /**
