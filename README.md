@@ -79,7 +79,7 @@ Context Translator is an unofficial app and shows content from these sources. Al
 - **[Merriam-Webster](https://www.merriam-webster.com)** for the transcriptions of English words. Content belongs to Merriam-Webster, Incorporated.
 - **[Cambridge Dictionary](https://dictionary.cambridge.org)** for the IPA transcriptions of English words. Content belongs to Cambridge University Press & Assessment.
 - **[Material Design 3](https://m3.material.io)** and **[Jetpack Compose](https://developer.android.com/jetpack/compose)** for the design system and UI toolkit.
-- **[Material Color Utilities](https://github.com/material-foundation/material-color-utilities)** by Google for the color algorithm behind the palettes (modified port, Apache 2.0).
+- **[Material Color Utilities](https://github.com/material-foundation/material-color-utilities)** by Google for the color algorithm behind the palettes (Kotlin version, unmodified, Apache 2.0).
 - The open source libraries listed below.
 
 ## Libraries
@@ -92,7 +92,7 @@ Context Translator is an unofficial app and shows content from these sources. Al
 | [Kotlin Coroutines](https://github.com/Kotlin/kotlinx.coroutines) | Background work | Apache 2.0 |
 | [OkHttp](https://github.com/lysine-dev/okhttp) | Network requests, audio and image downloads | Apache 2.0 |
 | [jsoup](https://jsoup.org) | Parsing Reverso's result pages | MIT |
-| [Material Color Utilities](https://github.com/material-foundation/material-color-utilities) (modified port in `Mcu.java`) | Color palettes | Apache 2.0 |
+| [Material Color Utilities](https://github.com/material-foundation/material-color-utilities) (Kotlin version, in `app/src/main/kotlin/`) | Color palettes | Apache 2.0 |
 
 ## License
 

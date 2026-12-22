@@ -13,6 +13,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
+import dynamiccolor.ColorSpec.SpecVersion
+import dynamiccolor.DynamicScheme
+import dynamiccolor.Variant
+import hct.Hct
+import scheme.SchemeNeutral
+import scheme.SchemeTonalSpot
 
 const val THEME_SYSTEM = "system"
 const val THEME_LIGHT = "light"
@@ -20,18 +26,18 @@ const val THEME_DARK = "dark"
 const val THEME_BLACK = "black"
 const val PALETTE_DYNAMIC = "dynamic"
 
-/** A palette = a seed color run through Google's Material 3 algorithm (see Mcu.java). */
-data class Palette(val id: String, val name: String, val seed: Int, val style: Int)
+/** A palette = a seed color run through Google's Material 3 algorithm (Google's material-color-utilities, Kotlin version). */
+data class Palette(val id: String, val name: String, val seed: Int, val style: Variant)
 
 val PALETTES = listOf(
-    Palette("blue", "Blue", 0xFF1A73E8.toInt(), Mcu.STYLE_TONAL_SPOT),
-    Palette("teal", "Teal", 0xFF009688.toInt(), Mcu.STYLE_TONAL_SPOT),
-    Palette("green", "Green", 0xFF34A853.toInt(), Mcu.STYLE_TONAL_SPOT),
-    Palette("amber", "Amber", 0xFFFBBC04.toInt(), Mcu.STYLE_TONAL_SPOT),
-    Palette("orange", "Orange", 0xFFFF6D00.toInt(), Mcu.STYLE_TONAL_SPOT),
-    Palette("rose", "Rose", 0xFFE91E63.toInt(), Mcu.STYLE_TONAL_SPOT),
-    Palette("purple", "Purple", 0xFF6750A4.toInt(), Mcu.STYLE_TONAL_SPOT),
-    Palette("slate", "Slate", 0xFF607D8B.toInt(), Mcu.STYLE_NEUTRAL),
+    Palette("blue", "Blue", 0xFF1A73E8.toInt(), Variant.TONAL_SPOT),
+    Palette("teal", "Teal", 0xFF009688.toInt(), Variant.TONAL_SPOT),
+    Palette("green", "Green", 0xFF34A853.toInt(), Variant.TONAL_SPOT),
+    Palette("amber", "Amber", 0xFFFBBC04.toInt(), Variant.TONAL_SPOT),
+    Palette("orange", "Orange", 0xFFFF6D00.toInt(), Variant.TONAL_SPOT),
+    Palette("rose", "Rose", 0xFFE91E63.toInt(), Variant.TONAL_SPOT),
+    Palette("purple", "Purple", 0xFF6750A4.toInt(), Variant.TONAL_SPOT),
+    Palette("slate", "Slate", 0xFF607D8B.toInt(), Variant.NEUTRAL),
 )
 
 @Composable
@@ -62,23 +68,24 @@ fun colorSchemeFor(paletteId: String, dark: Boolean, black: Boolean, context: Co
         }
         // The Black theme needs its own surface colors, so use the wallpaper's primary as the seed.
         val seed = dynamicDarkColorScheme(context).primary.toArgb()
-        return fromMcu(blackSurfaces(Mcu.scheme(seed, Mcu.STYLE_TONAL_SPOT, true, 0.0)))
+        return fromScheme(dynamicSchemeOf(seed, Variant.TONAL_SPOT, true), black = true)
     }
 
     val p = PALETTES.firstOrNull { it.id == paletteId } ?: PALETTES.first()
-    val colors = Mcu.scheme(p.seed, p.style, dark, 0.0)
-    return fromMcu(if (black) blackSurfaces(colors) else colors)
+    return fromScheme(dynamicSchemeOf(p.seed, p.style, dark), black)
 }
 
-/** AMOLED black: pure black backgrounds, the cards and containers keep their dark palette colors. */
-private fun blackSurfaces(c: IntArray): IntArray {
-    val black = 0xFF000000.toInt()
-    c[Mcu.BACKGROUND] = black
-    c[Mcu.SURFACE] = black
-    c[Mcu.SURFACE_DIM] = black
-    c[Mcu.SURFACE_CONTAINER_LOWEST] = black
-    return c
-}
+/**
+ * The newest color spec that TonalSpot and Neutral support. The library itself falls back from the
+ * 2026 spec to this one for these two styles (2026 only changes other styles), so asking for 2026
+ * would give the same colors.
+ */
+private val COLOR_SPEC = SpecVersion.SPEC_2025
+
+/** The Material 3 scheme for a seed color; contrast level 0.0 = standard. */
+private fun dynamicSchemeOf(seed: Int, style: Variant, dark: Boolean): DynamicScheme =
+    if (style == Variant.NEUTRAL) SchemeNeutral(Hct.fromInt(seed), dark, 0.0, COLOR_SPEC)
+    else SchemeTonalSpot(Hct.fromInt(seed), dark, 0.0, COLOR_SPEC)
 
 /** The color shown in the settings picker for a palette. */
 fun paletteSwatch(paletteId: String, dark: Boolean, context: Context): Color {
@@ -86,44 +93,47 @@ fun paletteSwatch(paletteId: String, dark: Boolean, context: Context): Color {
         return (if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)).primary
     }
     val p = PALETTES.firstOrNull { it.id == paletteId } ?: PALETTES.first()
-    return Color(Mcu.swatch(p.seed, p.style, dark))
+    return Color(dynamicSchemeOf(p.seed, p.style, dark).primary)
 }
 
-private fun fromMcu(c: IntArray): ColorScheme = lightColorScheme(
-    primary = Color(c[Mcu.PRIMARY]),
-    onPrimary = Color(c[Mcu.ON_PRIMARY]),
-    primaryContainer = Color(c[Mcu.PRIMARY_CONTAINER]),
-    onPrimaryContainer = Color(c[Mcu.ON_PRIMARY_CONTAINER]),
-    inversePrimary = Color(c[Mcu.INVERSE_PRIMARY]),
-    secondary = Color(c[Mcu.SECONDARY]),
-    onSecondary = Color(c[Mcu.ON_SECONDARY]),
-    secondaryContainer = Color(c[Mcu.SECONDARY_CONTAINER]),
-    onSecondaryContainer = Color(c[Mcu.ON_SECONDARY_CONTAINER]),
-    tertiary = Color(c[Mcu.TERTIARY]),
-    onTertiary = Color(c[Mcu.ON_TERTIARY]),
-    tertiaryContainer = Color(c[Mcu.TERTIARY_CONTAINER]),
-    onTertiaryContainer = Color(c[Mcu.ON_TERTIARY_CONTAINER]),
-    background = Color(c[Mcu.BACKGROUND]),
-    onBackground = Color(c[Mcu.ON_BACKGROUND]),
-    surface = Color(c[Mcu.SURFACE]),
-    onSurface = Color(c[Mcu.ON_SURFACE]),
-    surfaceVariant = Color(c[Mcu.SURFACE_VARIANT]),
-    onSurfaceVariant = Color(c[Mcu.ON_SURFACE_VARIANT]),
-    surfaceTint = Color(c[Mcu.PRIMARY]),
-    inverseSurface = Color(c[Mcu.INVERSE_SURFACE]),
-    inverseOnSurface = Color(c[Mcu.INVERSE_ON_SURFACE]),
-    error = Color(c[Mcu.ERROR]),
-    onError = Color(c[Mcu.ON_ERROR]),
-    errorContainer = Color(c[Mcu.ERROR_CONTAINER]),
-    onErrorContainer = Color(c[Mcu.ON_ERROR_CONTAINER]),
-    outline = Color(c[Mcu.OUTLINE]),
-    outlineVariant = Color(c[Mcu.OUTLINE_VARIANT]),
-    scrim = Color(c[Mcu.SCRIM]),
-    surfaceBright = Color(c[Mcu.SURFACE_BRIGHT]),
-    surfaceDim = Color(c[Mcu.SURFACE_DIM]),
-    surfaceContainerLowest = Color(c[Mcu.SURFACE_CONTAINER_LOWEST]),
-    surfaceContainerLow = Color(c[Mcu.SURFACE_CONTAINER_LOW]),
-    surfaceContainer = Color(c[Mcu.SURFACE_CONTAINER]),
-    surfaceContainerHigh = Color(c[Mcu.SURFACE_CONTAINER_HIGH]),
-    surfaceContainerHighest = Color(c[Mcu.SURFACE_CONTAINER_HIGHEST]),
+/**
+ * AMOLED black ([black]): pure black backgrounds; the cards and containers keep their dark palette colors.
+ */
+private fun fromScheme(c: DynamicScheme, black: Boolean = false): ColorScheme = lightColorScheme(
+    primary = Color(c.primary),
+    onPrimary = Color(c.onPrimary),
+    primaryContainer = Color(c.primaryContainer),
+    onPrimaryContainer = Color(c.onPrimaryContainer),
+    inversePrimary = Color(c.inversePrimary),
+    secondary = Color(c.secondary),
+    onSecondary = Color(c.onSecondary),
+    secondaryContainer = Color(c.secondaryContainer),
+    onSecondaryContainer = Color(c.onSecondaryContainer),
+    tertiary = Color(c.tertiary),
+    onTertiary = Color(c.onTertiary),
+    tertiaryContainer = Color(c.tertiaryContainer),
+    onTertiaryContainer = Color(c.onTertiaryContainer),
+    background = if (black) Color.Black else Color(c.background),
+    onBackground = Color(c.onBackground),
+    surface = if (black) Color.Black else Color(c.surface),
+    onSurface = Color(c.onSurface),
+    surfaceVariant = Color(c.surfaceVariant),
+    onSurfaceVariant = Color(c.onSurfaceVariant),
+    surfaceTint = Color(c.primary),
+    inverseSurface = Color(c.inverseSurface),
+    inverseOnSurface = Color(c.inverseOnSurface),
+    error = Color(c.error),
+    onError = Color(c.onError),
+    errorContainer = Color(c.errorContainer),
+    onErrorContainer = Color(c.onErrorContainer),
+    outline = Color(c.outline),
+    outlineVariant = Color(c.outlineVariant),
+    scrim = Color(c.scrim),
+    surfaceBright = Color(c.surfaceBright),
+    surfaceDim = if (black) Color.Black else Color(c.surfaceDim),
+    surfaceContainerLowest = if (black) Color.Black else Color(c.surfaceContainerLowest),
+    surfaceContainerLow = Color(c.surfaceContainerLow),
+    surfaceContainer = Color(c.surfaceContainer),
+    surfaceContainerHigh = Color(c.surfaceContainerHigh),
+    surfaceContainerHighest = Color(c.surfaceContainerHighest),
 )

@@ -94,7 +94,7 @@ private val LIBRARIES = listOf(
     ),
     Library(
         "Material Color Utilities",
-        "Color palettes (modified port in Mcu.java)",
+        "Color palettes (Kotlin version, unmodified)",
         "Apache 2.0",
         "https://github.com/material-foundation/material-color-utilities",
     ),
