@@ -131,6 +131,8 @@ fun AppRoot(
                 onOnlineVoiceChange = { vm.updateOnlineVoice(it) },
                 historyEnabled = vm.historyEnabled,
                 onHistoryEnabledChange = { vm.updateHistoryEnabled(it) },
+                saveLastState = vm.saveLastState,
+                onSaveLastStateChange = { vm.updateSaveLastState(it) },
                 menuContext = vm.menuContext,
                 onMenuContextChange = { vm.updateMenuContext(it) },
                 menuWiki = vm.menuWiki,
@@ -405,6 +407,8 @@ fun SettingsScreen(
     onOnlineVoiceChange: (Boolean) -> Unit,
     historyEnabled: Boolean,
     onHistoryEnabledChange: (Boolean) -> Unit,
+    saveLastState: Boolean,
+    onSaveLastStateChange: (Boolean) -> Unit,
     menuContext: Boolean,
     onMenuContextChange: (Boolean) -> Unit,
     menuWiki: Boolean,
@@ -545,6 +549,28 @@ fun SettingsScreen(
                     )
                 }
                 Switch(checked = historyEnabled, onCheckedChange = onHistoryEnabledChange)
+            }
+            Spacer(Modifier.height(24.dp))
+
+            // ---------- Last open state ----------
+            SectionTitle("Last open state")
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .clickable { onSaveLastStateChange(!saveLastState) },
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text("Save last open state", style = MaterialTheme.typography.bodyLarge)
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        if (saveLastState) "On: opens on Context or Wikipedia, as you left it" else "Off: always opens on Context",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                }
+                Switch(checked = saveLastState, onCheckedChange = onSaveLastStateChange)
             }
             Spacer(Modifier.height(24.dp))
 

@@ -43,6 +43,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** When off, searches are not added to the history and their results are not saved with it. */
     var historyEnabled by mutableStateOf(prefs.historyEnabled)
         private set
+    /** When on, the app and the Quick Settings popup reopen on the tab used last. */
+    var saveLastState by mutableStateOf(prefs.saveLastState)
+        private set
 
     /** Translate while typing, after [autoDelayMs] without a change (Settings). */
     var autoTranslate by mutableStateOf(prefs.autoTranslate)
@@ -86,7 +89,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     // ---------------------------------------------------------------- Wikipedia tab
 
     /** MODE_CONTEXT or MODE_WIKI: the tab that is showing. */
-    var mode by mutableStateOf(MODE_CONTEXT)
+    var mode by mutableStateOf(prefs.startMode())
         private set
 
     /** Every Wikipedia language (downloaded once and saved); the Context tab's 22 until then. */
@@ -138,6 +141,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun updateMode(m: String) {
         mode = m
+        prefs.lastMode = m
+    }
+
+    fun updateSaveLastState(on: Boolean) {
+        saveLastState = on
+        prefs.saveLastState = on
     }
 
     /** Downloads the full language list the first time the Wikipedia tab is used. */
@@ -299,7 +308,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Opens a saved Wikipedia entry (history or favourites) from its saved copy. */
     private fun openWikiSaved(entry: HistoryEntry, fromFavorites: Boolean) {
         val w = (if (fromFavorites) favCache else cache).load(entry)?.wiki
-        mode = MODE_WIKI
+        updateMode(MODE_WIKI)
         wikiSrcCode = entry.srcCode
         wikiTrgCode = entry.trgCode
         prefs.wikiSrcCode = entry.srcCode
@@ -725,7 +734,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Used by history items and by the text-selection popup: search [text] with a given pair. */
     fun openExternal(text: String, srcCode: String?, trgCode: String?) {
-        mode = MODE_CONTEXT
+        updateMode(MODE_CONTEXT)
         val pair = langPair(srcCode ?: src.code, trgCode ?: trg.code)
         src = pair.first
         trg = pair.second
@@ -754,7 +763,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             openWikiSaved(entry, fromFavorites)
             return
         }
-        mode = MODE_CONTEXT
+        updateMode(MODE_CONTEXT)
         autoJob?.cancel()
         flushHistory()
         val cached = (if (fromFavorites) favCache else cache).load(entry)

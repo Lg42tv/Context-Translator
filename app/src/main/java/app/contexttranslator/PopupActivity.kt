@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -32,6 +33,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Search
@@ -55,6 +57,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.AndroidViewModel
@@ -100,12 +103,22 @@ class PopupActivity : ComponentActivity() {
         val prefs = Prefs(this)
         setContent {
             val vm: PopupViewModel = viewModel()
-            LaunchedEffect(selected, quick) { if (quick) vm.startQuick() else vm.start(selected) }
+            val wvm: WikiPopupViewModel = viewModel()
+            LaunchedEffect(selected, quick) {
+                if (quick) {
+                    vm.startQuick()
+                    wvm.startQuick()
+                } else {
+                    vm.start(selected)
+                }
+            }
             AppTheme(themeMode = prefs.themeMode, paletteId = prefs.paletteId) {
                 PopupContent(
                     vm = vm,
+                    wvm = wvm,
                     onClose = { finish() },
                     onOpenApp = { query, src, trg -> openFullApp(query, src, trg) },
+                    onOpenWikiApp = { query, src, trg -> openFullWikiApp(query, src, trg) },
                 )
             }
         }
@@ -116,6 +129,17 @@ class PopupActivity : ComponentActivity() {
             .putExtra(EXTRA_QUERY, query)
             .putExtra(EXTRA_SRC, src.code)
             .putExtra(EXTRA_TRG, trg.code)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+        startActivity(i)
+        finish()
+    }
+
+    private fun openFullWikiApp(query: String, src: String, trg: String) {
+        val i = Intent(this, MainActivity::class.java)
+            .putExtra(EXTRA_QUERY, query)
+            .putExtra(EXTRA_SRC, src)
+            .putExtra(EXTRA_TRG, trg)
+            .putExtra(EXTRA_WIKI, true)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
         startActivity(i)
         finish()
@@ -133,6 +157,9 @@ class PopupViewModel(app: Application) : AndroidViewModel(app) {
         private set
     /** true when opened from the Quick Settings tile: the text box is editable and so are the languages. */
     var quick by mutableStateOf(false)
+        private set
+    /** MODE_CONTEXT or MODE_WIKI: which search the quick popup shows (the saved tab when "Save last open state" is on). */
+    var popupMode by mutableStateOf(prefs.startMode())
         private set
     var src by mutableStateOf(pair.first)
         private set
@@ -164,6 +191,12 @@ class PopupViewModel(app: Application) : AndroidViewModel(app) {
         if (started) return
         started = true
         quick = true
+    }
+
+    /** Switches between Context and Wikipedia in the quick popup; the choice is remembered like the app's tab. */
+    fun updateMode(m: String) {
+        popupMode = m
+        prefs.lastMode = m
     }
 
     fun updateText(v: String) {
@@ -285,13 +318,13 @@ class PopupViewModel(app: Application) : AndroidViewModel(app) {
 @Composable
 private fun PopupContent(
     vm: PopupViewModel,
+    wvm: WikiPopupViewModel,
     onClose: () -> Unit,
     onOpenApp: (String, Lang, Lang) -> Unit,
+    onOpenWikiApp: (String, String, String) -> Unit,
 ) {
     val scrimSource = remember { MutableInteractionSource() }
     val cardSource = remember { MutableInteractionSource() }
-    val err = vm.error
-    val result = vm.result
 
     // Tapping the dark area closes the popup; tapping the card itself does not.
     Box(
@@ -319,101 +352,194 @@ private fun PopupContent(
         ) {
             Column(Modifier.padding(20.dp)) {
                 if (vm.quick) {
-                    QuickInput(vm)
+                    ModeSwitch(vm.popupMode, vm::updateMode)
+                    Spacer(Modifier.height(12.dp))
+                }
+                if (vm.quick && vm.popupMode == MODE_WIKI) {
+                    WikiQuickPanel(wvm, onClose, onOpenWikiApp)
                 } else {
-                    Row(verticalAlignment = Alignment.Top) {
-                        Column(Modifier.weight(1f)) {
-                            Text(
-                                vm.text,
-                                style = MaterialTheme.typography.titleLarge,
-                                fontWeight = FontWeight.Bold,
-                                maxLines = 3,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            Spacer(Modifier.height(2.dp))
-                            Text(
-                                "${vm.src.name} \u2192 ${vm.trg.name}",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                        IconButton(onClick = vm::swap) {
-                            Icon(painterResource(R.drawable.ic_swap), "Swap languages")
-                        }
-                    }
-                }
-
-                Spacer(Modifier.height(12.dp))
-
-                when {
-                    vm.loading -> Box(
-                        Modifier.fillMaxWidth().padding(vertical = 16.dp),
-                        contentAlignment = Alignment.Center,
-                    ) { CircularProgressIndicator() }
-                    err != null -> Text(
-                        "Error: $err",
-                        color = MaterialTheme.colorScheme.error,
-                    )
-                    result == null -> Unit
-                    result.translations.isEmpty() -> Text(
-                        "No translations found.",
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    else -> {
-                        val posByIndex = result.posFilters.associateBy { it.index }
-                        // Same Noun / Verb / Adjective ... filters as in the app (tap to filter, tap again to clear).
-                        var posFilter by remember(result) { mutableStateOf(-1) }
-                        val shown = if (posFilter < 0) result.translations
-                        else result.translations.filter { posFilter in it.posIndexes }
-                        if (result.posFilters.isNotEmpty()) {
-                            FlowRow(
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                result.posFilters.forEach { f ->
-                                    ColorChip(
-                                        label = f.label,
-                                        colors = listOf(posColor(f.key)),
-                                        selected = posFilter == f.index,
-                                        onClick = { posFilter = if (posFilter == f.index) -1 else f.index },
-                                    )
-                                }
-                            }
-                            Spacer(Modifier.height(10.dp))
-                        }
-                        FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            shown.take(12).forEach { t ->
-                                val keys = t.posIndexes.mapNotNull { posByIndex[it]?.key }
-                                val label = (t.article?.let { "$it " } ?: "") + t.term
-                                // Tapping a translation opens it in the full app, looked up the other way round.
-                                ColorChip(
-                                    label = label,
-                                    colors = posColors(keys),
-                                    onClick = { onOpenApp(t.term, vm.trg, vm.src) },
-                                )
-                            }
-                        }
-                    }
-                }
-
-                Spacer(Modifier.height(16.dp))
-                Row(
-                    Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.End,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    TextButton(onClick = onClose) { Text("Close") }
-                    Spacer(Modifier.size(8.dp))
-                    Button(
-                        onClick = { onOpenApp(vm.text.trim(), vm.src, vm.trg) },
-                        enabled = vm.text.isNotBlank(),
-                    ) { Text("Open in app") }
+                    ContextPanel(vm, onClose, onOpenApp)
                 }
             }
         }
+    }
+}
+
+/** Context | Wikipedia switch at the top of the quick popup (same two choices as the app's bottom bar). */
+@Composable
+private fun ModeSwitch(mode: String, onChange: (String) -> Unit) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FilterChip(
+            selected = mode == MODE_CONTEXT,
+            onClick = { onChange(MODE_CONTEXT) },
+            label = { Text("Context", Modifier.fillMaxWidth(), textAlign = TextAlign.Center) },
+            modifier = Modifier.weight(1f),
+        )
+        FilterChip(
+            selected = mode == MODE_WIKI,
+            onClick = { onChange(MODE_WIKI) },
+            label = { Text("Wikipedia", Modifier.fillMaxWidth(), textAlign = TextAlign.Center) },
+            modifier = Modifier.weight(1f),
+        )
+    }
+}
+
+/** Wikipedia half of the quick popup: language bar, text box, matches or the chosen article, buttons. */
+@Composable
+private fun WikiQuickPanel(
+    wvm: WikiPopupViewModel,
+    onClose: () -> Unit,
+    onOpenWikiApp: (String, String, String) -> Unit,
+) {
+    val focusRequester = remember { FocusRequester() }
+    LaunchedEffect(Unit) {
+        wvm.ensureLanguages()
+        try {
+            focusRequester.requestFocus()
+        } catch (e: Exception) {
+            // the box is not on screen yet; the user can tap it
+        }
+    }
+    Surface(
+        shape = RoundedCornerShape(28.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Row(Modifier.padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
+            WikiLangButton(wvm.lang(wvm.srcCode), wvm.langs, null, { wvm.updateSrc(it) }, Modifier.weight(1f))
+            IconButton(onClick = wvm::swap, modifier = Modifier.size(48.dp)) {
+                Icon(painterResource(R.drawable.ic_swap), "Swap languages")
+            }
+            WikiLangButton(wvm.lang(wvm.trgCode), wvm.langs, wvm.lang(wvm.srcCode), { wvm.updateTrg(it) }, Modifier.weight(1f))
+        }
+    }
+    Spacer(Modifier.height(12.dp))
+    OutlinedTextField(
+        value = wvm.text,
+        onValueChange = { wvm.updateText(it) },
+        modifier = Modifier.fillMaxWidth().focusRequester(focusRequester),
+        shape = RoundedCornerShape(24.dp),
+        minLines = 2,
+        maxLines = 4,
+        placeholder = { Text("Search for a Wikipedia article") },
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+        keyboardActions = KeyboardActions(onSearch = { wvm.submit() }),
+        trailingIcon = {
+            FilledIconButton(
+                onClick = { wvm.submit() },
+                modifier = Modifier.padding(end = 6.dp).size(48.dp),
+            ) { Icon(Icons.Default.Search, "Search") }
+        },
+    )
+    Spacer(Modifier.height(12.dp))
+    WikiPopupBody(wvm, Modifier.heightIn(max = 280.dp))
+    Spacer(Modifier.height(16.dp))
+    WikiPopupButtons(wvm, onClose, onOpenWikiApp)
+}
+
+/** Context half of the popup (selected text or quick mode): header or input, translations, buttons. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ContextPanel(
+    vm: PopupViewModel,
+    onClose: () -> Unit,
+    onOpenApp: (String, Lang, Lang) -> Unit,
+) {
+    val err = vm.error
+    val result = vm.result
+    if (vm.quick) {
+        QuickInput(vm)
+    } else {
+        Row(verticalAlignment = Alignment.Top) {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    vm.text,
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    "${vm.src.name} \u2192 ${vm.trg.name}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            IconButton(onClick = vm::swap) {
+                Icon(painterResource(R.drawable.ic_swap), "Swap languages")
+            }
+        }
+    }
+
+    Spacer(Modifier.height(12.dp))
+
+    when {
+        vm.loading -> Box(
+            Modifier.fillMaxWidth().padding(vertical = 16.dp),
+            contentAlignment = Alignment.Center,
+        ) { CircularProgressIndicator() }
+        err != null -> Text(
+            "Error: $err",
+            color = MaterialTheme.colorScheme.error,
+        )
+        result == null -> Unit
+        result.translations.isEmpty() -> Text(
+            "No translations found.",
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        else -> {
+            val posByIndex = result.posFilters.associateBy { it.index }
+            // Same Noun / Verb / Adjective ... filters as in the app (tap to filter, tap again to clear).
+            var posFilter by remember(result) { mutableStateOf(-1) }
+            val shown = if (posFilter < 0) result.translations
+            else result.translations.filter { posFilter in it.posIndexes }
+            if (result.posFilters.isNotEmpty()) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    result.posFilters.forEach { f ->
+                        ColorChip(
+                            label = f.label,
+                            colors = listOf(posColor(f.key)),
+                            selected = posFilter == f.index,
+                            onClick = { posFilter = if (posFilter == f.index) -1 else f.index },
+                        )
+                    }
+                }
+                Spacer(Modifier.height(10.dp))
+            }
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                shown.take(12).forEach { t ->
+                    val keys = t.posIndexes.mapNotNull { posByIndex[it]?.key }
+                    val label = (t.article?.let { "$it " } ?: "") + t.term
+                    // Tapping a translation opens it in the full app, looked up the other way round.
+                    ColorChip(
+                        label = label,
+                        colors = posColors(keys),
+                        onClick = { onOpenApp(t.term, vm.trg, vm.src) },
+                    )
+                }
+            }
+        }
+    }
+
+    Spacer(Modifier.height(16.dp))
+    Row(
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.End,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        TextButton(onClick = onClose) { Text("Close") }
+        Spacer(Modifier.size(8.dp))
+        Button(
+            onClick = { onOpenApp(vm.text.trim(), vm.src, vm.trg) },
+            enabled = vm.text.isNotBlank(),
+        ) { Text("Open in app") }
     }
 }
 

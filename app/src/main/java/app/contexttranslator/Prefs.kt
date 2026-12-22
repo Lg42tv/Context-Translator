@@ -65,6 +65,23 @@ class Prefs(context: Context) {
             sp.edit().putBoolean("history_enabled", v).apply()
         }
 
+    /** true (default) = the app and the Quick Settings popup reopen on the tab (Context / Wikipedia) used last */
+    var saveLastState: Boolean
+        get() = sp.getBoolean("save_last_state", true)
+        set(v) {
+            sp.edit().putBoolean("save_last_state", v).apply()
+        }
+
+    /** MODE_CONTEXT or MODE_WIKI: the tab used last. Always stored; only read when [saveLastState] is on. */
+    var lastMode: String
+        get() = sp.getString("last_mode", MODE_CONTEXT)?.takeIf { it == MODE_WIKI } ?: MODE_CONTEXT
+        set(v) {
+            sp.edit().putString("last_mode", v).apply()
+        }
+
+    /** The tab to start on. */
+    fun startMode(): String = if (saveLastState) lastMode else MODE_CONTEXT
+
     /** Text selection menu entries (shown in other apps' menus); both on by default. */
     var menuContext: Boolean
         get() = sp.getBoolean("menu_context", true)

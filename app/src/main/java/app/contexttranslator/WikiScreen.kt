@@ -246,7 +246,7 @@ private fun WikiResultCard(vm: MainViewModel, r: WikiResult) {
 
 /** Looks like the Context tab's language boxes, but opens a searchable list (Wikipedia has ~340 languages). */
 @Composable
-private fun WikiLangButton(
+internal fun WikiLangButton(
     selected: WikiLang,
     langs: List<WikiLang>,
     exclude: WikiLang?,

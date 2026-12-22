@@ -52,6 +52,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
@@ -103,7 +104,10 @@ class WikiPopupViewModel(app: Application) : AndroidViewModel(app) {
     private val history = HistoryStore(app)
     private val cache = ResultCache(app)
     private val prefs = Prefs(app)
-    private val langs = repo.cachedLanguages().ifEmpty { fallbackWikiLangs() }
+    var langs by mutableStateOf(repo.cachedLanguages().ifEmpty { fallbackWikiLangs() })
+        private set
+    private var langsLoaded = langs.size > 30
+    private var langsJob: Job? = null
 
     private val pair = prefs.wikiSrcCode.let { a ->
         val b = prefs.wikiTrgCode
@@ -125,14 +129,86 @@ class WikiPopupViewModel(app: Application) : AndroidViewModel(app) {
     var result by mutableStateOf<WikiResult?>(null)
         private set
 
+    /** true when used from the Quick Settings popup: editable text box and language boxes. */
+    var quick by mutableStateOf(false)
+        private set
+
     private var started = false
+    private var searched = false
     private var job: Job? = null
     private var counter = 0
+    private var autoJob: Job? = null
 
     fun langName(code: String): String = langs.firstOrNull { it.code == code }?.name ?: code
 
-    private fun lang(code: String): WikiLang =
+    fun lang(code: String): WikiLang =
         langs.firstOrNull { it.code == code } ?: WikiLang(code, code, code + "wiki")
+
+    fun startQuick() {
+        if (started) return
+        started = true
+        quick = true
+    }
+
+    /** Downloads the full language list the first time it is needed (quick mode). */
+    fun ensureLanguages() {
+        if (langsLoaded || langsJob?.isActive == true) return
+        langsJob = viewModelScope.launch {
+            try {
+                val list = repo.fetchLanguages()
+                if (list.size > 30) {
+                    langs = list
+                    langsLoaded = true
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // the short list stays available
+            }
+        }
+    }
+
+    fun updateText(v: String) {
+        val next = v.take(500)
+        val changed = next.trim() != text.trim()
+        text = next
+        if (!changed) return
+        autoJob?.cancel()
+        if (!prefs.autoTranslate) return
+        if (next.isBlank()) {
+            job?.cancel()
+            counter++
+            searched = false
+            loading = false
+            error = null
+            candidates = null
+            result = null
+            return
+        }
+        autoJob = viewModelScope.launch {
+            delay(prefs.autoDelayMs.toLong())
+            search()
+        }
+    }
+
+    /** Search the typed text (quick mode). */
+    fun submit() {
+        if (text.isNotBlank()) search()
+    }
+
+    fun updateSrc(l: WikiLang) {
+        val old = srcCode
+        if (l.code == trgCode) trgCode = old
+        srcCode = l.code
+        if (searched) search()
+    }
+
+    fun updateTrg(l: WikiLang) {
+        val old = trgCode
+        if (l.code == srcCode) srcCode = old
+        trgCode = l.code
+        if (searched) search()
+    }
 
     fun start(selected: String) {
         if (started) return
@@ -158,6 +234,8 @@ class WikiPopupViewModel(app: Application) : AndroidViewModel(app) {
         val q = text.trim()
         if (q.isEmpty()) return
         val s = lang(srcCode)
+        autoJob?.cancel()
+        searched = true
         job?.cancel()
         val id = ++counter
         loading = true
@@ -217,10 +295,6 @@ private fun WikiPopupContent(
 ) {
     val scrimSource = remember { MutableInteractionSource() }
     val cardSource = remember { MutableInteractionSource() }
-    val ctx = LocalContext.current
-    val err = vm.error
-    val result = vm.result
-    val candidates = vm.candidates
 
     Box(
         Modifier
@@ -266,66 +340,10 @@ private fun WikiPopupContent(
 
                 Spacer(Modifier.height(12.dp))
 
-                Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
-                    when {
-                        vm.loading -> Box(
-                            Modifier.fillMaxWidth().padding(vertical = 16.dp),
-                            contentAlignment = Alignment.Center,
-                        ) { CircularProgressIndicator() }
-                        err != null -> Text("Error: $err", color = MaterialTheme.colorScheme.error)
-                        result != null -> WikiPopupResult(vm, result)
-                        candidates == null -> Unit
-                        candidates.isEmpty() -> Text(
-                            "No articles found.",
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        else -> candidates.take(6).forEach { c ->
-                            Column(
-                                Modifier
-                                    .fillMaxWidth()
-                                    .clickable { vm.pick(c) }
-                                    .padding(vertical = 8.dp),
-                            ) {
-                                Text(c.title, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                                c.description?.let {
-                                    Text(
-                                        it,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        maxLines = 2,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
+                WikiPopupBody(vm, Modifier.weight(1f, fill = false))
 
                 Spacer(Modifier.height(16.dp))
-                Row(
-                    Modifier.fillMaxWidth(),
-                    horizontalArrangement = androidx.compose.foundation.layout.Arrangement.End,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    if (result != null) {
-                        TextButton(onClick = vm::back) { Text("Back") }
-                        result.trgUrl?.let { url ->
-                            TextButton(onClick = {
-                                try {
-                                    ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
-                                } catch (e: Exception) {
-                                    // no browser installed
-                                }
-                            }) { Text("Open article") }
-                        }
-                    }
-                    TextButton(onClick = onClose) { Text("Close") }
-                    Spacer(Modifier.size(8.dp))
-                    Button(
-                        onClick = { onOpenApp(result?.srcTitle ?: vm.text.trim(), vm.srcCode, vm.trgCode) },
-                        enabled = vm.text.isNotBlank(),
-                    ) { Text("Open in app") }
-                }
+                WikiPopupButtons(vm, onClose, onOpenApp)
             }
         }
     }
@@ -361,4 +379,80 @@ private fun WikiPopupResult(vm: WikiPopupViewModel, r: WikiResult) {
     }
     Spacer(Modifier.height(12.dp))
     Text("${vm.langName(vm.srcCode)}: ${r.srcTitle}", style = MaterialTheme.typography.bodyMedium)
+}
+
+/** The matches (or the chosen article) of the Wiki popup; also used inside the Quick Settings popup. */
+@Composable
+internal fun WikiPopupBody(vm: WikiPopupViewModel, modifier: Modifier = Modifier) {
+    val err = vm.error
+    val result = vm.result
+    val candidates = vm.candidates
+    Column(modifier.verticalScroll(rememberScrollState())) {
+        when {
+            vm.loading -> Box(
+                Modifier.fillMaxWidth().padding(vertical = 16.dp),
+                contentAlignment = Alignment.Center,
+            ) { CircularProgressIndicator() }
+            err != null -> Text("Error: $err", color = MaterialTheme.colorScheme.error)
+            result != null -> WikiPopupResult(vm, result)
+            candidates == null -> Unit
+            candidates.isEmpty() -> Text(
+                "No articles found.",
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            else -> candidates.take(6).forEach { c ->
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .clickable { vm.pick(c) }
+                        .padding(vertical = 8.dp),
+                ) {
+                    Text(c.title, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    c.description?.let {
+                        Text(
+                            it,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun WikiPopupButtons(
+    vm: WikiPopupViewModel,
+    onClose: () -> Unit,
+    onOpenApp: (String, String, String) -> Unit,
+) {
+    val ctx = LocalContext.current
+    val result = vm.result
+    Row(
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.End,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (result != null) {
+            TextButton(onClick = vm::back) { Text("Back") }
+            result.trgUrl?.let { url ->
+                TextButton(onClick = {
+                    try {
+                        ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                    } catch (e: Exception) {
+                        // no browser installed
+                    }
+                }) { Text("Open article") }
+            }
+        }
+        TextButton(onClick = onClose) { Text("Close") }
+        Spacer(Modifier.size(8.dp))
+        Button(
+            onClick = { onOpenApp(result?.srcTitle ?: vm.text.trim(), vm.srcCode, vm.trgCode) },
+            enabled = vm.text.isNotBlank(),
+        ) { Text("Open in app") }
+    }
 }
