@@ -44,7 +44,8 @@ Context Translator is a small Android app that shows how words and phrases are r
 - Audio is cached on the device, and if the online voice fails the app falls back to the phone's voice
 
 **Fast to use**
-- Select text in any app and choose **Context Translator** in the selection menu: a small popup shows the translations
+- Select text in any app and choose **Context translate** in the selection menu: a small popup shows the translations
+- Or choose **Wiki translate**: pick the matching Wikipedia article and see its title in the other language. Both entries can be switched off in Settings
 - A **Quick Settings tile** ("Translate"): add it from the tile editor and a popup opens with a text box
 - Long press a word, transcription, translation, synonym, example or expression to copy it
 - Search history stored only on your device, with remove-one and **Clear all**. Each saved search keeps its result, so opening it from the history needs no internet.

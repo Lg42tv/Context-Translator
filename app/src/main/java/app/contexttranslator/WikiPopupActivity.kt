@@ -1,0 +1,364 @@
+package app.contexttranslator
+
+import android.app.Application
+import android.content.Intent
+import android.net.Uri
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.compose.viewModel
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
+
+/**
+ * Popup for the "Wiki translate" entry of the text selection menu: lists the Wikipedia articles that
+ * match the selected text, and shows the title of the tapped one in the target language.
+ */
+class WikiPopupActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+        )
+        val selected = intent?.getCharSequenceExtra(Intent.EXTRA_PROCESS_TEXT)
+            ?.toString()?.trim().orEmpty().take(500)
+        if (selected.isEmpty()) {
+            finish()
+            return
+        }
+
+        val prefs = Prefs(this)
+        setContent {
+            val vm: WikiPopupViewModel = viewModel()
+            LaunchedEffect(selected) { vm.start(selected) }
+            AppTheme(themeMode = prefs.themeMode, paletteId = prefs.paletteId) {
+                WikiPopupContent(
+                    vm = vm,
+                    onClose = { finish() },
+                    onOpenApp = { query, src, trg -> openFullApp(query, src, trg) },
+                )
+            }
+        }
+    }
+
+    private fun openFullApp(query: String, src: String, trg: String) {
+        val i = Intent(this, MainActivity::class.java)
+            .putExtra(EXTRA_QUERY, query)
+            .putExtra(EXTRA_SRC, src)
+            .putExtra(EXTRA_TRG, trg)
+            .putExtra(EXTRA_WIKI, true)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+        startActivity(i)
+        finish()
+    }
+}
+
+class WikiPopupViewModel(app: Application) : AndroidViewModel(app) {
+    private val repo = WikiRepository(app)
+    private val history = HistoryStore(app)
+    private val cache = ResultCache(app)
+    private val prefs = Prefs(app)
+    private val langs = repo.cachedLanguages().ifEmpty { fallbackWikiLangs() }
+
+    private val pair = prefs.wikiSrcCode.let { a ->
+        val b = prefs.wikiTrgCode
+        if (a != b) Pair(a, b) else Pair(a, if (a == "en") "fr" else "en")
+    }
+    var srcCode by mutableStateOf(pair.first)
+        private set
+    var trgCode by mutableStateOf(pair.second)
+        private set
+
+    var text by mutableStateOf("")
+        private set
+    var loading by mutableStateOf(false)
+        private set
+    var error by mutableStateOf<String?>(null)
+        private set
+    var candidates by mutableStateOf<List<WikiCandidate>?>(null)
+        private set
+    var result by mutableStateOf<WikiResult?>(null)
+        private set
+
+    private var started = false
+    private var job: Job? = null
+    private var counter = 0
+
+    fun langName(code: String): String = langs.firstOrNull { it.code == code }?.name ?: code
+
+    private fun lang(code: String): WikiLang =
+        langs.firstOrNull { it.code == code } ?: WikiLang(code, code, code + "wiki")
+
+    fun start(selected: String) {
+        if (started) return
+        started = true
+        text = selected
+        search()
+    }
+
+    /** Swaps the direction for this popup only. */
+    fun swap() {
+        val s = srcCode
+        srcCode = trgCode
+        trgCode = s
+        search()
+    }
+
+    /** Back from a chosen article to the list of matches. */
+    fun back() {
+        result = null
+    }
+
+    private fun search() {
+        val q = text.trim()
+        if (q.isEmpty()) return
+        val s = lang(srcCode)
+        job?.cancel()
+        val id = ++counter
+        loading = true
+        error = null
+        result = null
+        candidates = null
+        job = viewModelScope.launch {
+            try {
+                val list = repo.search(s, q)
+                if (id == counter) candidates = list
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                if (id == counter) error = e.message ?: "Something went wrong"
+            } finally {
+                if (id == counter) loading = false
+            }
+        }
+    }
+
+    fun pick(c: WikiCandidate) {
+        val s = lang(srcCode)
+        val t = lang(trgCode)
+        job?.cancel()
+        val id = ++counter
+        loading = true
+        error = null
+        job = viewModelScope.launch {
+            try {
+                val r = repo.resolve(c, t)
+                if (id == counter) {
+                    result = r
+                    if (prefs.historyEnabled) {
+                        history.add(r.srcTitle, s.code, t.code, MODE_WIKI)
+                        val entry = HistoryEntry(r.srcTitle, s.code, t.code, 0L, MODE_WIKI)
+                        if (cache.load(entry) == null) {
+                            cache.save(entry, CachedResult(SearchResult(), null, emptyList(), emptyList(), r))
+                        }
+                    }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                if (id == counter) error = e.message ?: "Something went wrong"
+            } finally {
+                if (id == counter) loading = false
+            }
+        }
+    }
+}
+
+@Composable
+private fun WikiPopupContent(
+    vm: WikiPopupViewModel,
+    onClose: () -> Unit,
+    onOpenApp: (String, String, String) -> Unit,
+) {
+    val scrimSource = remember { MutableInteractionSource() }
+    val cardSource = remember { MutableInteractionSource() }
+    val ctx = LocalContext.current
+    val err = vm.error
+    val result = vm.result
+    val candidates = vm.candidates
+
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.5f))
+            .clickable(interactionSource = scrimSource, indication = null, onClick = onClose),
+        contentAlignment = Alignment.Center,
+    ) {
+        Card(
+            modifier = Modifier
+                .padding(24.dp)
+                .fillMaxWidth()
+                .widthIn(max = 420.dp)
+                .clickable(interactionSource = cardSource, indication = null, onClick = {}),
+            shape = RoundedCornerShape(28.dp),
+            colors = CardDefaults.cardColors(
+                containerColor = MaterialTheme.colorScheme.background,
+                contentColor = MaterialTheme.colorScheme.onBackground,
+            ),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        ) {
+            Column(Modifier.padding(20.dp)) {
+                Row(verticalAlignment = Alignment.Top) {
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            vm.text,
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 3,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            "${vm.langName(vm.srcCode)} \u2192 ${vm.langName(vm.trgCode)} \u00b7 Wikipedia",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    IconButton(onClick = vm::swap) {
+                        Icon(painterResource(R.drawable.ic_swap), "Swap languages")
+                    }
+                }
+
+                Spacer(Modifier.height(12.dp))
+
+                Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
+                    when {
+                        vm.loading -> Box(
+                            Modifier.fillMaxWidth().padding(vertical = 16.dp),
+                            contentAlignment = Alignment.Center,
+                        ) { CircularProgressIndicator() }
+                        err != null -> Text("Error: $err", color = MaterialTheme.colorScheme.error)
+                        result != null -> WikiPopupResult(vm, result)
+                        candidates == null -> Unit
+                        candidates.isEmpty() -> Text(
+                            "No articles found.",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        else -> candidates.take(6).forEach { c ->
+                            Column(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .clickable { vm.pick(c) }
+                                    .padding(vertical = 8.dp),
+                            ) {
+                                Text(c.title, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                c.description?.let {
+                                    Text(
+                                        it,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                Spacer(Modifier.height(16.dp))
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = androidx.compose.foundation.layout.Arrangement.End,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (result != null) {
+                        TextButton(onClick = vm::back) { Text("Back") }
+                        result.trgUrl?.let { url ->
+                            TextButton(onClick = {
+                                try {
+                                    ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                                } catch (e: Exception) {
+                                    // no browser installed
+                                }
+                            }) { Text("Open article") }
+                        }
+                    }
+                    TextButton(onClick = onClose) { Text("Close") }
+                    Spacer(Modifier.size(8.dp))
+                    Button(
+                        onClick = { onOpenApp(result?.srcTitle ?: vm.text.trim(), vm.srcCode, vm.trgCode) },
+                        enabled = vm.text.isNotBlank(),
+                    ) { Text("Open in app") }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun WikiPopupResult(vm: WikiPopupViewModel, r: WikiResult) {
+    val shown = r.trgTitle ?: r.trgLabel
+    Text(
+        vm.langName(vm.trgCode),
+        style = MaterialTheme.typography.labelMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    Spacer(Modifier.height(4.dp))
+    if (shown != null) {
+        Text(shown, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        if (r.trgTitle == null) {
+            Text(
+                "No ${vm.langName(vm.trgCode)} Wikipedia article for this. This is its Wikidata label.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        r.trgDescription?.let {
+            Spacer(Modifier.height(4.dp))
+            Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    } else {
+        Text(
+            if (r.qid == null) "This article is not linked to other languages." else "Nothing found in ${vm.langName(vm.trgCode)}.",
+            style = MaterialTheme.typography.bodyLarge,
+        )
+    }
+    Spacer(Modifier.height(12.dp))
+    Text("${vm.langName(vm.srcCode)}: ${r.srcTitle}", style = MaterialTheme.typography.bodyMedium)
+}

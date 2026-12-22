@@ -44,6 +44,19 @@ class Prefs(context: Context) {
             sp.edit().putBoolean("history_enabled", v).apply()
         }
 
+    /** Text selection menu entries (shown in other apps' menus); both on by default. */
+    var menuContext: Boolean
+        get() = sp.getBoolean("menu_context", true)
+        set(v) {
+            sp.edit().putBoolean("menu_context", v).apply()
+        }
+
+    var menuWiki: Boolean
+        get() = sp.getBoolean("menu_wiki", true)
+        set(v) {
+            sp.edit().putBoolean("menu_wiki", v).apply()
+        }
+
     /** Which transcriptions are shown and loaded (ids from ALL_TRANSCRIPTIONS). Default: all; empty = none. */
     var transcriptions: Set<String>
         get() {

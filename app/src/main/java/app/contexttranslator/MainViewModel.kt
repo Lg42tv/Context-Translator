@@ -43,6 +43,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     var historyEnabled by mutableStateOf(prefs.historyEnabled)
         private set
 
+    /** Which entries the text selection menu of other apps shows (Settings). */
+    var menuContext by mutableStateOf(prefs.menuContext)
+        private set
+    var menuWiki by mutableStateOf(prefs.menuWiki)
+        private set
+
     // Appearance is restored from the last session.
     var themeMode by mutableStateOf(prefs.themeMode)
         private set
@@ -271,6 +277,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     init {
+        // A restored backup can bring the setting without the component state.
+        MenuEntries.apply(getApplication(), prefs)
+    }
+
+    init {
         // Cached results whose history / favourite entry no longer exists are not kept.
         val keep = historyItems
         val keepFav = favoriteItems
@@ -352,6 +363,18 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun updateHistoryEnabled(on: Boolean) {
         historyEnabled = on
         prefs.historyEnabled = on
+    }
+
+    fun updateMenuContext(on: Boolean) {
+        menuContext = on
+        prefs.menuContext = on
+        MenuEntries.apply(getApplication(), prefs)
+    }
+
+    fun updateMenuWiki(on: Boolean) {
+        menuWiki = on
+        prefs.menuWiki = on
+        MenuEntries.apply(getApplication(), prefs)
     }
 
     fun updateTranscription(id: String, on: Boolean) {
@@ -585,6 +608,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         prefs.trgCode = pair.second.code
         query = text
         search()
+    }
+
+    /** Used by the Wiki popup: opens the Wikipedia tab on [text], from its saved copy when there is one. */
+    fun openExternalWiki(text: String, srcCode: String?, trgCode: String?) {
+        openWikiSaved(HistoryEntry(text, srcCode ?: wikiSrcCode, trgCode ?: wikiTrgCode, 0L, MODE_WIKI), fromFavorites = false)
     }
 
     /**

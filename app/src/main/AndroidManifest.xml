@@ -28,12 +28,35 @@
             </intent-filter>
         </activity>
 
-        <!-- "Context Translator" entry in the text selection menu of other apps -->
+        <!-- Translate popup. Also opened by the Quick Settings tile, so it is never disabled. -->
         <activity
             android:name=".PopupActivity"
-            android:exported="true"
+            android:exported="false"
             android:excludeFromRecents="true"
             android:label="@string/app_name"
+            android:taskAffinity=""
+            android:windowSoftInputMode="stateVisible|adjustResize"
+            android:theme="@style/Theme.ContextTranslator.Popup" />
+
+        <!-- "Context translate" entry in the text selection menu of other apps (can be switched off in Settings) -->
+        <activity-alias
+            android:name=".ContextMenuAlias"
+            android:exported="true"
+            android:label="@string/menu_context"
+            android:targetActivity=".PopupActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.PROCESS_TEXT" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+        </activity-alias>
+
+        <!-- "Wiki translate" entry in the text selection menu (can be switched off in Settings) -->
+        <activity
+            android:name=".WikiPopupActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:label="@string/menu_wiki"
             android:taskAffinity=""
             android:windowSoftInputMode="stateVisible|adjustResize"
             android:theme="@style/Theme.ContextTranslator.Popup">

@@ -69,11 +69,14 @@ const val EXTRA_QUERY = "app.contexttranslator.extra.QUERY"
 const val EXTRA_SRC = "app.contexttranslator.extra.SRC"
 const val EXTRA_TRG = "app.contexttranslator.extra.TRG"
 
+/** Set when the Wiki popup hands its query to the Wikipedia tab. */
+const val EXTRA_WIKI = "app.contexttranslator.extra.WIKI"
+
 /** Set by the Quick Settings tile: the popup opens with an empty text box instead of selected text. */
 const val EXTRA_QUICK = "app.contexttranslator.extra.QUICK"
 
 /**
- * Small popup that appears when you select text in another app and choose "Context Translator"
+ * Small popup that appears when you select text in another app and choose "Context translate"
  * from the selection menu (Android's PROCESS_TEXT action).
  */
 class PopupActivity : ComponentActivity() {

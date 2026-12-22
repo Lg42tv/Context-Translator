@@ -105,7 +105,11 @@ fun AppRoot(
         if (incoming != null) {
             val q = incoming.getStringExtra(EXTRA_QUERY)
             if (!q.isNullOrBlank()) {
-                vm.openExternal(q, incoming.getStringExtra(EXTRA_SRC), incoming.getStringExtra(EXTRA_TRG))
+                if (incoming.getBooleanExtra(EXTRA_WIKI, false)) {
+                    vm.openExternalWiki(q, incoming.getStringExtra(EXTRA_SRC), incoming.getStringExtra(EXTRA_TRG))
+                } else {
+                    vm.openExternal(q, incoming.getStringExtra(EXTRA_SRC), incoming.getStringExtra(EXTRA_TRG))
+                }
                 screen = "main"
             }
             onIncomingHandled()
@@ -121,6 +125,10 @@ fun AppRoot(
                 onOnlineVoiceChange = { vm.updateOnlineVoice(it) },
                 historyEnabled = vm.historyEnabled,
                 onHistoryEnabledChange = { vm.updateHistoryEnabled(it) },
+                menuContext = vm.menuContext,
+                onMenuContextChange = { vm.updateMenuContext(it) },
+                menuWiki = vm.menuWiki,
+                onMenuWikiChange = { vm.updateMenuWiki(it) },
                 themeMode = vm.themeMode,
                 onThemeModeChange = { vm.updateThemeMode(it) },
                 paletteId = vm.paletteId,
@@ -387,6 +395,10 @@ fun SettingsScreen(
     onOnlineVoiceChange: (Boolean) -> Unit,
     historyEnabled: Boolean,
     onHistoryEnabledChange: (Boolean) -> Unit,
+    menuContext: Boolean,
+    onMenuContextChange: (Boolean) -> Unit,
+    menuWiki: Boolean,
+    onMenuWikiChange: (Boolean) -> Unit,
     themeMode: String,
     onThemeModeChange: (String) -> Unit,
     paletteId: String,
@@ -490,6 +502,40 @@ fun SettingsScreen(
                     )
                 }
                 Switch(checked = historyEnabled, onCheckedChange = onHistoryEnabledChange)
+            }
+            Spacer(Modifier.height(24.dp))
+
+            // ---------- Text selection menu ----------
+            SectionTitle("Text selection menu")
+            var menuOpen by rememberSaveable { mutableStateOf(false) }
+            ExpandRow(
+                title = "Menu entries in other apps",
+                summary = listOfNotNull(
+                    "Context translate".takeIf { menuContext },
+                    "Wiki translate".takeIf { menuWiki },
+                ).joinToString(", ").ifEmpty { "None" },
+                open = menuOpen,
+                onToggle = { menuOpen = !menuOpen },
+            )
+            if (menuOpen) {
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .clickable { onMenuContextChange(!menuContext) },
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Checkbox(checked = menuContext, onCheckedChange = onMenuContextChange)
+                    Text("Context translate", style = MaterialTheme.typography.bodyLarge)
+                }
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .clickable { onMenuWikiChange(!menuWiki) },
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Checkbox(checked = menuWiki, onCheckedChange = onMenuWikiChange)
+                    Text("Wiki translate", style = MaterialTheme.typography.bodyLarge)
+                }
             }
             Spacer(Modifier.height(24.dp))
 
