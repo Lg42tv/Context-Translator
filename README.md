@@ -80,7 +80,7 @@ Context Translator is an unofficial app and shows content from these sources. Al
 - **[Merriam-Webster](https://www.merriam-webster.com)** for the transcriptions of English words. Content belongs to Merriam-Webster, Incorporated.
 - **[Cambridge Dictionary](https://dictionary.cambridge.org)** for the IPA transcriptions of English words. Content belongs to Cambridge University Press & Assessment.
 - **[Material Design 3](https://m3.material.io)** and **[Jetpack Compose](https://developer.android.com/jetpack/compose)** for the design system and UI toolkit.
-- **[Material Color Utilities](https://github.com/material-foundation/material-color-utilities)** by Google for the color algorithm behind the palettes (Kotlin version, unmodified, Apache 2.0).
+- **[Material Color Utilities](https://github.com/material-foundation/material-color-utilities)** by Google for the color algorithm behind the palettes (Kotlin version, Apache 2.0).
 - The open source libraries listed below.
 
 ## Libraries

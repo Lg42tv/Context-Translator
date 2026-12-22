@@ -1,19 +1,13 @@
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
-    android:viewportWidth="230"
-    android:viewportHeight="230">
+    android:viewportWidth="624"
+    android:viewportHeight="624">
     <!-- The two triangles of the app icon as one flat shape (Quick Settings tiles are tinted by the system). -->
     <path
         android:fillColor="#FFFFFFFF"
-        android:strokeColor="#FFFFFFFF"
-        android:strokeWidth="8"
-        android:strokeLineJoin="round"
-        android:pathData="M20,20L192,20L20,192Z" />
+        android:pathData="M40,40L537,40L40,537Z" />
     <path
         android:fillColor="#FFFFFFFF"
-        android:strokeColor="#FFFFFFFF"
-        android:strokeWidth="8"
-        android:strokeLineJoin="round"
-        android:pathData="M213,42L213,210L45,210Z" />
+        android:pathData="M584,87L584,584L87,584Z" />
 </vector>
