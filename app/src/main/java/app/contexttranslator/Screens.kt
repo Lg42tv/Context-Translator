@@ -40,6 +40,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -62,6 +63,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import kotlin.math.roundToInt
 
 private val NAV_LIGHT_SCRIM = android.graphics.Color.argb(0xe6, 0xFF, 0xFF, 0xFF)
 private val NAV_DARK_SCRIM = android.graphics.Color.argb(0x80, 0x1b, 0x1b, 0x1b)
@@ -119,6 +121,10 @@ fun AppRoot(
     AppTheme(themeMode = vm.themeMode, paletteId = vm.paletteId) {
         when (screen) {
             "settings" -> SettingsScreen(
+                autoTranslate = vm.autoTranslate,
+                onAutoTranslateChange = { vm.updateAutoTranslate(it) },
+                autoDelayMs = vm.autoDelayMs,
+                onAutoDelayChange = { vm.updateAutoDelay(it) },
                 transcriptions = vm.transcriptions,
                 onTranscriptionChange = { id, on -> vm.updateTranscription(id, on) },
                 onlineVoice = vm.onlineVoice,
@@ -389,6 +395,10 @@ private fun HistoryRow(
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun SettingsScreen(
+    autoTranslate: Boolean,
+    onAutoTranslateChange: (Boolean) -> Unit,
+    autoDelayMs: Int,
+    onAutoDelayChange: (Int) -> Unit,
     transcriptions: Set<String>,
     onTranscriptionChange: (String, Boolean) -> Unit,
     onlineVoice: Boolean,
@@ -434,6 +444,39 @@ fun SettingsScreen(
                 .verticalScroll(rememberScrollState())
                 .padding(16.dp)
         ) {
+            // ---------- Translation ----------
+            SectionTitle("Translation")
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .clickable { onAutoTranslateChange(!autoTranslate) },
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text("Automatic translation", style = MaterialTheme.typography.bodyLarge)
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        if (autoTranslate) "On: translates while you type" else "Off: press Search to translate",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                }
+                Switch(checked = autoTranslate, onCheckedChange = onAutoTranslateChange)
+            }
+            if (autoTranslate) {
+                Spacer(Modifier.height(12.dp))
+                Text("Delay: $autoDelayMs ms", style = MaterialTheme.typography.bodyLarge)
+                Slider(
+                    value = autoDelayMs.toFloat(),
+                    onValueChange = { onAutoDelayChange((it / 100f).roundToInt() * 100) },
+                    valueRange = AUTO_DELAY_MIN.toFloat()..AUTO_DELAY_MAX.toFloat(),
+                    // Stops every 100 ms.
+                    steps = (AUTO_DELAY_MAX - AUTO_DELAY_MIN) / 100 - 1,
+                )
+            }
+            Spacer(Modifier.height(24.dp))
+
             // ---------- Transcription ----------
             SectionTitle("Transcription")
             var transcriptionOpen by rememberSaveable { mutableStateOf(false) }

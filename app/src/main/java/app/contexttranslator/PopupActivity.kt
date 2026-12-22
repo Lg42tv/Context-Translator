@@ -62,6 +62,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /** Extras used to hand a query over to the full app. */
@@ -148,6 +149,9 @@ class PopupViewModel(app: Application) : AndroidViewModel(app) {
     private var searched = false
     private var job: Job? = null
     private var counter = 0
+    private var autoJob: Job? = null
+    private var pendingHistory: (() -> Unit)? = null
+    private var settleJob: Job? = null
 
     fun start(selected: String) {
         if (started) return
@@ -163,7 +167,39 @@ class PopupViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun updateText(v: String) {
-        text = v.take(500)
+        val next = v.take(500)
+        val changed = next.trim() != text.trim()
+        text = next
+        if (!changed) return
+        settleJob?.cancel()
+        pendingHistory = null
+        autoJob?.cancel()
+        if (!prefs.autoTranslate) return
+        if (next.isBlank()) {
+            job?.cancel()
+            counter++
+            searched = false
+            loading = false
+            error = null
+            result = null
+            return
+        }
+        autoJob = viewModelScope.launch {
+            delay(prefs.autoDelayMs.toLong())
+            load(auto = true)
+        }
+    }
+
+    private fun flushHistory() {
+        settleJob?.cancel()
+        val save = pendingHistory
+        pendingHistory = null
+        save?.invoke()
+    }
+
+    override fun onCleared() {
+        flushHistory()
+        super.onCleared()
     }
 
     /** Search the typed text (quick mode). */
@@ -198,7 +234,9 @@ class PopupViewModel(app: Application) : AndroidViewModel(app) {
         reloadIfSearched()
     }
 
-    private fun load() {
+    private fun load(auto: Boolean = false) {
+        autoJob?.cancel()
+        flushHistory()
         val q = text.trim()
         if (q.isEmpty()) return
         searched = true
@@ -215,10 +253,21 @@ class PopupViewModel(app: Application) : AndroidViewModel(app) {
                 if (id == counter) {
                     result = r
                     if (!r.isEmpty && prefs.historyEnabled) {
-                        history.add(q, s.code, t.code)
-                        // Remember the result for the history, unless the app already has a fuller one.
-                        val entry = HistoryEntry(q, s.code, t.code, 0L)
-                        if (cache.load(entry) == null) cache.save(entry, CachedResult(r, null, emptyList(), emptyList()))
+                        val save: () -> Unit = {
+                            history.add(q, s.code, t.code)
+                            // Remember the result for the history, unless the app already has a fuller one.
+                            val entry = HistoryEntry(q, s.code, t.code, 0L)
+                            if (cache.load(entry) == null) cache.save(entry, CachedResult(r, null, emptyList(), emptyList()))
+                        }
+                        if (auto) {
+                            pendingHistory = save
+                            settleJob = viewModelScope.launch {
+                                delay(HISTORY_SETTLE_MS)
+                                flushHistory()
+                            }
+                        } else {
+                            save()
+                        }
                     }
                 }
             } catch (e: CancellationException) {

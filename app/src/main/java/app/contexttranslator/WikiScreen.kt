@@ -85,7 +85,7 @@ fun WikiContent(vm: MainViewModel) {
             Spacer(Modifier.height(12.dp))
             OutlinedTextField(
                 value = vm.wikiQuery,
-                onValueChange = { vm.wikiQuery = it },
+                onValueChange = { vm.typeWikiQuery(it) },
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(24.dp),
                 minLines = 3,

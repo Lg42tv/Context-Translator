@@ -173,7 +173,7 @@ fun MainScreen(
                 Spacer(Modifier.height(12.dp))
                 OutlinedTextField(
                     value = vm.query,
-                    onValueChange = { vm.query = it },
+                    onValueChange = { vm.typeQuery(it) },
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(24.dp),
                     minLines = 3,

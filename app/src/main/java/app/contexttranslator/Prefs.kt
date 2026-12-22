@@ -2,6 +2,14 @@ package app.contexttranslator
 
 import android.content.Context
 
+/** Range of the automatic translation delay (the time without typing before the search starts). */
+const val AUTO_DELAY_MIN = 200
+const val AUTO_DELAY_MAX = 2500
+const val AUTO_DELAY_DEFAULT = 800
+
+/** An automatic search enters the history only after its text stayed unchanged this long. */
+const val HISTORY_SETTLE_MS = 2000L
+
 class Prefs(context: Context) {
     private val sp = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
 
@@ -35,6 +43,19 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("online_voice", true)
         set(v) {
             sp.edit().putBoolean("online_voice", v).apply()
+        }
+
+    /** true (default) = typed text is translated without pressing Search */
+    var autoTranslate: Boolean
+        get() = sp.getBoolean("auto_translate", true)
+        set(v) {
+            sp.edit().putBoolean("auto_translate", v).apply()
+        }
+
+    var autoDelayMs: Int
+        get() = sp.getInt("auto_delay_ms", AUTO_DELAY_DEFAULT).coerceIn(AUTO_DELAY_MIN, AUTO_DELAY_MAX)
+        set(v) {
+            sp.edit().putInt("auto_delay_ms", v).apply()
         }
 
     /** true (default) = searches are added to the history and their results are saved with it */

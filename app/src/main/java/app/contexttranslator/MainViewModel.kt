@@ -11,6 +11,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 
@@ -42,6 +43,20 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** When off, searches are not added to the history and their results are not saved with it. */
     var historyEnabled by mutableStateOf(prefs.historyEnabled)
         private set
+
+    /** Translate while typing, after [autoDelayMs] without a change (Settings). */
+    var autoTranslate by mutableStateOf(prefs.autoTranslate)
+        private set
+    var autoDelayMs by mutableStateOf(prefs.autoDelayMs)
+        private set
+
+    private var autoJob: Job? = null
+    private var wikiAutoJob: Job? = null
+    private var wikiSearchedKey: String? = null
+
+    /** The history entry of an automatic search that is still waiting to be saved. */
+    private var pendingHistory: (() -> Unit)? = null
+    private var settleJob: Job? = null
 
     /** Which entries the text selection menu of other apps shows (Settings). */
     var menuContext by mutableStateOf(prefs.menuContext)
@@ -151,6 +166,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
         wikiSrcCode = l.code
         prefs.wikiSrcCode = l.code
+        scheduleWikiAuto()
     }
 
     fun updateWikiTrg(l: WikiLang) {
@@ -161,6 +177,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
         wikiTrgCode = l.code
         prefs.wikiTrgCode = l.code
+        // An article is already chosen: translate it into the new language.
+        val shown = wikiResult
+        val picked = wikiCandidates?.firstOrNull { it.title == shown?.srcTitle }
+        if (autoTranslate && picked != null && wikiResultSrc == wikiSrcCode) wikiPick(picked) else scheduleWikiAuto()
     }
 
     fun swapWiki() {
@@ -170,9 +190,33 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         wikiTrgCode = a
         prefs.wikiSrcCode = b
         prefs.wikiTrgCode = a
+        scheduleWikiAuto()
+    }
+
+    /** Typing in the Wikipedia box. */
+    fun typeWikiQuery(v: String) {
+        val changed = v.trim() != wikiQuery.trim()
+        wikiQuery = v
+        if (changed) scheduleWikiAuto()
+    }
+
+    private fun scheduleWikiAuto() {
+        wikiAutoJob?.cancel()
+        if (!autoTranslate) return
+        val q = wikiQuery.trim()
+        if (q.isEmpty()) {
+            wikiClear()
+            return
+        }
+        wikiAutoJob = viewModelScope.launch {
+            delay(autoDelayMs.toLong())
+            if (wikiError != null || wikiSearchedKey != "$wikiSrcCode|$q") wikiSearch()
+        }
     }
 
     fun wikiClear() {
+        wikiAutoJob?.cancel()
+        wikiSearchedKey = null
         wikiJob?.cancel()
         wikiCounter++
         wikiLoading = false
@@ -187,6 +231,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val q = wikiQuery.trim()
         if (q.isEmpty()) return
         val s = wikiSrc
+        wikiAutoJob?.cancel()
+        wikiSearchedKey = "${s.code}|$q"
         wikiJob?.cancel()
         val id = ++wikiCounter
         wikiLoading = true
@@ -211,6 +257,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun wikiPick(c: WikiCandidate) {
         val s = wikiSrc
         val t = wikiTrg
+        wikiAutoJob?.cancel()
         wikiJob?.cancel()
         val id = ++wikiCounter
         wikiLoading = true
@@ -258,6 +305,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         prefs.wikiSrcCode = entry.srcCode
         prefs.wikiTrgCode = entry.trgCode
         wikiQuery = entry.query
+        wikiAutoJob?.cancel()
+        wikiSearchedKey = null
         wikiJob?.cancel()
         wikiCounter++
         wikiLoading = false
@@ -334,6 +383,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
         src = l
         prefs.srcCode = l.code
+        scheduleAuto()
     }
 
     fun updateTrg(l: Lang) {
@@ -344,6 +394,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
         trg = l
         prefs.trgCode = l.code
+        scheduleAuto()
     }
 
     fun swap() {
@@ -353,6 +404,67 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         trg = s
         prefs.srcCode = t.code
         prefs.trgCode = s.code
+        scheduleAuto()
+    }
+
+    fun updateAutoTranslate(on: Boolean) {
+        autoTranslate = on
+        prefs.autoTranslate = on
+        if (!on) {
+            autoJob?.cancel()
+            wikiAutoJob?.cancel()
+        }
+    }
+
+    fun updateAutoDelay(ms: Int) {
+        autoDelayMs = ms
+        prefs.autoDelayMs = ms
+    }
+
+    /** Typing in the Context box. */
+    fun typeQuery(v: String) {
+        val changed = v.trim() != query.trim()
+        query = v
+        if (!changed) return
+        // The text moved on, so the previous automatic search was only a step on the way.
+        settleJob?.cancel()
+        pendingHistory = null
+        scheduleAuto()
+    }
+
+    private fun scheduleAuto() {
+        autoJob?.cancel()
+        if (!autoTranslate) return
+        if (query.isBlank()) {
+            // Everything was deleted: take the old result off the screen too.
+            job?.cancel()
+            counter++
+            loading = false
+            result = null
+            synonyms = null
+            error = null
+            return
+        }
+        autoJob = viewModelScope.launch {
+            delay(autoDelayMs.toLong())
+            val shown = result != null && error == null && resultQuery == query.trim() &&
+                resultSrc == src && resultTrg == trg
+            if (!shown) search(auto = true)
+        }
+    }
+
+    private fun flushHistory() {
+        settleJob?.cancel()
+        val save = pendingHistory
+        pendingHistory = null
+        save?.invoke()
+    }
+
+    private fun addToHistory(q: String, s: Lang, t: Lang) {
+        val items = history.add(q, s.code, t.code)
+        historyItems = items
+        // Entries that fell off the end of the history lose their cached result too.
+        viewModelScope.launch(Dispatchers.IO) { cache.prune(items) }
     }
 
     fun updateOnlineVoice(on: Boolean) {
@@ -472,13 +584,21 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun clear() {
+        autoJob?.cancel()
+        flushHistory()
+        job?.cancel()
+        counter++
+        loading = false
         query = ""
         result = null
         synonyms = null
         error = null
     }
 
-    fun search() {
+    /** [auto] = started by typing or a language change, not by the user asking for it. */
+    fun search(auto: Boolean = false) {
+        autoJob?.cancel()
+        flushHistory()
         val q = query.trim()
         if (q.isEmpty()) return
         val s = src
@@ -506,10 +626,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     resultSrc = s
                     resultTrg = t
                     if (!r.isEmpty && historyEnabled) {
-                        val items = history.add(q, s.code, t.code)
-                        historyItems = items
-                        // Entries that fell off the end of the history lose their cached result too.
-                        launch(Dispatchers.IO) { cache.prune(items) }
+                        if (auto) {
+                            pendingHistory = { addToHistory(q, s, t) }
+                            settleJob = viewModelScope.launch {
+                                delay(HISTORY_SETTLE_MS)
+                                flushHistory()
+                            }
+                        } else {
+                            addToHistory(q, s, t)
+                        }
                     }
                 }
             } catch (e: CancellationException) {
@@ -630,6 +755,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             return
         }
         mode = MODE_CONTEXT
+        autoJob?.cancel()
+        flushHistory()
         val cached = (if (fromFavorites) favCache else cache).load(entry)
         if (cached == null) {
             openExternal(entry.query, entry.srcCode, entry.trgCode)
@@ -703,6 +830,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     override fun onCleared() {
+        flushHistory()
         speaker.shutdown()
         super.onCleared()
     }
