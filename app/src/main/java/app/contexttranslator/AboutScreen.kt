@@ -234,7 +234,7 @@ fun AboutScreen(onBack: () -> Unit, onOpenLicenses: () -> Unit) {
                     HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                     CreditItem(
                         "Material Color Utilities",
-                        "Color palettes use a modified port of Google's open source color algorithm.",
+                        "Color palettes use Google's open source color algorithm (Kotlin version).",
                     )
                     HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                     CreditItem("Material Design 3 and Jetpack Compose", "The design system and UI toolkit.")
