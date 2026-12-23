@@ -26,7 +26,7 @@ YOUR LOOK
 - Color palettes with Material 3 color algorithm, plus Material You colors from your wallpaper on Android 12 and newer
 
 PRIVACY
-- No account, no ads, no analytics, and only the Internet permission
+- No account, no ads, no analytics, and only the Internet permission (plus the notification permission, asked only if you switch the notification on)
 - Words you look up and text you listen to are sent to Reverso's servers, which is how the lookups and online voices work. English words are also sent to merriam-webster.com and dictionary.cambridge.org for their transcriptions. Wikipedia tab searches go to wikipedia.org and wikidata.org
 - Search history, saved results and settings are stored only on your device
 

@@ -7,6 +7,11 @@ const val AUTO_DELAY_MIN = 200
 const val AUTO_DELAY_MAX = 2500
 const val AUTO_DELAY_DEFAULT = 800
 
+/** Range of the manual interface size, in percent. */
+const val LAYOUT_MIN = 70
+const val LAYOUT_MAX = 150
+const val LAYOUT_DEFAULT = 100
+
 /** An automatic search enters the history only after its text stayed unchanged this long. */
 const val HISTORY_SETTLE_MS = 2000L
 
@@ -20,7 +25,7 @@ class Prefs(context: Context) {
         }
 
     var trgCode: String
-        get() = sp.getString("trg", "fr") ?: "fr"
+        get() = sp.getString("trg", "es") ?: "es"
         set(v) {
             sp.edit().putString("trg", v).apply()
         }
@@ -65,9 +70,9 @@ class Prefs(context: Context) {
             sp.edit().putBoolean("history_enabled", v).apply()
         }
 
-    /** true (default) = the app and the Quick Settings popup reopen on the tab (Context / Wikipedia) used last */
+    /** true = the app and the Quick Settings popup reopen on the tab (Context / Wikipedia) used last; off by default */
     var saveLastState: Boolean
-        get() = sp.getBoolean("save_last_state", true)
+        get() = sp.getBoolean("save_last_state", false)
         set(v) {
             sp.edit().putBoolean("save_last_state", v).apply()
         }
@@ -102,15 +107,39 @@ class Prefs(context: Context) {
             sp.edit().putBoolean("menu_wiki", v).apply()
         }
 
-    /** Which transcriptions are shown and loaded (ids from ALL_TRANSCRIPTIONS). Default: all; empty = none. */
+    /** Which transcriptions are shown and loaded (ids from ALL_TRANSCRIPTIONS). Default: Merriam-Webster only; empty = none. */
     var transcriptions: Set<String>
         get() {
-            val raw = sp.getString("transcriptions", null) ?: return ALL_TRANSCRIPTIONS.toSet()
+            val raw = sp.getString("transcriptions", null) ?: return setOf(TS_MW)
             return raw.split(",").filter { it in ALL_TRANSCRIPTIONS }.toSet()
         }
         set(v) {
             sp.edit().putString("transcriptions", v.joinToString(",")).apply()
         }
+
+    /** true = a persistent notification opens the Quick Settings popup (off by default; needs the notification permission). */
+    var notificationEnabled: Boolean
+        get() = sp.getBoolean("notification_enabled", false)
+        set(v) {
+            sp.edit().putBoolean("notification_enabled", v).apply()
+        }
+
+    /** true (default) = the interface uses the system size; false = [layoutPercent] */
+    var autoLayout: Boolean
+        get() = sp.getBoolean("auto_layout", true)
+        set(v) {
+            sp.edit().putBoolean("auto_layout", v).apply()
+        }
+
+    /** Interface size in percent, used when [autoLayout] is off. */
+    var layoutPercent: Int
+        get() = sp.getInt("layout_percent", LAYOUT_DEFAULT).coerceIn(LAYOUT_MIN, LAYOUT_MAX)
+        set(v) {
+            sp.edit().putInt("layout_percent", v).apply()
+        }
+
+    /** Factor applied to the interface density: 1 for automatic. */
+    fun layoutFactor(): Float = if (autoLayout) 1f else layoutPercent / 100f
 
     /** THEME_SYSTEM / THEME_LIGHT / THEME_DARK / THEME_BLACK */
     var themeMode: String

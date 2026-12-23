@@ -9,7 +9,7 @@
 Context Translator is a small Android app that shows how words and phrases are really used. Type a word, an expression or a short sentence, pick two languages, and get translations together with real example sentences, expressions, synonyms, antonyms, images and pronunciation.
 
 - Requires Android 8.0 (API 26) or newer
-- Needs only the `INTERNET` permission, with no account, ads or analytics
+- Needs only the `INTERNET` permission (plus the notification permission, asked only if you switch the notification on), with no account, ads or analytics
 
 <br>
 
@@ -48,7 +48,8 @@ Context Translator is a small Android app that shows how words and phrases are r
 - Select text in any app and choose **Context translate** in the selection menu: a small popup shows the translations
 - Or choose **Wiki translate**: pick the matching Wikipedia article and see its title in the other language, with the first sentences of both articles and an icon to open each in the browser. Wikidata matches are listed below the Wikipedia ones. Both entries can be switched off in Settings
 - A **Quick Settings tile** ("Translate"): add it from the tile editor and a popup opens with a text box. It has the same Context / Wikipedia switch as the app.
-- **Save last open state** (Settings, on by default): the app and the Quick Settings popup reopen on the tab you used last, Context or Wikipedia. When off, you choose which of the two they always open on (Context by default).
+- A persistent **notification** (Settings, off by default) opens the same popup when pressed, and comes back if you dismiss it. The notification permission is asked only when you switch it on
+- **Save last open state** (Settings, off by default): the app and the Quick Settings popup reopen on the tab you used last, Context or Wikipedia. When off, you choose which of the two they always open on (Context by default).
 - Long press a word, transcription, translation, synonym, example or expression to copy it
 - Search history stored only on your device, with remove-one and **Clear all**. Each saved search keeps its result, so opening it from the history needs no internet.
 - **Favourites**: tap the heart on a result to save it with all its data. Favourites (menu, above About) open without internet and stay when the history is cleared
@@ -57,6 +58,7 @@ Context Translator is a small Android app that shows how words and phrases are r
 **Your layout and look**
 - Sections (Transcription, Translation, Synonyms, Antonyms, Images, Examples, Expressions) can be pressed, held and dragged to a new position, and collapsed or expanded; the order and your choices are remembered
 - Themes: System default, Light, Dark and Black (pure black for OLED screens)
+- **Layout size** (Settings): automatic by default, or a size from 70% to 150%
 - Color palettes, plus Material You dynamic colors from your wallpaper on Android 12 and newer
 
 ## Things to know

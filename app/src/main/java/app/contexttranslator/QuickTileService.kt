@@ -14,6 +14,7 @@ class QuickTileService : TileService() {
         val tile = qsTile ?: return
         tile.state = Tile.STATE_INACTIVE
         tile.updateTile()
+        QuickNotification.apply(this, Prefs(this))
     }
 
     @SuppressLint("StartActivityAndCollapseDeprecated")

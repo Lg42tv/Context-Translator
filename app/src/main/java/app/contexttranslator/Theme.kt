@@ -9,10 +9,13 @@ import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import dynamiccolor.ColorSpec.SpecVersion
 import dynamiccolor.DynamicScheme
 import dynamiccolor.Variant
@@ -51,14 +54,21 @@ fun isDarkTheme(themeMode: String): Boolean {
 }
 
 @Composable
-fun AppTheme(themeMode: String, paletteId: String, content: @Composable () -> Unit) {
+fun AppTheme(themeMode: String, paletteId: String, layoutFactor: Float = 1f, content: @Composable () -> Unit) {
     val dark = isDarkTheme(themeMode)
     val black = themeMode == THEME_BLACK
     val ctx = LocalContext.current
     val scheme = remember(paletteId, dark, black) {
         colorSchemeFor(paletteId, dark, black, ctx)
     }
-    MaterialTheme(colorScheme = scheme, content = content)
+    // The layout size option: scales dp and sp together. 1 = the system size.
+    val base = LocalDensity.current
+    val density = remember(base, layoutFactor) {
+        if (layoutFactor == 1f) base else Density(base.density * layoutFactor, base.fontScale)
+    }
+    CompositionLocalProvider(LocalDensity provides density) {
+        MaterialTheme(colorScheme = scheme, content = content)
+    }
 }
 
 fun colorSchemeFor(paletteId: String, dark: Boolean, black: Boolean, context: Context): ColorScheme {

@@ -1,0 +1,3 @@
+- Add Wiki translate to the selection menu with Settings switches
+- Add part-of-speech filter chips to the selection and tile popup
+- Wait out challenge pages and report why a site failed

@@ -2,6 +2,9 @@ package app.contexttranslator
 
 import androidx.compose.ui.res.stringResource
 import android.content.Intent
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import android.os.Build
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -51,6 +54,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -80,7 +84,17 @@ fun AppRoot(
     vm: MainViewModel = viewModel(),
 ) {
     val dark = isDarkTheme(vm.themeMode)
-    val activity = LocalContext.current as? ComponentActivity
+    val appCtx = LocalContext.current
+    val activity = appCtx as? ComponentActivity
+
+    // Asked only when the user switches the notification on in Settings.
+    val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) {
+            vm.updateNotification(true)
+        } else {
+            Toast.makeText(appCtx, R.string.notification_denied, Toast.LENGTH_LONG).show()
+        }
+    }
 
     // Keep status/navigation bar icons readable when the in-app theme differs from the system theme.
     DisposableEffect(dark) {
@@ -119,7 +133,7 @@ fun AppRoot(
         }
     }
 
-    AppTheme(themeMode = vm.themeMode, paletteId = vm.paletteId) {
+    AppTheme(themeMode = vm.themeMode, paletteId = vm.paletteId, layoutFactor = vm.layoutFactor) {
         when (screen) {
             "settings" -> SettingsScreen(
                 autoTranslate = vm.autoTranslate,
@@ -136,6 +150,15 @@ fun AppRoot(
                 onSaveLastStateChange = { vm.updateSaveLastState(it) },
                 fixedMode = vm.fixedMode,
                 onFixedModeChange = { vm.updateFixedMode(it) },
+                notificationEnabled = vm.notificationEnabled,
+                onNotificationChange = { on ->
+                    if (on && !QuickNotification.allowed(appCtx)) notificationPermission.launch(QuickNotification.PERMISSION)
+                    else vm.updateNotification(on)
+                },
+                autoLayout = vm.autoLayout,
+                onAutoLayoutChange = { vm.updateAutoLayout(it) },
+                layoutPercent = vm.layoutPercent,
+                onLayoutPercentChange = { vm.updateLayoutPercent(it) },
                 menuContext = vm.menuContext,
                 onMenuContextChange = { vm.updateMenuContext(it) },
                 menuWiki = vm.menuWiki,
@@ -414,6 +437,12 @@ fun SettingsScreen(
     onSaveLastStateChange: (Boolean) -> Unit,
     fixedMode: String,
     onFixedModeChange: (String) -> Unit,
+    notificationEnabled: Boolean,
+    onNotificationChange: (Boolean) -> Unit,
+    autoLayout: Boolean,
+    onAutoLayoutChange: (Boolean) -> Unit,
+    layoutPercent: Int,
+    onLayoutPercentChange: (Int) -> Unit,
     menuContext: Boolean,
     onMenuContextChange: (Boolean) -> Unit,
     menuWiki: Boolean,
@@ -455,7 +484,7 @@ fun SettingsScreen(
         ) {
             // ---------- Transcription ----------
             SectionTitle(stringResource(R.string.section_transcription))
-            var transcriptionOpen by rememberSaveable { mutableStateOf(false) }
+            var transcriptionOpen by rememberSaveable { mutableStateOf(true) }
             ExpandRow(
                 title = stringResource(R.string.section_transcription),
                 summary = if (transcriptions.isEmpty()) stringResource(R.string.none)
@@ -588,6 +617,28 @@ fun SettingsScreen(
             }
             Spacer(Modifier.height(24.dp))
 
+            // ---------- Notification ----------
+            SectionTitle(stringResource(R.string.notification))
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .clickable { onNotificationChange(!notificationEnabled) },
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(stringResource(R.string.notification_title), style = MaterialTheme.typography.bodyLarge)
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        if (notificationEnabled) stringResource(R.string.notification_on) else stringResource(R.string.notification_off),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                }
+                Switch(checked = notificationEnabled, onCheckedChange = onNotificationChange)
+            }
+            Spacer(Modifier.height(24.dp))
+
             // ---------- Text selection menu ----------
             SectionTitle(stringResource(R.string.selection_menu))
             var menuOpen by rememberSaveable { mutableStateOf(false) }
@@ -622,9 +673,49 @@ fun SettingsScreen(
             }
             Spacer(Modifier.height(24.dp))
 
+            // ---------- Layout size ----------
+            SectionTitle(stringResource(R.string.layout_size))
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .clickable { onAutoLayoutChange(!autoLayout) },
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(stringResource(R.string.layout_auto_title), style = MaterialTheme.typography.bodyLarge)
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        if (autoLayout) stringResource(R.string.layout_auto_on) else stringResource(R.string.layout_auto_off),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                }
+                Switch(checked = autoLayout, onCheckedChange = onAutoLayoutChange)
+            }
+            if (!autoLayout) {
+                Spacer(Modifier.height(12.dp))
+                // The size is applied when the finger is lifted, so the slider does not move while it is dragged.
+                var dragging by remember { mutableStateOf<Int?>(null) }
+                val shown = dragging ?: layoutPercent
+                Text(stringResource(R.string.layout_percent, shown), style = MaterialTheme.typography.bodyLarge)
+                Slider(
+                    value = shown.toFloat(),
+                    onValueChange = { dragging = (it / 5f).roundToInt() * 5 },
+                    onValueChangeFinished = {
+                        dragging?.let { onLayoutPercentChange(it) }
+                        dragging = null
+                    },
+                    valueRange = LAYOUT_MIN.toFloat()..LAYOUT_MAX.toFloat(),
+                    // Stops every 5 %.
+                    steps = (LAYOUT_MAX - LAYOUT_MIN) / 5 - 1,
+                )
+            }
+            Spacer(Modifier.height(24.dp))
+
             // ---------- Appearance (last; press to open) ----------
             SectionTitle(stringResource(R.string.appearance))
-            var appearanceOpen by rememberSaveable { mutableStateOf(false) }
+            var appearanceOpen by rememberSaveable { mutableStateOf(true) }
             val themeName = when (themeMode) {
                 THEME_LIGHT -> stringResource(R.string.theme_light)
                 THEME_DARK -> stringResource(R.string.theme_dark)

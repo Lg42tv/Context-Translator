@@ -2,6 +2,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Only requested when the user switches the persistent notification on in Settings -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <!-- Needed on Android 11+ so TextToSpeech can find the installed voice engine -->
     <queries>
@@ -66,6 +68,11 @@
                 <data android:mimeType="text/plain" />
             </intent-filter>
         </activity>
+
+        <!-- Posts the persistent notification again when it is dismissed -->
+        <receiver
+            android:name=".NotificationReceiver"
+            android:exported="false" />
 
         <!-- Quick Settings tile that opens the translate popup -->
         <service

@@ -1,0 +1,6 @@
+- Add automatic translation with an on/off switch and adjustable delay
+- Add Save last open state setting 
+- Context/Wikipedia switch in the Quick Settings popup
+- Update icon
+- Replace the Mcu.java port with Google's official Kotlin color library
+- Use newer color spec for the palettes

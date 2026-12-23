@@ -56,6 +56,17 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     var autoDelayMs by mutableStateOf(prefs.autoDelayMs)
         private set
 
+    /** Persistent notification that opens the Quick Settings popup (Settings > Notification). */
+    var notificationEnabled by mutableStateOf(prefs.notificationEnabled && QuickNotification.allowed(app))
+        private set
+
+    /** Layout size: automatic (the system size) or [layoutPercent]. */
+    var autoLayout by mutableStateOf(prefs.autoLayout)
+        private set
+    var layoutPercent by mutableStateOf(prefs.layoutPercent)
+        private set
+    val layoutFactor: Float get() = if (autoLayout) 1f else layoutPercent / 100f
+
     private var autoJob: Job? = null
     private var wikiAutoJob: Job? = null
     private var wikiSearchedKey: String? = null
@@ -103,7 +114,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     private val wikiPair = prefs.wikiSrcCode.let { a ->
         val b = prefs.wikiTrgCode
-        if (a != b) Pair(a, b) else Pair(a, if (a == "en") "fr" else "en")
+        if (a != b) Pair(a, b) else Pair(a, if (a == "en") "es" else "en")
     }
     var wikiSrcCode by mutableStateOf(wikiPair.first)
         private set
@@ -392,6 +403,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     init {
         // A restored backup can bring the setting without the component state.
         MenuEntries.apply(getApplication(), prefs)
+        // The notification is posted again whenever the app starts (it is gone after a restart of the phone).
+        // If the permission was taken away in the system settings, the switch goes back to off.
+        if (prefs.notificationEnabled && !QuickNotification.allowed(getApplication())) prefs.notificationEnabled = false
+        QuickNotification.apply(getApplication(), prefs)
     }
 
     init {
@@ -478,6 +493,22 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             autoJob?.cancel()
             wikiAutoJob?.cancel()
         }
+    }
+
+    fun updateNotification(on: Boolean) {
+        notificationEnabled = on
+        prefs.notificationEnabled = on
+        QuickNotification.apply(getApplication(), prefs)
+    }
+
+    fun updateAutoLayout(on: Boolean) {
+        autoLayout = on
+        prefs.autoLayout = on
+    }
+
+    fun updateLayoutPercent(percent: Int) {
+        layoutPercent = percent
+        prefs.layoutPercent = percent
     }
 
     fun updateAutoDelay(ms: Int) {

@@ -80,7 +80,7 @@ class WikiPopupActivity : ComponentActivity() {
         setContent {
             val vm: WikiPopupViewModel = viewModel()
             LaunchedEffect(selected) { vm.start(selected) }
-            AppTheme(themeMode = prefs.themeMode, paletteId = prefs.paletteId) {
+            AppTheme(themeMode = prefs.themeMode, paletteId = prefs.paletteId, layoutFactor = prefs.layoutFactor()) {
                 WikiPopupContent(
                     vm = vm,
                     onClose = { finish() },
@@ -114,7 +114,7 @@ class WikiPopupViewModel(app: Application) : AndroidViewModel(app) {
 
     private val pair = prefs.wikiSrcCode.let { a ->
         val b = prefs.wikiTrgCode
-        if (a != b) Pair(a, b) else Pair(a, if (a == "en") "fr" else "en")
+        if (a != b) Pair(a, b) else Pair(a, if (a == "en") "es" else "en")
     }
     var srcCode by mutableStateOf(pair.first)
         private set

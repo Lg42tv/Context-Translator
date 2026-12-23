@@ -114,7 +114,7 @@ class PopupActivity : ComponentActivity() {
                     vm.start(selected)
                 }
             }
-            AppTheme(themeMode = prefs.themeMode, paletteId = prefs.paletteId) {
+            AppTheme(themeMode = prefs.themeMode, paletteId = prefs.paletteId, layoutFactor = prefs.layoutFactor()) {
                 PopupContent(
                     vm = vm,
                     wvm = wvm,
