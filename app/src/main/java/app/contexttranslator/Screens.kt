@@ -67,6 +67,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlin.math.roundToInt
 
@@ -87,6 +89,19 @@ fun AppRoot(
     val appCtx = LocalContext.current
     val activity = appCtx as? ComponentActivity
 
+    // Set when the user was sent to the system notification settings; checked when the app comes back.
+    var awaitingNotificationSettings by rememberSaveable { mutableStateOf(false) }
+    DisposableEffect(activity) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME && awaitingNotificationSettings) {
+                awaitingNotificationSettings = false
+                if (QuickNotification.allowed(appCtx)) vm.updateNotification(true)
+            }
+        }
+        activity?.lifecycle?.addObserver(observer)
+        onDispose { activity?.lifecycle?.removeObserver(observer) }
+    }
+
     // Asked only when the user switches the notification on in Settings.
     val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) {
@@ -95,6 +110,7 @@ fun AppRoot(
             Toast.makeText(appCtx, R.string.notification_denied, Toast.LENGTH_LONG).show()
             // Refused for good (the system no longer shows its dialog): send the user to the system settings.
             if (activity?.shouldShowRequestPermissionRationale(QuickNotification.PERMISSION) == false) {
+                awaitingNotificationSettings = true
                 QuickNotification.openSystemSettings(appCtx)
             }
         }
@@ -162,6 +178,7 @@ fun AppRoot(
                         } else {
                             // Notifications are switched off for the app in the system: open that screen.
                             Toast.makeText(appCtx, R.string.notification_denied, Toast.LENGTH_LONG).show()
+                            awaitingNotificationSettings = true
                             QuickNotification.openSystemSettings(appCtx)
                         }
                     } else {
