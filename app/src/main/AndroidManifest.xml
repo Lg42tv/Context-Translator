@@ -41,7 +41,7 @@
             android:windowSoftInputMode="stateVisible|adjustResize"
             android:theme="@style/Theme.ContextTranslator.Popup" />
 
-        <!-- "Context translate" entry in the text selection menu of other apps (can be switched off in Settings) -->
+        <!-- "Reverso translate" entry in the text selection menu of other apps (can be switched off in Settings) -->
         <activity-alias
             android:name=".ContextMenuAlias"
             android:exported="true"

@@ -83,7 +83,7 @@ const val EXTRA_WIKI = "app.contexttranslator.extra.WIKI"
 const val EXTRA_QUICK = "app.contexttranslator.extra.QUICK"
 
 /**
- * Small popup that appears when you select text in another app and choose "Context translate"
+ * Small popup that appears when you select text in another app and choose "Reverso translate"
  * from the selection menu (Android's PROCESS_TEXT action).
  */
 class PopupActivity : ComponentActivity() {

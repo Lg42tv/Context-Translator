@@ -1,10 +1,10 @@
 <resources>
     <string name="app_name">Context Translator</string>
     <string name="tile_label">Перевести</string>
-    <string name="menu_context">Перевод через Context</string>
+    <string name="menu_context">Перевод через Reverso</string>
     <string name="menu_wiki">Перевод через Wiki</string>
     <string name="ui_language">ru</string>
-    <string name="context">Context</string>
+    <string name="context">Reverso</string>
     <string name="wikipedia">Википедия</string>
     <string name="remove_favourite">Убрать из избранного</string>
     <string name="add_favourite">Добавить в избранное</string>
@@ -78,9 +78,9 @@
     <string name="save_history_on">Вкл.: запросы сохраняются на этом устройстве</string>
     <string name="save_history_off">Выкл.: запросы не сохраняются</string>
     <string name="save_state_title">Запоминать последнюю вкладку</string>
-    <string name="save_state_on">Вкл.: открывается Context или Википедия, как вы оставили</string>
+    <string name="save_state_on">Вкл.: открывается Reverso или Википедия, как вы оставили</string>
     <string name="opens_wikipedia">Выкл.: всегда открывается Википедия</string>
-    <string name="opens_context">Выкл.: всегда открывается Context</string>
+    <string name="opens_context">Выкл.: всегда открывается Reverso</string>
     <string name="menu_entries">Пункты меню в других приложениях</string>
     <string name="theme_and_palette">Тема и цветовая палитра</string>
     <string name="color_palette">Цветовая палитра</string>

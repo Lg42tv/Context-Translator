@@ -1,10 +1,10 @@
 <resources>
     <string name="app_name">Context Translator</string>
     <string name="tile_label">Traduzir</string>
-    <string name="menu_context">Traduzir com Context</string>
+    <string name="menu_context">Traduzir com Reverso</string>
     <string name="menu_wiki">Traduzir com Wiki</string>
     <string name="ui_language">pt</string>
-    <string name="context">Context</string>
+    <string name="context">Reverso</string>
     <string name="wikipedia">Wikipédia</string>
     <string name="remove_favourite">Remover dos favoritos</string>
     <string name="add_favourite">Adicionar aos favoritos</string>
@@ -78,9 +78,9 @@
     <string name="save_history_on">Ativado: as pesquisas são salvas neste dispositivo</string>
     <string name="save_history_off">Desativado: as pesquisas não são salvas</string>
     <string name="save_state_title">Lembrar a última aba aberta</string>
-    <string name="save_state_on">Ativado: abre em Context ou Wikipédia, como você deixou</string>
+    <string name="save_state_on">Ativado: abre em Reverso ou Wikipédia, como você deixou</string>
     <string name="opens_wikipedia">Desativado: sempre abre na Wikipédia</string>
-    <string name="opens_context">Desativado: sempre abre em Context</string>
+    <string name="opens_context">Desativado: sempre abre em Reverso</string>
     <string name="menu_entries">Entradas de menu em outros apps</string>
     <string name="theme_and_palette">Tema e paleta de cores</string>
     <string name="color_palette">Paleta de cores</string>

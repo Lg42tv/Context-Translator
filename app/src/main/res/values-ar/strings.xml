@@ -1,10 +1,10 @@
 <resources>
     <string name="app_name">Context Translator</string>
     <string name="tile_label">ترجمة</string>
-    <string name="menu_context">ترجمة عبر Context</string>
+    <string name="menu_context">ترجمة عبر Reverso</string>
     <string name="menu_wiki">ترجمة عبر Wiki</string>
     <string name="ui_language">ar</string>
-    <string name="context">Context</string>
+    <string name="context">Reverso</string>
     <string name="wikipedia">ويكيبيديا</string>
     <string name="remove_favourite">إزالة من المفضلة</string>
     <string name="add_favourite">إضافة إلى المفضلة</string>
@@ -78,9 +78,9 @@
     <string name="save_history_on">مفعّل: تُحفظ عمليات البحث على هذا الجهاز</string>
     <string name="save_history_off">معطّل: لا تُحفظ عمليات البحث</string>
     <string name="save_state_title">تذكّر آخر علامة تبويب مفتوحة</string>
-    <string name="save_state_on">مفعّل: يفتح على Context أو ويكيبيديا كما تركته</string>
+    <string name="save_state_on">مفعّل: يفتح على Reverso أو ويكيبيديا كما تركته</string>
     <string name="opens_wikipedia">معطّل: يفتح دائمًا على ويكيبيديا</string>
-    <string name="opens_context">معطّل: يفتح دائمًا على Context</string>
+    <string name="opens_context">معطّل: يفتح دائمًا على Reverso</string>
     <string name="menu_entries">عناصر القائمة في التطبيقات الأخرى</string>
     <string name="theme_and_palette">السمة ولوحة الألوان</string>
     <string name="color_palette">لوحة الألوان</string>
