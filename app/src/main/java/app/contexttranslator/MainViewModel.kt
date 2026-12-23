@@ -11,6 +11,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
@@ -117,6 +118,34 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     var wikiCandidates by mutableStateOf<List<WikiCandidate>?>(null)
         private set
 
+    /** First sentences of the chosen article and of its counterpart in the target language. */
+    var wikiSrcExtract by mutableStateOf<String?>(null)
+        private set
+    var wikiTrgExtract by mutableStateOf<String?>(null)
+        private set
+    private var wikiExtractJob: Job? = null
+
+    private fun clearWikiExtracts() {
+        wikiExtractJob?.cancel()
+        wikiSrcExtract = null
+        wikiTrgExtract = null
+    }
+
+    /** Fetches the intro text of both articles; the result is already on screen while it loads. */
+    private fun loadWikiExtracts(r: WikiResult, srcCode: String, trgCode: String, id: Int) {
+        wikiExtractJob?.cancel()
+        wikiExtractJob = viewModelScope.launch {
+            val a = async { wikiRepo.extract(wikiLang(srcCode), r.srcTitle) }
+            val b = async { r.trgTitle?.let { wikiRepo.extract(wikiLang(trgCode), it) } }
+            val srcText = a.await()
+            val trgText = b.await()
+            if (id == wikiCounter) {
+                wikiSrcExtract = srcText
+                wikiTrgExtract = trgText
+            }
+        }
+    }
+
     /** Wikidata items for the same text (shown below the articles, under a divider). */
     var wikiDataCandidates by mutableStateOf<List<WikiCandidate>>(emptyList())
         private set
@@ -192,7 +221,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         prefs.wikiTrgCode = l.code
         // An article is already chosen: translate it into the new language.
         val shown = wikiResult
-        val picked = (wikiCandidates.orEmpty() + wikiDataCandidates).firstOrNull { it.title == shown?.srcTitle }
+        val picked = shown?.let { cur -> (wikiCandidates.orEmpty() + wikiDataCandidates).firstOrNull { it.isResult(cur) } }
         if (autoTranslate && picked != null && wikiResultSrc == wikiSrcCode) wikiPick(picked) else scheduleWikiAuto()
     }
 
@@ -238,6 +267,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         wikiCandidates = null
         wikiDataCandidates = emptyList()
         wikiResult = null
+        clearWikiExtracts()
     }
 
     /** Step 1: look for articles in the source language whose title is close to the typed text. */
@@ -252,6 +282,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         wikiLoading = true
         wikiError = null
         wikiResult = null
+        clearWikiExtracts()
         wikiCandidates = null
         wikiDataCandidates = emptyList()
         wikiJob = viewModelScope.launch {
@@ -277,6 +308,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val t = wikiTrg
         wikiAutoJob?.cancel()
         wikiJob?.cancel()
+        clearWikiExtracts()
         val id = ++wikiCounter
         wikiLoading = true
         wikiError = null
@@ -285,6 +317,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 val r = wikiRepo.resolve(c, t)
                 if (id == wikiCounter) {
                     wikiResult = r
+                    loadWikiExtracts(r, s.code, t.code, id)
                     wikiResultSrc = s.code
                     wikiResultTrg = t.code
                     if (historyEnabled) {
@@ -331,10 +364,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         wikiError = null
         wikiCandidates = null
         wikiDataCandidates = emptyList()
+        clearWikiExtracts()
         if (w != null) {
             wikiResult = w
             wikiResultSrc = entry.srcCode
             wikiResultTrg = entry.trgCode
+            loadWikiExtracts(w, entry.srcCode, entry.trgCode, wikiCounter)
             if (!fromFavorites && historyEnabled) {
                 historyItems = history.add(entry.query, entry.srcCode, entry.trgCode, MODE_WIKI)
             }

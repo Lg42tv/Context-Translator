@@ -67,6 +67,10 @@ data class WikiCandidate(
     val fromWikidata: Boolean = false,
 )
 
+/** true when [r] is the result of picking this candidate (same Wikidata item; the title when there is none). */
+fun WikiCandidate.isResult(r: WikiResult): Boolean =
+    if (qid != null && r.qid != null) qid == r.qid else title == r.srcTitle
+
 /** What one search found: Wikipedia articles first, then Wikidata items that are not among them. */
 data class WikiMatches(val articles: List<WikiCandidate>, val wikidata: List<WikiCandidate>)
 

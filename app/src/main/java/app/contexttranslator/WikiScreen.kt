@@ -151,7 +151,7 @@ fun WikiContent(vm: MainViewModel) {
                     list.forEach { c ->
                         WikiCandidateCard(
                             c = c,
-                            selected = res != null && res.srcTitle == c.title,
+                            selected = res != null && c.isResult(res),
                             onClick = {
                                 focus.clearFocus()
                                 vm.wikiPick(c)
@@ -170,7 +170,7 @@ fun WikiContent(vm: MainViewModel) {
                     data.forEach { c ->
                         WikiCandidateCard(
                             c = c,
-                            selected = res != null && res.srcTitle == c.title,
+                            selected = res != null && c.isResult(res),
                             onClick = {
                                 focus.clearFocus()
                                 vm.wikiPick(c)
@@ -230,8 +230,12 @@ private fun WikiResultCard(vm: MainViewModel, r: WikiResult) {
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
+                val te = vm.wikiTrgExtract
                 val td = r.trgDescription
-                if (td != null) {
+                if (te != null) {
+                    Spacer(Modifier.height(6.dp))
+                    Text(te, style = MaterialTheme.typography.bodyMedium)
+                } else if (td != null) {
                     Spacer(Modifier.height(4.dp))
                     Text(td, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
@@ -247,8 +251,12 @@ private fun WikiResultCard(vm: MainViewModel, r: WikiResult) {
                 style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.combinedClickable(onClick = {}, onLongClick = { copy(r.srcTitle) }),
             )
+            val se = vm.wikiSrcExtract
             val sd = r.srcDescription
-            if (sd != null) {
+            if (se != null) {
+                Spacer(Modifier.height(6.dp))
+                Text(se, style = MaterialTheme.typography.bodyMedium)
+            } else if (sd != null) {
                 Text(sd, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             if (url != null) {
