@@ -153,4 +153,6 @@
     <string name="webview_error">%1$s: WebView error: %2$s</string>
     <string name="webview_check">%1$s: verification check not passed</string>
     <string name="webview_blocked">%1$s: blocked, or the page layout changed</string>
+    <string name="app_language">App language</string>
+    <string name="language_system">System default</string>
 </resources>

@@ -43,6 +43,13 @@ class Prefs(context: Context) {
             sp.edit().putString("wiki_trg", v).apply()
         }
 
+    /** "" = follow the system language; otherwise a code from [UI_LANGUAGES] (the language of the app itself) */
+    var uiLanguage: String
+        get() = (sp.getString("app_language", "") ?: "").takeIf { c -> UI_LANGUAGES.any { it.code == c } } ?: ""
+        set(v) {
+            sp.edit().putString("app_language", v).apply()
+        }
+
     /** true = Reverso's own voices (default), false = phone text-to-speech */
     var onlineVoice: Boolean
         get() = sp.getBoolean("online_voice", true)

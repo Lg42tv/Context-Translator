@@ -156,6 +156,14 @@ fun AppRoot(
     AppTheme(themeMode = vm.themeMode, paletteId = vm.paletteId, layoutFactor = vm.layoutFactor) {
         when (screen) {
             "settings" -> SettingsScreen(
+                uiLanguage = vm.uiLanguage,
+                onUiLanguageChange = {
+                    if (it != vm.uiLanguage) {
+                        vm.updateUiLanguage(it)
+                        // Rebuilds the screen so every text is read again in the new language.
+                        activity?.recreate()
+                    }
+                },
                 autoTranslate = vm.autoTranslate,
                 onAutoTranslateChange = { vm.updateAutoTranslate(it) },
                 autoDelayMs = vm.autoDelayMs,
@@ -453,6 +461,8 @@ private fun HistoryRow(
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun SettingsScreen(
+    uiLanguage: String,
+    onUiLanguageChange: (String) -> Unit,
     autoTranslate: Boolean,
     onAutoTranslateChange: (Boolean) -> Unit,
     autoDelayMs: Int,
@@ -512,6 +522,25 @@ fun SettingsScreen(
                 .verticalScroll(rememberScrollState())
                 .padding(16.dp)
         ) {
+            // ---------- Language (first) ----------
+            SectionTitle(stringResource(R.string.language))
+            var languageOpen by rememberSaveable { mutableStateOf(false) }
+            ExpandRow(
+                title = stringResource(R.string.app_language),
+                summary = UI_LANGUAGES.firstOrNull { it.code == uiLanguage }?.label
+                    ?: stringResource(R.string.language_system),
+                open = languageOpen,
+                onToggle = { languageOpen = !languageOpen },
+            )
+            if (languageOpen) {
+                Spacer(Modifier.height(8.dp))
+                OptionRow(stringResource(R.string.language_system), uiLanguage.isEmpty()) { onUiLanguageChange("") }
+                UI_LANGUAGES.forEach { l ->
+                    OptionRow(l.label, uiLanguage == l.code) { onUiLanguageChange(l.code) }
+                }
+            }
+            Spacer(Modifier.height(24.dp))
+
             // ---------- Transcription ----------
             SectionTitle(stringResource(R.string.section_transcription))
             var transcriptionOpen by rememberSaveable { mutableStateOf(true) }

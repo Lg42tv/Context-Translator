@@ -23,6 +23,7 @@ MADE FOR QUICK LOOKUPS
 
 YOUR LOOK
 - System, Light, Dark and a pure Black theme for OLED screens
+- App language: follows your system, or choose English, Arabic, German, Spanish, French, Portuguese or Russian
 - Color palettes with Material 3 color algorithm, plus Material You colors from your wallpaper on Android 12 and newer
 
 PRIVACY

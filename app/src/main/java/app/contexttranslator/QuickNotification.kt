@@ -68,8 +68,10 @@ object QuickNotification {
     private fun show(context: Context) {
         try {
             val nm = context.getSystemService(NotificationManager::class.java) ?: return
+            // The receiver gets the plain system context, so the chosen app language is applied here.
+            val text = AppLocale.wrap(context)
             val channel = NotificationChannel(
-                CHANNEL, context.getString(R.string.notification_channel), NotificationManager.IMPORTANCE_LOW,
+                CHANNEL, text.getString(R.string.notification_channel), NotificationManager.IMPORTANCE_LOW,
             )
             channel.setShowBadge(false)
             nm.createNotificationChannel(channel)
@@ -87,8 +89,8 @@ object QuickNotification {
             )
             val n = Notification.Builder(context, CHANNEL)
                 .setSmallIcon(R.drawable.ic_tile)
-                .setContentTitle(context.getString(R.string.tile_label))
-                .setContentText(context.getString(R.string.notification_text))
+                .setContentTitle(text.getString(R.string.tile_label))
+                .setContentText(text.getString(R.string.notification_text))
                 .setContentIntent(open)
                 .setDeleteIntent(dismissed)
                 .setOngoing(true)

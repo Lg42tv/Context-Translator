@@ -1,5 +1,6 @@
 package app.contexttranslator
 
+import android.content.Context
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import android.app.Application
@@ -86,6 +87,10 @@ const val EXTRA_QUICK = "app.contexttranslator.extra.QUICK"
  * from the selection menu (Android's PROCESS_TEXT action).
  */
 class PopupActivity : ComponentActivity() {
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(AppLocale.wrap(newBase))
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // The popup sits on a dark scrim, so keep the system bar icons light.

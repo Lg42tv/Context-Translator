@@ -1,5 +1,6 @@
 package app.contexttranslator
 
+import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -10,6 +11,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 
 class MainActivity : ComponentActivity() {
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(AppLocale.wrap(newBase))
+    }
+
     /** The intent that opened the app (e.g. from the text-selection popup), until it is handled. */
     private var incoming by mutableStateOf<Intent?>(null)
 

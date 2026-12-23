@@ -1,5 +1,6 @@
 package app.contexttranslator
 
+import android.content.Context
 import androidx.compose.ui.res.stringResource
 import android.app.Application
 import android.content.Intent
@@ -63,6 +64,10 @@ import kotlinx.coroutines.launch
  * match the selected text, and shows the title of the tapped one in the target language.
  */
 class WikiPopupActivity : ComponentActivity() {
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(AppLocale.wrap(newBase))
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge(

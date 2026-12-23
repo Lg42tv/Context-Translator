@@ -59,6 +59,7 @@ Context Translator is a small Android app that shows how words and phrases are r
 - Sections (Transcription, Translation, Synonyms, Antonyms, Images, Examples, Expressions) can be pressed, held and dragged to a new position, and collapsed or expanded; the order and your choices are remembered
 - Themes: System default, Light, Dark and Black (pure black for OLED screens)
 - **Layout size** (Settings): automatic by default, or a size from 70% to 150%
+- **App language** (Settings, first entry): follows your system language by default, or choose English, Arabic, German, Spanish, French, Portuguese or Russian
 - Color palettes, plus Material You dynamic colors from your wallpaper on Android 12 and newer
 
 ## Things to know

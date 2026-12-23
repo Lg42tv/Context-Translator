@@ -1,0 +1,5 @@
+- Add persistent quick-translate notification
+- Add layout size option
+- Show article text in the Wikipedia tab
+- Update tile and Context tab icon
+- Add start tab choice

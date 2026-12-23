@@ -82,6 +82,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         private set
 
     // Appearance is restored from the last session.
+    /** Language of the app itself: "" = system, else a code from [UI_LANGUAGES]. */
+    var uiLanguage by mutableStateOf(prefs.uiLanguage)
+        private set
     var themeMode by mutableStateOf(prefs.themeMode)
         private set
     var paletteId by mutableStateOf(prefs.paletteId)
@@ -590,6 +593,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun updateTranscription(id: String, on: Boolean) {
         transcriptions = if (on) transcriptions + id else transcriptions - id
         prefs.transcriptions = transcriptions
+    }
+
+    fun updateUiLanguage(code: String) {
+        uiLanguage = code
+        prefs.uiLanguage = code
+        AppLocale.refresh(getApplication<Application>())
+        // Posts the notification again, now with its text in the new language.
+        QuickNotification.apply(getApplication<Application>(), prefs)
     }
 
     fun updateThemeMode(mode: String) {

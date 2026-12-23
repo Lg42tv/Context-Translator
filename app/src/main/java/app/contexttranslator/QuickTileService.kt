@@ -2,6 +2,7 @@ package app.contexttranslator
 
 import android.annotation.SuppressLint
 import android.app.PendingIntent
+import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.service.quicksettings.Tile
@@ -9,9 +10,14 @@ import android.service.quicksettings.TileService
 
 /** Quick Settings tile: opens the translate popup with an empty text box. */
 class QuickTileService : TileService() {
+    override fun attachBaseContext(base: Context) {
+        super.attachBaseContext(AppLocale.wrap(base))
+    }
+
     override fun onStartListening() {
         super.onStartListening()
         val tile = qsTile ?: return
+        tile.label = getString(R.string.tile_label)
         tile.state = Tile.STATE_INACTIVE
         tile.updateTile()
         QuickNotification.apply(this, Prefs(this))
