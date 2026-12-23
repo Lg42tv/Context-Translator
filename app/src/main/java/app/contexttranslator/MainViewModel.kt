@@ -172,7 +172,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Display name of a language code of either tab (used by the history and favourites lists). */
     fun langName(code: String): String =
-        LANGS.firstOrNull { it.code == code }?.name ?: wikiLangs.firstOrNull { it.code == code }?.name ?: code
+        getApplication<Application>().langLabel(
+            code,
+            LANGS.firstOrNull { it.code == code }?.name ?: wikiLangs.firstOrNull { it.code == code }?.name ?: code,
+        )
 
     fun updateMode(m: String) {
         mode = m
@@ -302,7 +305,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                if (id == wikiCounter) wikiError = e.message ?: "Something went wrong"
+                if (id == wikiCounter) wikiError = getApplication<Application>().errorText(e)
             } finally {
                 if (id == wikiCounter) wikiLoading = false
             }
@@ -337,7 +340,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                if (id == wikiCounter) wikiError = e.message ?: "Something went wrong"
+                if (id == wikiCounter) wikiError = getApplication<Application>().errorText(e)
             } finally {
                 if (id == wikiCounter) wikiLoading = false
             }
@@ -702,7 +705,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 throw e
             } catch (e: Exception) {
                 if (id == counter) {
-                    error = e.message ?: "Something went wrong"
+                    error = getApplication<Application>().errorText(e)
                     result = null
                 }
             } finally {
@@ -728,7 +731,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             throw e
         } catch (e: Exception) {
             // Never breaks the result; the reason is shown on the Merriam-Webster card instead.
-            if (id == counter) mwError = e.message ?: e.javaClass.simpleName
+            if (id == counter) mwError = getApplication<Application>().errorText(e, e.javaClass.simpleName)
         }
     }
 
@@ -739,7 +742,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            if (id == counter) cambridgeError = e.message ?: e.javaClass.simpleName
+            if (id == counter) cambridgeError = getApplication<Application>().errorText(e, e.javaClass.simpleName)
         }
     }
 

@@ -2,6 +2,9 @@
 
 package app.contexttranslator
 
+import android.content.Context
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -99,13 +102,13 @@ private class TsLine(val shown: String, val copy: String)
 private class TsCard(val title: String, val lines: List<TsLine>)
 
 /** The transcription cards for the sources that are switched on in Settings (nothing is shown for the others). */
-private fun transcriptionCards(vm: MainViewModel, r: SearchResult): List<TsCard> {
+private fun transcriptionCards(ctx: Context, vm: MainViewModel, r: SearchResult): List<TsCard> {
     val out = mutableListOf<TsCard>()
     val english = vm.resultSrc.code == "en"
     if (TS_MW in vm.transcriptions && english) {
         val e = vm.mwError
         if (e != null) {
-            out += TsCard(transcriptionTitle(TS_MW), listOf(TsLine("unavailable ($e)", "unavailable ($e)")))
+            out += TsCard(transcriptionTitle(TS_MW), listOf(TsLine(ctx.getString(R.string.unavailable, e), ctx.getString(R.string.unavailable, e))))
         } else if (vm.mwTranscriptions.isNotEmpty()) {
             val t = vm.mwTranscriptions.joinToString(" \u00B7 ")
             out += TsCard(transcriptionTitle(TS_MW), listOf(TsLine(t, t)))
@@ -114,7 +117,7 @@ private fun transcriptionCards(vm: MainViewModel, r: SearchResult): List<TsCard>
     if (TS_CAMBRIDGE in vm.transcriptions && english) {
         val e = vm.cambridgeError
         if (e != null) {
-            out += TsCard(transcriptionTitle(TS_CAMBRIDGE), listOf(TsLine("unavailable ($e)", "unavailable ($e)")))
+            out += TsCard(transcriptionTitle(TS_CAMBRIDGE), listOf(TsLine(ctx.getString(R.string.unavailable, e), ctx.getString(R.string.unavailable, e))))
         } else if (vm.cambridgeIpas.isNotEmpty()) {
             out += TsCard(
                 transcriptionTitle(TS_CAMBRIDGE),
@@ -180,7 +183,7 @@ private fun SectionsColumn(vm: MainViewModel, r: SearchResult) {
     val maxSpeedPx = with(density) { 14.dp.toPx() }
 
     val syn = vm.synonyms
-    val cards = transcriptionCards(vm, r)
+    val cards = transcriptionCards(LocalContext.current, vm, r)
     val present = buildSet<String> {
         if (cards.isNotEmpty()) add("transcription")
         if (r.translations.isNotEmpty()) add("translation")
@@ -351,7 +354,7 @@ private fun SectionsColumn(vm: MainViewModel, r: SearchResult) {
                     else -> null
                 }
                 SectionFrame(
-                    title = sectionTitle(id),
+                    title = sectionTitle(id).let { if (it != 0) stringResource(it) else id },
                     count = count,
                     expanded = expanded,
                     dragged = dragged,
@@ -415,14 +418,14 @@ private fun SectionFrame(
             // The "grip" shows that a section can be pressed, held and dragged.
             Icon(
                 Icons.Default.Menu,
-                contentDescription = "Hold and drag to reorder",
+                contentDescription = stringResource(R.string.drag_to_reorder),
                 modifier = Modifier.size(20.dp),
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Spacer(Modifier.size(12.dp))
             Icon(
                 Icons.Default.ArrowDropDown,
-                contentDescription = if (expanded) "Collapse" else "Expand",
+                contentDescription = if (expanded) stringResource(R.string.collapse) else stringResource(R.string.expand),
                 modifier = Modifier.rotate(if (expanded) 180f else 0f),
             )
         }

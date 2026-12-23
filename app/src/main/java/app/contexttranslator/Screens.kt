@@ -1,5 +1,6 @@
 package app.contexttranslator
 
+import androidx.compose.ui.res.stringResource
 import android.content.Intent
 import android.os.Build
 import androidx.activity.ComponentActivity
@@ -206,15 +207,15 @@ fun HistoryScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("History") },
+                title = { Text(stringResource(R.string.history)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back))
                     }
                 },
                 actions = {
                     if (entries.isNotEmpty()) {
-                        TextButton(onClick = { confirmClear = true }) { Text("Clear all") }
+                        TextButton(onClick = { confirmClear = true }) { Text(stringResource(R.string.clear_all)) }
                     }
                 },
             )
@@ -223,7 +224,7 @@ fun HistoryScreen(
         if (entries.isEmpty()) {
             Box(Modifier.padding(pad).fillMaxSize(), contentAlignment = Alignment.Center) {
                 Text(
-                    "No history yet.",
+                    stringResource(R.string.no_history),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
@@ -231,7 +232,7 @@ fun HistoryScreen(
             LazyColumn(Modifier.padding(pad).fillMaxSize()) {
                 item {
                     Text(
-                        "Saved on this device. Tap a search to reopen it instantly from its saved copy.",
+                        stringResource(R.string.history_note),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 8.dp),
@@ -242,7 +243,7 @@ fun HistoryScreen(
                 if (shown.isEmpty()) {
                     item {
                         Text(
-                            "Nothing here.",
+                            stringResource(R.string.nothing_here),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(16.dp),
                         )
@@ -256,16 +257,16 @@ fun HistoryScreen(
     if (confirmClear) {
         AlertDialog(
             onDismissRequest = { confirmClear = false },
-            title = { Text("Clear all history?") },
-            text = { Text("This removes every saved search from this device.") },
+            title = { Text(stringResource(R.string.clear_history_title)) },
+            text = { Text(stringResource(R.string.clear_history_text)) },
             confirmButton = {
                 TextButton(onClick = {
                     confirmClear = false
                     onClearAll()
-                }) { Text("Clear all") }
+                }) { Text(stringResource(R.string.clear_all)) }
             },
             dismissButton = {
-                TextButton(onClick = { confirmClear = false }) { Text("Cancel") }
+                TextButton(onClick = { confirmClear = false }) { Text(stringResource(R.string.cancel)) }
             },
         )
     }
@@ -284,8 +285,8 @@ private fun ModeChips(
         Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        FilterChip(selected = context, onClick = { onContext(!context) }, label = { Text("Context") })
-        FilterChip(selected = wiki, onClick = { onWiki(!wiki) }, label = { Text("Wikipedia") })
+        FilterChip(selected = context, onClick = { onContext(!context) }, label = { Text(stringResource(R.string.context)) })
+        FilterChip(selected = wiki, onClick = { onWiki(!wiki) }, label = { Text(stringResource(R.string.wikipedia)) })
     }
 }
 
@@ -307,10 +308,10 @@ fun FavoritesScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Favourites") },
+                title = { Text(stringResource(R.string.favourites)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back))
                     }
                 },
             )
@@ -319,7 +320,7 @@ fun FavoritesScreen(
         if (entries.isEmpty()) {
             Box(Modifier.padding(pad).fillMaxSize(), contentAlignment = Alignment.Center) {
                 Text(
-                    "No favourites yet. Tap the heart on a result to save it.",
+                    stringResource(R.string.no_favourites),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = 32.dp),
                 )
@@ -328,7 +329,7 @@ fun FavoritesScreen(
             LazyColumn(Modifier.padding(pad).fillMaxSize()) {
                 item {
                     Text(
-                        "Saved on this device with their whole result. They stay here when the history is cleared.",
+                        stringResource(R.string.favourites_note),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 8.dp),
@@ -339,7 +340,7 @@ fun FavoritesScreen(
                 if (shown.isEmpty()) {
                     item {
                         Text(
-                            "Nothing here.",
+                            stringResource(R.string.nothing_here),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(16.dp),
                         )
@@ -361,7 +362,7 @@ private fun HistoryRow(
 ) {
     val srcName = nameOf(e.srcCode)
     val trgName = nameOf(e.trgCode)
-    val tag = if (e.mode == MODE_WIKI) " \u00b7 Wikipedia" else ""
+    val tag = if (e.mode == MODE_WIKI) " \u00b7 " + stringResource(R.string.wikipedia) else ""
     Row(
         Modifier
             .fillMaxWidth()
@@ -377,7 +378,7 @@ private fun HistoryRow(
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                "$srcName \u2192 $trgName$tag",
+                stringResource(R.string.lang_pair, srcName, trgName) + tag,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -386,11 +387,11 @@ private fun HistoryRow(
             if (heart) {
                 Icon(
                     painterResource(R.drawable.ic_heart),
-                    "Remove from favourites",
+                    stringResource(R.string.remove_favourite),
                     tint = MaterialTheme.colorScheme.primary,
                 )
             } else {
-                Icon(Icons.Default.Close, "Remove from history")
+                Icon(Icons.Default.Close, stringResource(R.string.remove_history))
             }
         }
     }
@@ -429,18 +430,18 @@ fun SettingsScreen(
     // Without Material You support the "dynamic" choice falls back to the first palette.
     val effectiveId = if (paletteId == PALETTE_DYNAMIC && !dynamicOk) PALETTES.first().id else paletteId
     val paletteName = if (effectiveId == PALETTE_DYNAMIC) {
-        "Dynamic (from your wallpaper)"
+        stringResource(R.string.palette_dynamic_long)
     } else {
-        PALETTES.firstOrNull { it.id == effectiveId }?.name ?: PALETTES.first().name
+        stringResource(PALETTES.firstOrNull { it.id == effectiveId }?.name ?: PALETTES.first().name)
     }
 
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Settings") },
+                title = { Text(stringResource(R.string.settings)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back))
                     }
                 },
             )
@@ -453,11 +454,11 @@ fun SettingsScreen(
                 .padding(16.dp)
         ) {
             // ---------- Transcription ----------
-            SectionTitle("Transcription")
+            SectionTitle(stringResource(R.string.section_transcription))
             var transcriptionOpen by rememberSaveable { mutableStateOf(false) }
             ExpandRow(
-                title = "Transcription",
-                summary = if (transcriptions.isEmpty()) "None"
+                title = stringResource(R.string.section_transcription),
+                summary = if (transcriptions.isEmpty()) stringResource(R.string.none)
                 else ALL_TRANSCRIPTIONS.filter { it in transcriptions }
                     .joinToString(", ") { transcriptionTitle(it) },
                 open = transcriptionOpen,
@@ -480,7 +481,7 @@ fun SettingsScreen(
             Spacer(Modifier.height(24.dp))
 
             // ---------- Pronunciation ----------
-            SectionTitle("Pronunciation")
+            SectionTitle(stringResource(R.string.pronunciation))
             Row(
                 Modifier
                     .fillMaxWidth()
@@ -489,10 +490,10 @@ fun SettingsScreen(
                 horizontalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 Column(Modifier.weight(1f)) {
-                    Text("Online pronunciation", style = MaterialTheme.typography.bodyLarge)
+                    Text(stringResource(R.string.online_voice_title), style = MaterialTheme.typography.bodyLarge)
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        if (onlineVoice) "On: using Reverso's voices" else "Off: using your phone's voice",
+                        if (onlineVoice) stringResource(R.string.online_voice_on) else stringResource(R.string.online_voice_off),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.primary,
                     )
@@ -502,7 +503,7 @@ fun SettingsScreen(
             Spacer(Modifier.height(24.dp))
 
             // ---------- Translation ----------
-            SectionTitle("Translation")
+            SectionTitle(stringResource(R.string.section_translation))
             Row(
                 Modifier
                     .fillMaxWidth()
@@ -511,10 +512,10 @@ fun SettingsScreen(
                 horizontalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 Column(Modifier.weight(1f)) {
-                    Text("Automatic translation", style = MaterialTheme.typography.bodyLarge)
+                    Text(stringResource(R.string.auto_translate_title), style = MaterialTheme.typography.bodyLarge)
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        if (autoTranslate) "On: translates while you type" else "Off: press Search to translate",
+                        if (autoTranslate) stringResource(R.string.auto_translate_on) else stringResource(R.string.auto_translate_off),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.primary,
                     )
@@ -523,7 +524,7 @@ fun SettingsScreen(
             }
             if (autoTranslate) {
                 Spacer(Modifier.height(12.dp))
-                Text("Delay: $autoDelayMs ms", style = MaterialTheme.typography.bodyLarge)
+                Text(stringResource(R.string.delay_ms, autoDelayMs), style = MaterialTheme.typography.bodyLarge)
                 Slider(
                     value = autoDelayMs.toFloat(),
                     onValueChange = { onAutoDelayChange((it / 100f).roundToInt() * 100) },
@@ -535,7 +536,7 @@ fun SettingsScreen(
             Spacer(Modifier.height(24.dp))
 
             // ---------- History ----------
-            SectionTitle("History")
+            SectionTitle(stringResource(R.string.history))
             Row(
                 Modifier
                     .fillMaxWidth()
@@ -544,10 +545,10 @@ fun SettingsScreen(
                 horizontalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 Column(Modifier.weight(1f)) {
-                    Text("Save search history", style = MaterialTheme.typography.bodyLarge)
+                    Text(stringResource(R.string.save_history_title), style = MaterialTheme.typography.bodyLarge)
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        if (historyEnabled) "On: searches are saved on this device" else "Off: searches are not saved",
+                        if (historyEnabled) stringResource(R.string.save_history_on) else stringResource(R.string.save_history_off),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.primary,
                     )
@@ -557,7 +558,7 @@ fun SettingsScreen(
             Spacer(Modifier.height(24.dp))
 
             // ---------- Last open state ----------
-            SectionTitle("Last open state")
+            SectionTitle(stringResource(R.string.last_open_state))
             Row(
                 Modifier
                     .fillMaxWidth()
@@ -566,13 +567,13 @@ fun SettingsScreen(
                 horizontalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 Column(Modifier.weight(1f)) {
-                    Text("Save last open state", style = MaterialTheme.typography.bodyLarge)
+                    Text(stringResource(R.string.save_state_title), style = MaterialTheme.typography.bodyLarge)
                     Spacer(Modifier.height(4.dp))
                     Text(
                         when {
-                            saveLastState -> "On: opens on Context or Wikipedia, as you left it"
-                            fixedMode == MODE_WIKI -> "Off: always opens on Wikipedia"
-                            else -> "Off: always opens on Context"
+                            saveLastState -> stringResource(R.string.save_state_on)
+                            fixedMode == MODE_WIKI -> stringResource(R.string.opens_wikipedia)
+                            else -> stringResource(R.string.opens_context)
                         },
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.primary,
@@ -582,20 +583,20 @@ fun SettingsScreen(
             }
             if (!saveLastState) {
                 Spacer(Modifier.height(8.dp))
-                OptionRow("Context", fixedMode == MODE_CONTEXT) { onFixedModeChange(MODE_CONTEXT) }
-                OptionRow("Wikipedia", fixedMode == MODE_WIKI) { onFixedModeChange(MODE_WIKI) }
+                OptionRow(stringResource(R.string.context), fixedMode == MODE_CONTEXT) { onFixedModeChange(MODE_CONTEXT) }
+                OptionRow(stringResource(R.string.wikipedia), fixedMode == MODE_WIKI) { onFixedModeChange(MODE_WIKI) }
             }
             Spacer(Modifier.height(24.dp))
 
             // ---------- Text selection menu ----------
-            SectionTitle("Text selection menu")
+            SectionTitle(stringResource(R.string.selection_menu))
             var menuOpen by rememberSaveable { mutableStateOf(false) }
             ExpandRow(
-                title = "Menu entries in other apps",
+                title = stringResource(R.string.menu_entries),
                 summary = listOfNotNull(
-                    "Context translate".takeIf { menuContext },
-                    "Wiki translate".takeIf { menuWiki },
-                ).joinToString(", ").ifEmpty { "None" },
+                    stringResource(R.string.menu_context).takeIf { menuContext },
+                    stringResource(R.string.menu_wiki).takeIf { menuWiki },
+                ).joinToString(", ").ifEmpty { stringResource(R.string.none) },
                 open = menuOpen,
                 onToggle = { menuOpen = !menuOpen },
             )
@@ -607,7 +608,7 @@ fun SettingsScreen(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Checkbox(checked = menuContext, onCheckedChange = onMenuContextChange)
-                    Text("Context translate", style = MaterialTheme.typography.bodyLarge)
+                    Text(stringResource(R.string.menu_context), style = MaterialTheme.typography.bodyLarge)
                 }
                 Row(
                     Modifier
@@ -616,35 +617,35 @@ fun SettingsScreen(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Checkbox(checked = menuWiki, onCheckedChange = onMenuWikiChange)
-                    Text("Wiki translate", style = MaterialTheme.typography.bodyLarge)
+                    Text(stringResource(R.string.menu_wiki), style = MaterialTheme.typography.bodyLarge)
                 }
             }
             Spacer(Modifier.height(24.dp))
 
             // ---------- Appearance (last; press to open) ----------
-            SectionTitle("Appearance")
+            SectionTitle(stringResource(R.string.appearance))
             var appearanceOpen by rememberSaveable { mutableStateOf(false) }
             val themeName = when (themeMode) {
-                THEME_LIGHT -> "Light"
-                THEME_DARK -> "Dark"
-                THEME_BLACK -> "Black"
-                else -> "System default"
+                THEME_LIGHT -> stringResource(R.string.theme_light)
+                THEME_DARK -> stringResource(R.string.theme_dark)
+                THEME_BLACK -> stringResource(R.string.theme_black)
+                else -> stringResource(R.string.theme_system)
             }
             ExpandRow(
-                title = "Theme and color palette",
-                summary = themeName + ", " + (if (effectiveId == PALETTE_DYNAMIC) "Dynamic" else paletteName),
+                title = stringResource(R.string.theme_and_palette),
+                summary = themeName + ", " + (if (effectiveId == PALETTE_DYNAMIC) stringResource(R.string.palette_dynamic) else paletteName),
                 open = appearanceOpen,
                 onToggle = { appearanceOpen = !appearanceOpen },
             )
             if (appearanceOpen) {
                 Spacer(Modifier.height(8.dp))
-                OptionRow("System default", themeMode == THEME_SYSTEM) { onThemeModeChange(THEME_SYSTEM) }
-                OptionRow("Light", themeMode == THEME_LIGHT) { onThemeModeChange(THEME_LIGHT) }
-                OptionRow("Dark", themeMode == THEME_DARK) { onThemeModeChange(THEME_DARK) }
-                OptionRow("Black", themeMode == THEME_BLACK) { onThemeModeChange(THEME_BLACK) }
+                OptionRow(stringResource(R.string.theme_system), themeMode == THEME_SYSTEM) { onThemeModeChange(THEME_SYSTEM) }
+                OptionRow(stringResource(R.string.theme_light), themeMode == THEME_LIGHT) { onThemeModeChange(THEME_LIGHT) }
+                OptionRow(stringResource(R.string.theme_dark), themeMode == THEME_DARK) { onThemeModeChange(THEME_DARK) }
+                OptionRow(stringResource(R.string.theme_black), themeMode == THEME_BLACK) { onThemeModeChange(THEME_BLACK) }
 
                 Spacer(Modifier.height(16.dp))
-                Text("Color palette", style = MaterialTheme.typography.titleSmall)
+                Text(stringResource(R.string.color_palette), style = MaterialTheme.typography.titleSmall)
                 Spacer(Modifier.height(10.dp))
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -696,7 +697,7 @@ private fun ExpandRow(title: String, summary: String, open: Boolean, onToggle: (
         }
         Icon(
             Icons.Default.ArrowDropDown,
-            contentDescription = if (open) "Collapse" else "Expand",
+            contentDescription = if (open) stringResource(R.string.collapse) else stringResource(R.string.expand),
             modifier = Modifier.rotate(if (open) 180f else 0f),
         )
     }
@@ -740,7 +741,7 @@ private fun PaletteCircle(color: Color, selected: Boolean, onClick: () -> Unit) 
         if (selected) {
             Icon(
                 Icons.Default.Check,
-                contentDescription = "Selected",
+                contentDescription = stringResource(R.string.selected),
                 tint = if (color.luminance() > 0.5f) Color.Black else Color.White,
             )
         }

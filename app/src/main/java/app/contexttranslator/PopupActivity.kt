@@ -1,5 +1,7 @@
 package app.contexttranslator
 
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import android.app.Application
 import android.content.Intent
 import android.os.Bundle
@@ -306,7 +308,7 @@ class PopupViewModel(app: Application) : AndroidViewModel(app) {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                if (id == counter) error = e.message ?: "Something went wrong"
+                if (id == counter) error = getApplication<Application>().errorText(e)
             } finally {
                 if (id == counter) loading = false
             }
@@ -372,13 +374,13 @@ private fun ModeSwitch(mode: String, onChange: (String) -> Unit) {
         FilterChip(
             selected = mode == MODE_CONTEXT,
             onClick = { onChange(MODE_CONTEXT) },
-            label = { Text("Context", Modifier.fillMaxWidth(), textAlign = TextAlign.Center) },
+            label = { Text(stringResource(R.string.context), Modifier.fillMaxWidth(), textAlign = TextAlign.Center) },
             modifier = Modifier.weight(1f),
         )
         FilterChip(
             selected = mode == MODE_WIKI,
             onClick = { onChange(MODE_WIKI) },
-            label = { Text("Wikipedia", Modifier.fillMaxWidth(), textAlign = TextAlign.Center) },
+            label = { Text(stringResource(R.string.wikipedia), Modifier.fillMaxWidth(), textAlign = TextAlign.Center) },
             modifier = Modifier.weight(1f),
         )
     }
@@ -408,7 +410,7 @@ private fun WikiQuickPanel(
         Row(Modifier.padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
             WikiLangButton(wvm.lang(wvm.srcCode), wvm.langs, null, { wvm.updateSrc(it) }, Modifier.weight(1f))
             IconButton(onClick = wvm::swap, modifier = Modifier.size(48.dp)) {
-                Icon(painterResource(R.drawable.ic_swap), "Swap languages")
+                Icon(painterResource(R.drawable.ic_swap), stringResource(R.string.swap_languages))
             }
             WikiLangButton(wvm.lang(wvm.trgCode), wvm.langs, wvm.lang(wvm.srcCode), { wvm.updateTrg(it) }, Modifier.weight(1f))
         }
@@ -421,14 +423,14 @@ private fun WikiQuickPanel(
         shape = RoundedCornerShape(24.dp),
         minLines = 2,
         maxLines = 4,
-        placeholder = { Text("Search for a Wikipedia article") },
+        placeholder = { Text(stringResource(R.string.wiki_search_hint)) },
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
         keyboardActions = KeyboardActions(onSearch = { wvm.submit() }),
         trailingIcon = {
             FilledIconButton(
                 onClick = { wvm.submit() },
                 modifier = Modifier.padding(end = 6.dp).size(48.dp),
-            ) { Icon(Icons.Default.Search, "Search") }
+            ) { Icon(Icons.Default.Search, stringResource(R.string.search)) }
         },
     )
     Spacer(Modifier.height(12.dp))
@@ -461,13 +463,17 @@ private fun ContextPanel(
                 )
                 Spacer(Modifier.height(2.dp))
                 Text(
-                    "${vm.src.name} \u2192 ${vm.trg.name}",
+                    stringResource(
+                        R.string.lang_pair,
+                        LocalContext.current.langLabel(vm.src.code, vm.src.name),
+                        LocalContext.current.langLabel(vm.trg.code, vm.trg.name),
+                    ),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
             IconButton(onClick = vm::swap) {
-                Icon(painterResource(R.drawable.ic_swap), "Swap languages")
+                Icon(painterResource(R.drawable.ic_swap), stringResource(R.string.swap_languages))
             }
         }
     }
@@ -480,12 +486,12 @@ private fun ContextPanel(
             contentAlignment = Alignment.Center,
         ) { CircularProgressIndicator() }
         err != null -> Text(
-            "Error: $err",
+            stringResource(R.string.error_with_message, err),
             color = MaterialTheme.colorScheme.error,
         )
         result == null -> Unit
         result.translations.isEmpty() -> Text(
-            "No translations found.",
+            stringResource(R.string.no_translations),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         else -> {
@@ -534,12 +540,12 @@ private fun ContextPanel(
         horizontalArrangement = Arrangement.End,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        TextButton(onClick = onClose) { Text("Close") }
+        TextButton(onClick = onClose) { Text(stringResource(R.string.close)) }
         Spacer(Modifier.size(8.dp))
         Button(
             onClick = { onOpenApp(vm.text.trim(), vm.src, vm.trg) },
             enabled = vm.text.isNotBlank(),
-        ) { Text("Open in app") }
+        ) { Text(stringResource(R.string.open_in_app)) }
     }
 }
 
@@ -562,7 +568,7 @@ private fun QuickInput(vm: PopupViewModel) {
         Row(Modifier.padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
             LangDropdown(vm.src, { vm.updateSrc(it) }, Modifier.weight(1f))
             IconButton(onClick = vm::swap, modifier = Modifier.size(48.dp)) {
-                Icon(painterResource(R.drawable.ic_swap), "Swap languages")
+                Icon(painterResource(R.drawable.ic_swap), stringResource(R.string.swap_languages))
             }
             LangDropdown(vm.trg, { vm.updateTrg(it) }, Modifier.weight(1f), exclude = vm.src)
         }
@@ -575,14 +581,14 @@ private fun QuickInput(vm: PopupViewModel) {
         shape = RoundedCornerShape(24.dp),
         minLines = 2,
         maxLines = 4,
-        placeholder = { Text("Word, expression or text") },
+        placeholder = { Text(stringResource(R.string.popup_hint)) },
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
         keyboardActions = KeyboardActions(onSearch = { vm.submit() }),
         trailingIcon = {
             FilledIconButton(
                 onClick = { vm.submit() },
                 modifier = Modifier.padding(end = 6.dp).size(48.dp),
-            ) { Icon(Icons.Default.Search, "Search") }
+            ) { Icon(Icons.Default.Search, stringResource(R.string.search)) }
         },
     )
 }

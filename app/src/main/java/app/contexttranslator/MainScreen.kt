@@ -2,6 +2,7 @@
 
 package app.contexttranslator
 
+import androidx.compose.ui.res.stringResource
 import android.os.Build
 import android.widget.Toast
 import androidx.compose.foundation.clickable
@@ -96,19 +97,19 @@ fun MainScreen(
                     selected = vm.mode == MODE_CONTEXT,
                     onClick = { vm.updateMode(MODE_CONTEXT) },
                     icon = { Icon(painterResource(R.drawable.ic_tile), contentDescription = null) },
-                    label = { Text("Context") },
+                    label = { Text(stringResource(R.string.context)) },
                 )
                 NavigationBarItem(
                     selected = vm.mode == MODE_WIKI,
                     onClick = { vm.updateMode(MODE_WIKI) },
                     icon = { Icon(painterResource(R.drawable.ic_wiki), contentDescription = null) },
-                    label = { Text("Wikipedia") },
+                    label = { Text(stringResource(R.string.wikipedia)) },
                 )
             }
         },
         topBar = {
             TopAppBar(
-                title = { Text("Context Translator") },
+                title = { Text(stringResource(R.string.app_name)) },
                 actions = {
                     // The heart: saves the result on screen (with all its data) to the favourites.
                     if (vm.canFavorite) {
@@ -116,7 +117,7 @@ fun MainScreen(
                         IconButton(onClick = vm::toggleFavorite) {
                             Icon(
                                 painterResource(if (fav) R.drawable.ic_heart else R.drawable.ic_heart_outline),
-                                if (fav) "Remove from favourites" else "Add to favourites",
+                                if (fav) stringResource(R.string.remove_favourite) else stringResource(R.string.add_favourite),
                                 tint = if (fav) MaterialTheme.colorScheme.primary
                                 else MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -124,22 +125,22 @@ fun MainScreen(
                     }
                     var menuOpen by remember { mutableStateOf(false) }
                     IconButton(onClick = { menuOpen = true }) {
-                        Icon(Icons.Default.MoreVert, "More options")
+                        Icon(Icons.Default.MoreVert, stringResource(R.string.more_options))
                     }
                     DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                        DropdownMenuItem(text = { Text("Settings") }, onClick = {
+                        DropdownMenuItem(text = { Text(stringResource(R.string.settings)) }, onClick = {
                             menuOpen = false
                             onOpenSettings()
                         })
-                        DropdownMenuItem(text = { Text("History") }, onClick = {
+                        DropdownMenuItem(text = { Text(stringResource(R.string.history)) }, onClick = {
                             menuOpen = false
                             onOpenHistory()
                         })
-                        DropdownMenuItem(text = { Text("Favourites") }, onClick = {
+                        DropdownMenuItem(text = { Text(stringResource(R.string.favourites)) }, onClick = {
                             menuOpen = false
                             onOpenFavorites()
                         })
-                        DropdownMenuItem(text = { Text("About") }, onClick = {
+                        DropdownMenuItem(text = { Text(stringResource(R.string.about)) }, onClick = {
                             menuOpen = false
                             onOpenAbout()
                         })
@@ -165,7 +166,7 @@ fun MainScreen(
                     ) {
                         LangDropdown(vm.src, { vm.updateSrc(it) }, Modifier.weight(1f))
                         IconButton(onClick = vm::swap, modifier = Modifier.size(48.dp)) {
-                            Icon(painterResource(R.drawable.ic_swap), "Swap languages")
+                            Icon(painterResource(R.drawable.ic_swap), stringResource(R.string.swap_languages))
                         }
                         LangDropdown(vm.trg, { vm.updateTrg(it) }, Modifier.weight(1f), exclude = vm.src)
                     }
@@ -178,7 +179,7 @@ fun MainScreen(
                     shape = RoundedCornerShape(24.dp),
                     minLines = 3,
                     maxLines = 6,
-                    placeholder = { Text("Search for a word, an expression or enter a long text") },
+                    placeholder = { Text(stringResource(R.string.search_hint)) },
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                     keyboardActions = KeyboardActions(onSearch = {
                         focus.clearFocus()
@@ -193,7 +194,7 @@ fun MainScreen(
                         ) {
                             if (vm.query.isNotEmpty()) {
                                 IconButton(onClick = vm::clear, modifier = Modifier.size(48.dp)) {
-                                    Icon(Icons.Default.Close, "Clear")
+                                    Icon(Icons.Default.Close, stringResource(R.string.clear))
                                 }
                             }
                             FilledIconButton(
@@ -202,7 +203,7 @@ fun MainScreen(
                                     vm.search()
                                 },
                                 modifier = Modifier.size(48.dp),
-                            ) { Icon(Icons.Default.Search, "Search") }
+                            ) { Icon(Icons.Default.Search, stringResource(R.string.search)) }
                         }
                     },
                 )
@@ -214,12 +215,12 @@ fun MainScreen(
             val res = vm.result
             when {
                 err != null -> Text(
-                    "Error: $err",
+                    stringResource(R.string.error_with_message, err),
                     color = MaterialTheme.colorScheme.error,
                     modifier = Modifier.padding(16.dp),
                 )
                 res == null -> Unit
-                res.isEmpty -> Text("No results found.", modifier = Modifier.padding(16.dp))
+                res.isEmpty -> Text(stringResource(R.string.no_results), modifier = Modifier.padding(16.dp))
                 else -> Results(vm, res)
             }
             }
@@ -247,7 +248,7 @@ fun LangDropdown(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                selected.name,
+                LocalContext.current.langLabel(selected.code, selected.name),
                 style = MaterialTheme.typography.titleMedium,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -292,7 +293,7 @@ internal fun AccentButton(label: String, onClick: () -> Unit) {
 @Composable
 internal fun SpeakButton(onClick: () -> Unit) {
     IconButton(onClick = onClick, modifier = Modifier.size(36.dp)) {
-        Icon(painterResource(R.drawable.ic_volume), "Pronounce", Modifier.size(20.dp))
+        Icon(painterResource(R.drawable.ic_volume), stringResource(R.string.pronounce), Modifier.size(20.dp))
     }
 }
 
@@ -346,7 +347,7 @@ internal fun rememberCopier(): (String) -> Unit {
             haptics.performHapticFeedback(HapticFeedbackType.LongPress)
             // Android 13+ shows its own "copied" confirmation.
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
-                Toast.makeText(ctx, "Copied", Toast.LENGTH_SHORT).show()
+                Toast.makeText(ctx, ctx.getString(R.string.copied), Toast.LENGTH_SHORT).show()
             }
         }
         copy

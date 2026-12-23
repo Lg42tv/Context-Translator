@@ -2,6 +2,7 @@
 
 package app.contexttranslator
 
+import androidx.compose.ui.res.stringResource
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.BorderStroke
@@ -78,7 +79,7 @@ fun WikiContent(vm: MainViewModel) {
                 Row(Modifier.padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
                     WikiLangButton(vm.wikiSrc, vm.wikiLangs, null, { vm.updateWikiSrc(it) }, Modifier.weight(1f))
                     IconButton(onClick = vm::swapWiki, modifier = Modifier.size(48.dp)) {
-                        Icon(painterResource(R.drawable.ic_swap), "Swap languages")
+                        Icon(painterResource(R.drawable.ic_swap), stringResource(R.string.swap_languages))
                     }
                     WikiLangButton(vm.wikiTrg, vm.wikiLangs, vm.wikiSrc, { vm.updateWikiTrg(it) }, Modifier.weight(1f))
                 }
@@ -91,7 +92,7 @@ fun WikiContent(vm: MainViewModel) {
                 shape = RoundedCornerShape(24.dp),
                 minLines = 3,
                 maxLines = 6,
-                placeholder = { Text("Search for a Wikipedia article") },
+                placeholder = { Text(stringResource(R.string.wiki_search_hint)) },
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                 keyboardActions = KeyboardActions(onSearch = {
                     focus.clearFocus()
@@ -105,7 +106,7 @@ fun WikiContent(vm: MainViewModel) {
                     ) {
                         if (vm.wikiQuery.isNotEmpty()) {
                             IconButton(onClick = vm::wikiClear, modifier = Modifier.size(48.dp)) {
-                                Icon(Icons.Default.Close, "Clear")
+                                Icon(Icons.Default.Close, stringResource(R.string.clear))
                             }
                         }
                         FilledIconButton(
@@ -114,7 +115,7 @@ fun WikiContent(vm: MainViewModel) {
                                 vm.wikiSearch()
                             },
                             modifier = Modifier.size(48.dp),
-                        ) { Icon(Icons.Default.Search, "Search") }
+                        ) { Icon(Icons.Default.Search, stringResource(R.string.search)) }
                     }
                 },
             )
@@ -135,16 +136,16 @@ fun WikiContent(vm: MainViewModel) {
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             if (err != null) {
-                Text("Error: $err", color = MaterialTheme.colorScheme.error)
+                Text(stringResource(R.string.error_with_message, err), color = MaterialTheme.colorScheme.error)
             }
             if (res != null) WikiResultCard(vm, res)
             if (list != null) {
                 if (list.isEmpty() && data.isEmpty()) {
-                    Text("No articles found.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(stringResource(R.string.no_articles), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 if (list.isNotEmpty()) {
                     Text(
-                        if (res == null) "Which article do you mean?" else "Other matches",
+                        if (res == null) stringResource(R.string.which_article) else stringResource(R.string.other_matches),
                         style = MaterialTheme.typography.titleSmall,
                         color = MaterialTheme.colorScheme.primary,
                     )
@@ -163,7 +164,7 @@ fun WikiContent(vm: MainViewModel) {
                     // Wikidata items sit below the Wikipedia matches, separated by a divider.
                     if (list.isNotEmpty()) HorizontalDivider(Modifier.padding(vertical = 4.dp))
                     Text(
-                        "From Wikidata",
+                        stringResource(R.string.from_wikidata),
                         style = MaterialTheme.typography.titleSmall,
                         color = MaterialTheme.colorScheme.primary,
                     )
@@ -225,7 +226,7 @@ private fun WikiResultCard(vm: MainViewModel, r: WikiResult) {
                 }
                 if (r.trgTitle == null) {
                     Text(
-                        "No $trgName Wikipedia article for this. This is its Wikidata label.",
+                        stringResource(R.string.wikidata_label_only, trgName),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -241,13 +242,13 @@ private fun WikiResultCard(vm: MainViewModel, r: WikiResult) {
                 }
             } else {
                 Text(
-                    if (r.qid == null) "This article is not linked to other languages." else "Nothing found in $trgName.",
+                    if (r.qid == null) stringResource(R.string.not_linked) else stringResource(R.string.nothing_found_in, trgName),
                     style = MaterialTheme.typography.bodyLarge,
                 )
             }
             Spacer(Modifier.height(12.dp))
             Text(
-                "$srcName: ${r.srcTitle}",
+                stringResource(R.string.title_in_language, srcName, r.srcTitle),
                 style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.combinedClickable(onClick = {}, onLongClick = { copy(r.srcTitle) }),
             )
@@ -267,7 +268,7 @@ private fun WikiResultCard(vm: MainViewModel, r: WikiResult) {
                         } catch (e: Exception) {
                             // no browser installed
                         }
-                    }) { Text("Open article") }
+                    }) { Text(stringResource(R.string.open_article)) }
                 }
             }
         }
@@ -296,7 +297,7 @@ internal fun WikiLangButton(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                selected.name,
+                LocalContext.current.langLabel(selected.code, selected.name),
                 style = MaterialTheme.typography.titleMedium,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -327,19 +328,24 @@ internal fun WikiLangDialog(
 ) {
     var filter by rememberSaveable { mutableStateOf("") }
     val f = filter.trim().lowercase()
-    val shown = if (f.isEmpty()) langs else langs.filter { it.name.lowercase().contains(f) || it.code.lowercase().startsWith(f) }
+    val ctx = LocalContext.current
+    val sorted = ctx.sortedByLabel(langs)
+    val shown = if (f.isEmpty()) sorted else sorted.filter {
+        it.name.lowercase().contains(f) || ctx.langLabel(it.code, it.name).lowercase().contains(f) ||
+            it.code.lowercase().startsWith(f)
+    }
     AlertDialog(
         onDismissRequest = onDismiss,
         confirmButton = {},
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
-        title = { Text("Language") },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+        title = { Text(stringResource(R.string.language)) },
         text = {
             Column {
                 OutlinedTextField(
                     value = filter,
                     onValueChange = { filter = it },
                     singleLine = true,
-                    placeholder = { Text("Search") },
+                    placeholder = { Text(stringResource(R.string.search)) },
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Spacer(Modifier.height(8.dp))
@@ -353,7 +359,7 @@ internal fun WikiLangDialog(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Text(
-                                l.name,
+                                ctx.langLabel(l.code, l.name),
                                 style = MaterialTheme.typography.bodyLarge,
                                 color = if (l.code == selected.code) MaterialTheme.colorScheme.primary
                                 else MaterialTheme.colorScheme.onSurface,

@@ -53,7 +53,7 @@ class ReversoRepository(context: Context) {
         // Nothing parsed and none of the usual page parts: not the same as "no results".
         if (result.isEmpty && html.isNotBlank() && REVERSO_MARKERS.none { html.contains(it) }) {
             SiteCheck.log("Reverso", "unexpected page", html)
-            throw IOException("Reverso: unexpected page, its layout may have changed")
+            throw AppException(R.string.site_layout, "Reverso")
         }
         return result
     }
@@ -154,7 +154,7 @@ class ReversoRepository(context: Context) {
         // Say why there is nothing, so it is visible in the app instead of silently missing.
         if (list.isEmpty()) {
             if (html.isNotBlank()) SiteCheck.log("Merriam-Webster", "no transcription found", html)
-            throw IOException(if (html.isBlank()) "word not found" else "no transcription, the page layout may have changed")
+            throw AppException(if (html.isBlank()) R.string.word_not_found else R.string.no_transcription)
         }
         return list
     }
@@ -173,7 +173,7 @@ class ReversoRepository(context: Context) {
         val list = withContext(Dispatchers.Default) { CambridgeDictionary.parse(html) }
         if (list.isEmpty()) {
             if (html.isNotBlank()) SiteCheck.log("Cambridge", "no transcription found", html)
-            throw IOException(if (html.isBlank()) "word not found" else "no transcription, the page layout may have changed")
+            throw AppException(if (html.isBlank()) R.string.word_not_found else R.string.no_transcription)
         }
         return list
     }
@@ -228,11 +228,12 @@ class ReversoRepository(context: Context) {
             notFound -> ""
             markers.any { html.contains(it) } -> html
             else -> {
-                val why = failure?.let { "WebView error: $it" }
-                    ?: if (SiteCheck.isChallenge(html)) "verification check not passed"
-                    else "blocked, or the page layout changed"
-                SiteCheck.log(site, "WebView: $why", html)
-                throw IOException("$site: $why")
+                val error = failure?.let { AppException(R.string.webview_error, site, it) }
+                    ?: if (SiteCheck.isChallenge(html)) AppException(R.string.webview_check, site)
+                    else AppException(R.string.webview_blocked, site)
+                // The log stays in the app's default (English) wording.
+                SiteCheck.log(site, "WebView failed: ${failure ?: "no usable page"}", html)
+                throw error
             }
         }
     }

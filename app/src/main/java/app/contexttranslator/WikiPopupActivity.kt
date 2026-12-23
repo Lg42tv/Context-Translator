@@ -1,5 +1,6 @@
 package app.contexttranslator
 
+import androidx.compose.ui.res.stringResource
 import android.app.Application
 import android.content.Intent
 import android.net.Uri
@@ -152,7 +153,8 @@ class WikiPopupViewModel(app: Application) : AndroidViewModel(app) {
     private var autoJob: Job? = null
     private var extractJob: Job? = null
 
-    fun langName(code: String): String = langs.firstOrNull { it.code == code }?.name ?: code
+    fun langName(code: String): String =
+        getApplication<Application>().langLabel(code, langs.firstOrNull { it.code == code }?.name ?: code)
 
     fun lang(code: String): WikiLang =
         langs.firstOrNull { it.code == code } ?: WikiLang(code, code, code + "wiki")
@@ -273,7 +275,7 @@ class WikiPopupViewModel(app: Application) : AndroidViewModel(app) {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                if (id == counter) error = e.message ?: "Something went wrong"
+                if (id == counter) error = getApplication<Application>().errorText(e)
             } finally {
                 if (id == counter) loading = false
             }
@@ -322,7 +324,7 @@ class WikiPopupViewModel(app: Application) : AndroidViewModel(app) {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                if (id == counter) error = e.message ?: "Something went wrong"
+                if (id == counter) error = getApplication<Application>().errorText(e)
             } finally {
                 if (id == counter) loading = false
             }
@@ -371,13 +373,14 @@ private fun WikiPopupContent(
                         )
                         Spacer(Modifier.height(2.dp))
                         Text(
-                            "${vm.langName(vm.srcCode)} \u2192 ${vm.langName(vm.trgCode)} \u00b7 Wikipedia",
+                            stringResource(R.string.lang_pair, vm.langName(vm.srcCode), vm.langName(vm.trgCode)) +
+                                " \u00b7 " + stringResource(R.string.wikipedia),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                     IconButton(onClick = vm::swap) {
-                        Icon(painterResource(R.drawable.ic_swap), "Swap languages")
+                        Icon(painterResource(R.drawable.ic_swap), stringResource(R.string.swap_languages))
                     }
                 }
 
@@ -412,14 +415,14 @@ private fun WikiPopupResult(vm: WikiPopupViewModel, r: WikiResult) {
                 Text(shown, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                 if (r.trgTitle == null) {
                     Text(
-                        "No ${vm.langName(vm.trgCode)} Wikipedia article for this. This is its Wikidata label.",
+                        stringResource(R.string.wikidata_label_only, vm.langName(vm.trgCode)),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             } else {
                 Text(
-                    if (r.qid == null) "This article is not linked to other languages." else "Nothing found in ${vm.langName(vm.trgCode)}.",
+                    if (r.qid == null) stringResource(R.string.not_linked) else stringResource(R.string.nothing_found_in, vm.langName(vm.trgCode)),
                     style = MaterialTheme.typography.bodyLarge,
                 )
             }
@@ -483,7 +486,7 @@ private fun OpenPageButton(url: String?) {
             }
         },
         modifier = Modifier.size(40.dp),
-    ) { Icon(painterResource(R.drawable.ic_open_in_new), "Open article") }
+    ) { Icon(painterResource(R.drawable.ic_open_in_new), stringResource(R.string.open_article)) }
 }
 
 /** The matches (or the chosen article) of the Wiki popup; also used inside the Quick Settings popup. */
@@ -499,11 +502,11 @@ internal fun WikiPopupBody(vm: WikiPopupViewModel, modifier: Modifier = Modifier
                 Modifier.fillMaxWidth().padding(vertical = 16.dp),
                 contentAlignment = Alignment.Center,
             ) { CircularProgressIndicator() }
-            err != null -> Text("Error: $err", color = MaterialTheme.colorScheme.error)
+            err != null -> Text(stringResource(R.string.error_with_message, err), color = MaterialTheme.colorScheme.error)
             result != null -> WikiPopupResult(vm, result)
             candidates == null -> Unit
             candidates.isEmpty() && data.isEmpty() -> Text(
-                "No articles found.",
+                stringResource(R.string.no_articles),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             else -> {
@@ -512,7 +515,7 @@ internal fun WikiPopupBody(vm: WikiPopupViewModel, modifier: Modifier = Modifier
                     // Wikidata items sit below the Wikipedia matches, separated by a divider.
                     if (candidates.isNotEmpty()) HorizontalDivider(Modifier.padding(vertical = 4.dp))
                     Text(
-                        "From Wikidata",
+                        stringResource(R.string.from_wikidata),
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.padding(top = 4.dp),
@@ -558,13 +561,13 @@ internal fun WikiPopupButtons(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (result != null) {
-            TextButton(onClick = vm::back) { Text("Back") }
+            TextButton(onClick = vm::back) { Text(stringResource(R.string.back)) }
         }
-        TextButton(onClick = onClose) { Text("Close") }
+        TextButton(onClick = onClose) { Text(stringResource(R.string.close)) }
         Spacer(Modifier.size(8.dp))
         Button(
             onClick = { onOpenApp(result?.srcTitle ?: vm.text.trim(), vm.srcCode, vm.trgCode) },
             enabled = vm.text.isNotBlank(),
-        ) { Text("Open in app") }
+        ) { Text(stringResource(R.string.open_in_app)) }
     }
 }

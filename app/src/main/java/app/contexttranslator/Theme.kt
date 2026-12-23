@@ -27,17 +27,17 @@ const val THEME_BLACK = "black"
 const val PALETTE_DYNAMIC = "dynamic"
 
 /** A palette = a seed color run through Google's Material 3 algorithm (Google's material-color-utilities, Kotlin version). */
-data class Palette(val id: String, val name: String, val seed: Int, val style: Variant)
+data class Palette(val id: String, val name: Int, val seed: Int, val style: Variant)
 
 val PALETTES = listOf(
-    Palette("blue", "Blue", 0xFF1A73E8.toInt(), Variant.TONAL_SPOT),
-    Palette("teal", "Teal", 0xFF009688.toInt(), Variant.TONAL_SPOT),
-    Palette("green", "Green", 0xFF34A853.toInt(), Variant.TONAL_SPOT),
-    Palette("amber", "Amber", 0xFFFBBC04.toInt(), Variant.TONAL_SPOT),
-    Palette("orange", "Orange", 0xFFFF6D00.toInt(), Variant.TONAL_SPOT),
-    Palette("rose", "Rose", 0xFFE91E63.toInt(), Variant.TONAL_SPOT),
-    Palette("purple", "Purple", 0xFF6750A4.toInt(), Variant.TONAL_SPOT),
-    Palette("slate", "Slate", 0xFF607D8B.toInt(), Variant.NEUTRAL),
+    Palette("blue", R.string.palette_blue, 0xFF1A73E8.toInt(), Variant.TONAL_SPOT),
+    Palette("teal", R.string.palette_teal, 0xFF009688.toInt(), Variant.TONAL_SPOT),
+    Palette("green", R.string.palette_green, 0xFF34A853.toInt(), Variant.TONAL_SPOT),
+    Palette("amber", R.string.palette_amber, 0xFFFBBC04.toInt(), Variant.TONAL_SPOT),
+    Palette("orange", R.string.palette_orange, 0xFFFF6D00.toInt(), Variant.TONAL_SPOT),
+    Palette("rose", R.string.palette_rose, 0xFFE91E63.toInt(), Variant.TONAL_SPOT),
+    Palette("purple", R.string.palette_purple, 0xFF6750A4.toInt(), Variant.TONAL_SPOT),
+    Palette("slate", R.string.palette_slate, 0xFF607D8B.toInt(), Variant.NEUTRAL),
 )
 
 @Composable

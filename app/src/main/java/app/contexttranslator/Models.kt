@@ -117,15 +117,16 @@ data class Synonyms(val synonyms: List<WordGroup>, val antonyms: List<WordGroup>
 val DEFAULT_SECTIONS =
     listOf("transcription", "translation", "synonyms", "antonyms", "images", "examples", "expressions")
 
-fun sectionTitle(id: String): String = when (id) {
-    "transcription" -> "Transcription"
-    "translation" -> "Translation"
-    "synonyms" -> "Synonyms"
-    "antonyms" -> "Antonyms"
-    "images" -> "Images"
-    "examples" -> "Examples"
-    "expressions" -> "Expressions"
-    else -> id
+/** The string resource with a section's title, or 0 for an unknown id. */
+fun sectionTitle(id: String): Int = when (id) {
+    "transcription" -> R.string.section_transcription
+    "translation" -> R.string.section_translation
+    "synonyms" -> R.string.section_synonyms
+    "antonyms" -> R.string.section_antonyms
+    "images" -> R.string.section_images
+    "examples" -> R.string.section_examples
+    "expressions" -> R.string.section_expressions
+    else -> 0
 }
 
 /** Keeps a saved order valid: known ids only, no duplicates, nothing missing. */

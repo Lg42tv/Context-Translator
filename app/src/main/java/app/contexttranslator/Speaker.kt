@@ -80,7 +80,7 @@ class Speaker(context: Context) {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                toast("Online voice unavailable, using phone voice")
+                toast(appContext.getString(R.string.voice_online_unavailable))
             }
         }
         speakLocal(text, lang, accent)
@@ -184,13 +184,13 @@ class Speaker(context: Context) {
 
     private fun speakLocal(text: String, lang: Lang, accent: String) {
         if (!ready) {
-            toast("Voice engine is not ready yet")
+            toast(appContext.getString(R.string.voice_not_ready))
             return
         }
         val tag = if (lang.code == "en") (if (accent == ACCENT_UK) "en-GB" else "en-US") else lang.code
         val res = tts.setLanguage(Locale.forLanguageTag(tag))
         if (res == TextToSpeech.LANG_MISSING_DATA || res == TextToSpeech.LANG_NOT_SUPPORTED) {
-            toast("No ${lang.name} voice installed (Settings > Text-to-speech)")
+            toast(appContext.getString(R.string.voice_missing, appContext.langLabel(lang.code, lang.name)))
             return
         }
         tts.speak(text.take(TextToSpeech.getMaxSpeechInputLength()), TextToSpeech.QUEUE_FLUSH, null, "ctx")

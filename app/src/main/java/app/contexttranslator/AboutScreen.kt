@@ -1,5 +1,7 @@
 package app.contexttranslator
 
+import androidx.annotation.StringRes
+import androidx.compose.ui.res.stringResource
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -50,51 +52,50 @@ import androidx.compose.ui.unit.dp
 
 private const val REPO_URL = "https://github.com/Lg42tv/Context-Translator"
 private const val ISSUES_URL = "$REPO_URL/issues"
-private const val SHORT_DESCRIPTION = "Translate words and phrases with examples, synonyms, images and audio."
 
 /** An open source library the app uses; shown on the licenses screen. */
-private class Library(val name: String, val use: String, val license: String, val url: String)
+private class Library(val name: String, @StringRes val use: Int, val license: String, val url: String)
 
 private val LIBRARIES = listOf(
     Library(
         "Jetpack Compose",
-        "User interface (UI, Foundation, Material 3, Material icons core)",
+        R.string.lib_compose,
         "Apache 2.0",
         "https://developer.android.com/jetpack/compose",
     ),
     Library(
         "AndroidX Activity Compose",
-        "Activity integration, edge-to-edge, back handling",
+        R.string.lib_activity,
         "Apache 2.0",
         "https://developer.android.com/jetpack/androidx/releases/activity",
     ),
     Library(
         "AndroidX Lifecycle ViewModel Compose",
-        "State holders",
+        R.string.lib_lifecycle,
         "Apache 2.0",
         "https://developer.android.com/jetpack/androidx/releases/lifecycle",
     ),
     Library(
         "Kotlin Coroutines",
-        "Background work",
+        R.string.lib_coroutines,
         "Apache 2.0",
         "https://github.com/Kotlin/kotlinx.coroutines",
     ),
     Library(
         "OkHttp",
-        "Network requests, audio and image downloads",
+        R.string.lib_okhttp,
         "Apache 2.0",
         "https://github.com/lysine-dev/okhttp",
     ),
     Library(
         "jsoup",
-        "Reading the result pages",
+        R.string.lib_jsoup,
         "MIT",
         "https://jsoup.org",
     ),
     Library(
         "Material Color Utilities",
-        "Color palettes (Kotlin version, unmodified)",
+        R.string.lib_mcu,
         "Apache 2.0",
         "https://github.com/material-foundation/material-color-utilities",
     ),
@@ -126,7 +127,7 @@ private fun openUrl(ctx: Context, url: String) {
     try {
         ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
     } catch (e: Exception) {
-        Toast.makeText(ctx, "No app found to open this link", Toast.LENGTH_SHORT).show()
+        Toast.makeText(ctx, ctx.getString(R.string.no_app_for_link), Toast.LENGTH_SHORT).show()
     }
 }
 
@@ -146,10 +147,10 @@ fun AboutScreen(onBack: () -> Unit, onOpenLicenses: () -> Unit) {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("About") },
+                title = { Text(stringResource(R.string.about)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back))
                     }
                 },
             )
@@ -173,14 +174,14 @@ fun AboutScreen(onBack: () -> Unit, onOpenLicenses: () -> Unit) {
             if (version.isNotEmpty()) {
                 Spacer(Modifier.height(2.dp))
                 Text(
-                    "Version $version",
+                    stringResource(R.string.version, version),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
             Spacer(Modifier.height(12.dp))
             Text(
-                SHORT_DESCRIPTION,
+                stringResource(R.string.short_description),
                 style = MaterialTheme.typography.bodyLarge,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.padding(horizontal = 16.dp),
@@ -189,62 +190,55 @@ fun AboutScreen(onBack: () -> Unit, onOpenLicenses: () -> Unit) {
 
             Card(Modifier.fillMaxWidth()) {
                 Column {
-                    AboutRow("Source code", "github.com/Lg42tv/Context-Translator", external = true) {
+                    AboutRow(stringResource(R.string.source_code), "github.com/Lg42tv/Context-Translator", external = true) {
                         openUrl(ctx, REPO_URL)
                     }
                     HorizontalDivider(Modifier.padding(horizontal = 16.dp))
-                    AboutRow("Report a problem", "Open an issue on GitHub", external = true) {
+                    AboutRow(stringResource(R.string.report_problem), stringResource(R.string.open_issue), external = true) {
                         openUrl(ctx, ISSUES_URL)
                     }
                     HorizontalDivider(Modifier.padding(horizontal = 16.dp))
-                    AboutRow("Open source licenses", "Libraries used by this app", external = false) {
+                    AboutRow(stringResource(R.string.licenses_title), stringResource(R.string.licenses_subtitle), external = false) {
                         onOpenLicenses()
                     }
                 }
             }
 
             Spacer(Modifier.height(28.dp))
-            SectionLabel("Credits")
+            SectionLabel(stringResource(R.string.credits))
             Card(Modifier.fillMaxWidth()) {
                 Column {
                     CreditItem(
                         "Reverso Context",
-                        "Translations, example sentences, expressions, synonyms, antonyms, images and online " +
-                            "voices. All of that content belongs to Reverso and its sources. Reverso and " +
-                            "Reverso Context are products of Reverso Technologies Inc.",
+                        stringResource(R.string.credit_reverso),
                     )
                     HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                     CreditItem(
-                        "Wikipedia and Wikidata",
-                        "Article search, article titles, short descriptions and the list of languages in the " +
-                            "Wikipedia tab. Wikipedia text is available under CC BY-SA 4.0 and Wikidata " +
-                            "under CC0. Wikipedia and Wikidata are projects of the Wikimedia Foundation.",
+                        stringResource(R.string.credit_wikipedia_title),
+                        stringResource(R.string.credit_wikipedia),
                     )
                     HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                     CreditItem(
                         "Merriam-Webster",
-                        "Transcriptions of English words. Content belongs to Merriam-Webster, Incorporated.",
+                        stringResource(R.string.credit_merriam),
                     )
                     HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                     CreditItem(
                         "Cambridge Dictionary",
-                        "IPA transcriptions of English words. Content belongs to Cambridge University " +
-                            "Press & Assessment.",
+                        stringResource(R.string.credit_cambridge),
                     )
                     HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                     CreditItem(
                         "Material Color Utilities",
-                        "Color palettes use Google's open source color algorithm (Kotlin version).",
+                        stringResource(R.string.credit_mcu),
                     )
                     HorizontalDivider(Modifier.padding(horizontal = 16.dp))
-                    CreditItem("Material Design 3 and Jetpack Compose", "The design system and UI toolkit.")
+                    CreditItem("Material Design 3 and Jetpack Compose", stringResource(R.string.credit_compose))
                 }
             }
             Spacer(Modifier.height(16.dp))
             Text(
-                "Context Translator is an unofficial app. It is not affiliated with, endorsed by or " +
-                    "sponsored by Reverso, Merriam-Webster, Cambridge University Press & Assessment, Wikipedia or " +
-                    "the Wikimedia Foundation. All names and trademarks belong to their owners.",
+                stringResource(R.string.unofficial_notice),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
@@ -262,10 +256,10 @@ fun LicensesScreen(onBack: () -> Unit, onOpenText: (String) -> Unit) {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Open source licenses") },
+                title = { Text(stringResource(R.string.licenses_title)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back))
                     }
                 },
             )
@@ -278,7 +272,7 @@ fun LicensesScreen(onBack: () -> Unit, onOpenText: (String) -> Unit) {
                 .padding(horizontal = 16.dp),
         ) {
             Spacer(Modifier.height(8.dp))
-            SectionLabel("This app")
+            SectionLabel(stringResource(R.string.this_app))
             Card(Modifier.fillMaxWidth()) {
                 AboutRow("Context Translator", "GNU General Public License v3.0", external = false) {
                     onOpenText("gpl-3.0.txt")
@@ -286,12 +280,12 @@ fun LicensesScreen(onBack: () -> Unit, onOpenText: (String) -> Unit) {
             }
 
             Spacer(Modifier.height(24.dp))
-            SectionLabel("Libraries")
+            SectionLabel(stringResource(R.string.libraries))
             Card(Modifier.fillMaxWidth()) {
                 Column {
                     LIBRARIES.forEachIndexed { i, lib ->
                         if (i > 0) HorizontalDivider(Modifier.padding(horizontal = 16.dp))
-                        AboutRow(lib.name, lib.use + " \u00B7 " + lib.license, external = true) {
+                        AboutRow(lib.name, stringResource(lib.use) + " \u00B7 " + lib.license, external = true) {
                             openUrl(ctx, lib.url)
                         }
                     }
@@ -299,7 +293,7 @@ fun LicensesScreen(onBack: () -> Unit, onOpenText: (String) -> Unit) {
             }
 
             Spacer(Modifier.height(24.dp))
-            SectionLabel("License texts (read offline)")
+            SectionLabel(stringResource(R.string.license_texts))
             Card(Modifier.fillMaxWidth()) {
                 Column {
                     LICENSE_TEXTS.forEachIndexed { i, l ->
@@ -320,12 +314,12 @@ fun LicensesScreen(onBack: () -> Unit, onOpenText: (String) -> Unit) {
 @Composable
 fun LicenseTextScreen(file: String, onBack: () -> Unit) {
     val ctx = LocalContext.current
-    val title = LICENSE_TEXTS.firstOrNull { it.file == file }?.name ?: "License"
+    val title = LICENSE_TEXTS.firstOrNull { it.file == file }?.name ?: stringResource(R.string.license)
     val paragraphs = remember(file) {
         try {
             ctx.assets.open("licenses/$file").bufferedReader().use { reflow(it.readText()) }
         } catch (e: Exception) {
-            listOf("This license text could not be loaded.")
+            listOf(ctx.getString(R.string.license_load_failed))
         }
     }
     Scaffold(
@@ -334,7 +328,7 @@ fun LicenseTextScreen(file: String, onBack: () -> Unit) {
                 title = { Text(title) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back))
                     }
                 },
             )

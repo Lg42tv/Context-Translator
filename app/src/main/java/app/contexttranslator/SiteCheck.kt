@@ -1,11 +1,15 @@
 package app.contexttranslator
 
+import androidx.annotation.StringRes
 import android.util.Log
 import okhttp3.Response
 import java.io.IOException
 
 /** The site refused a plain request; a real WebView may still get through. */
-class BlockedException(message: String) : IOException(message)
+/** An error with a translatable text: a string resource and its arguments (see [errorText]). */
+open class AppException(@StringRes val textId: Int, vararg val textArgs: Any) : IOException()
+
+class BlockedException(@StringRes textId: Int, vararg textArgs: Any) : AppException(textId, *textArgs)
 
 /** Works out why a site returned no usable page, and writes the reason to Logcat (tag SiteCheck). */
 object SiteCheck {
@@ -34,9 +38,9 @@ object SiteCheck {
             body,
         )
         throw when {
-            challenge -> BlockedException("$site asked for a verification check (HTTP ${resp.code})")
-            resp.code == 429 -> IOException("$site: too many requests (HTTP 429), try again later")
-            resp.code == 403 || resp.code == 503 -> BlockedException("$site refused the request (HTTP ${resp.code})")
+            challenge -> BlockedException(R.string.site_verification, site, resp.code)
+            resp.code == 429 -> AppException(R.string.site_rate_limit, site)
+            resp.code == 403 || resp.code == 503 -> BlockedException(R.string.site_refused, site, resp.code)
             else -> IOException("$site: HTTP ${resp.code}")
         }
     }

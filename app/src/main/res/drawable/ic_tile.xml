@@ -3,11 +3,15 @@
     android:height="24dp"
     android:viewportWidth="624"
     android:viewportHeight="624">
-    <!-- The two triangles of the app icon as one flat shape (Quick Settings tiles are tinted by the system). -->
+    <!-- The app icon (two triangles and the centre dot) in one colour, as the system tints it. The gap is a bit
+         wider than in the launcher icon so the dot stays separate at small sizes. -->
     <path
         android:fillColor="#FFFFFFFF"
-        android:pathData="M40,40L537,40L40,537Z" />
+        android:pathData="M40,40L517,40L40,517Z" />
     <path
         android:fillColor="#FFFFFFFF"
-        android:pathData="M584,87L584,584L87,584Z" />
+        android:pathData="M584,107L584,584L107,584Z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M283,312a29,29 0 1,0 58,0a29,29 0 1,0 -58,0Z" />
 </vector>
