@@ -93,6 +93,10 @@ fun AppRoot(
             vm.updateNotification(true)
         } else {
             Toast.makeText(appCtx, R.string.notification_denied, Toast.LENGTH_LONG).show()
+            // Refused for good (the system no longer shows its dialog): send the user to the system settings.
+            if (activity?.shouldShowRequestPermissionRationale(QuickNotification.PERMISSION) == false) {
+                QuickNotification.openSystemSettings(appCtx)
+            }
         }
     }
 
@@ -152,8 +156,17 @@ fun AppRoot(
                 onFixedModeChange = { vm.updateFixedMode(it) },
                 notificationEnabled = vm.notificationEnabled,
                 onNotificationChange = { on ->
-                    if (on && !QuickNotification.allowed(appCtx)) notificationPermission.launch(QuickNotification.PERMISSION)
-                    else vm.updateNotification(on)
+                    if (on && !QuickNotification.allowed(appCtx)) {
+                        if (!QuickNotification.permissionGranted(appCtx)) {
+                            notificationPermission.launch(QuickNotification.PERMISSION)
+                        } else {
+                            // Notifications are switched off for the app in the system: open that screen.
+                            Toast.makeText(appCtx, R.string.notification_denied, Toast.LENGTH_LONG).show()
+                            QuickNotification.openSystemSettings(appCtx)
+                        }
+                    } else {
+                        vm.updateNotification(on)
+                    }
                 },
                 autoLayout = vm.autoLayout,
                 onAutoLayoutChange = { vm.updateAutoLayout(it) },

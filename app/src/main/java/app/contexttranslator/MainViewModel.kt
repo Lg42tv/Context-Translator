@@ -504,6 +504,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun updateAutoLayout(on: Boolean) {
         autoLayout = on
         prefs.autoLayout = on
+        // Each switch starts again from 100 %, not from the size used last.
+        layoutPercent = LAYOUT_DEFAULT
+        prefs.layoutPercent = LAYOUT_DEFAULT
     }
 
     fun updateLayoutPercent(percent: Int) {

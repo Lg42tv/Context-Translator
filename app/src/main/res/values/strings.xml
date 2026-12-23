@@ -103,7 +103,7 @@
     <string name="notification_off">Off: no notification</string>
     <string name="notification_text">Tap to translate</string>
     <string name="notification_channel">Quick translate</string>
-    <string name="notification_denied">Notification permission was not granted</string>
+    <string name="notification_denied">Notifications are blocked. Allow them in the system settings.</string>
     <string name="layout_size">Layout size</string>
     <string name="layout_auto_title">Automatic size</string>
     <string name="layout_auto_on">On: uses your system size</string>

@@ -8,7 +8,9 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
+import android.provider.Settings
 
 /**
  * The optional persistent notification (Settings > Notification). Pressing it opens the same popup as the
@@ -21,9 +23,34 @@ object QuickNotification {
     private const val CHANNEL = "quick_translate"
     private const val ID = 1
 
-    fun allowed(context: Context): Boolean =
+    /** The runtime permission (always true below Android 13). */
+    fun permissionGranted(context: Context): Boolean =
         Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
             context.checkSelfPermission(PERMISSION) == PackageManager.PERMISSION_GRANTED
+
+    /** The app may post: permission granted and notifications not switched off for the app in the system. */
+    fun allowed(context: Context): Boolean =
+        permissionGranted(context) &&
+            (context.getSystemService(NotificationManager::class.java)?.areNotificationsEnabled() ?: true)
+
+    /** Opens the app's notification settings in the system (fallback when the app cannot post). */
+    fun openSystemSettings(context: Context) {
+        val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+            .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        try {
+            context.startActivity(intent)
+        } catch (e: Exception) {
+            try {
+                context.startActivity(
+                    Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + context.packageName))
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                )
+            } catch (e2: Exception) {
+                // no settings screen to open
+            }
+        }
+    }
 
     /** Shows the notification when it is switched on (and allowed), removes it otherwise. */
     fun apply(context: Context, prefs: Prefs) {
