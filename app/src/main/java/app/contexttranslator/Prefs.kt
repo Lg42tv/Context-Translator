@@ -79,8 +79,15 @@ class Prefs(context: Context) {
             sp.edit().putString("last_mode", v).apply()
         }
 
+    /** MODE_CONTEXT (default) or MODE_WIKI: the tab to open on when [saveLastState] is off. */
+    var fixedMode: String
+        get() = sp.getString("fixed_mode", MODE_CONTEXT)?.takeIf { it == MODE_WIKI } ?: MODE_CONTEXT
+        set(v) {
+            sp.edit().putString("fixed_mode", v).apply()
+        }
+
     /** The tab to start on. */
-    fun startMode(): String = if (saveLastState) lastMode else MODE_CONTEXT
+    fun startMode(): String = if (saveLastState) lastMode else fixedMode
 
     /** Text selection menu entries (shown in other apps' menus); both on by default. */
     var menuContext: Boolean

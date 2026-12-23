@@ -16,7 +16,7 @@ MADE FOR QUICK LOOKUPS
 - Select text in any app and choose Context translate: a small popup shows the translations, and one tap opens the full app
 - Or choose Wiki translate to see a Wikipedia article's title in another language, with the first sentences of both articles (both menu entries can be switched off in Settings)
 - A Quick Settings tile that opens a translate popup with its own text box and language choice, for Context or Wikipedia
-- Reopens on the tab you used last (Context or Wikipedia), if you leave "Save last open state" on
+- Reopens on the tab you used last (Context or Wikipedia), or always on the one you choose if you turn "Save last open state" off
 - Local search history that never leaves your device, with a one-tap Clear all (and a switch to turn it off)
 - Favourites: tap the heart to keep a whole result on your device, even after the history is cleared
 - Press and hold a section to drag it up or down; the order and your expanded or collapsed choices are remembered

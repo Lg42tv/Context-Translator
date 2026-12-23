@@ -47,6 +47,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** When on, the app and the Quick Settings popup reopen on the tab used last. */
     var saveLastState by mutableStateOf(prefs.saveLastState)
         private set
+    var fixedMode by mutableStateOf(prefs.fixedMode)
+        private set
 
     /** Translate while typing, after [autoDelayMs] without a change (Settings). */
     var autoTranslate by mutableStateOf(prefs.autoTranslate)
@@ -175,6 +177,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun updateMode(m: String) {
         mode = m
         prefs.lastMode = m
+    }
+
+    fun updateFixedMode(m: String) {
+        fixedMode = m
+        prefs.fixedMode = m
     }
 
     fun updateSaveLastState(on: Boolean) {

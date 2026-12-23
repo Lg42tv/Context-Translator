@@ -133,6 +133,8 @@ fun AppRoot(
                 onHistoryEnabledChange = { vm.updateHistoryEnabled(it) },
                 saveLastState = vm.saveLastState,
                 onSaveLastStateChange = { vm.updateSaveLastState(it) },
+                fixedMode = vm.fixedMode,
+                onFixedModeChange = { vm.updateFixedMode(it) },
                 menuContext = vm.menuContext,
                 onMenuContextChange = { vm.updateMenuContext(it) },
                 menuWiki = vm.menuWiki,
@@ -409,6 +411,8 @@ fun SettingsScreen(
     onHistoryEnabledChange: (Boolean) -> Unit,
     saveLastState: Boolean,
     onSaveLastStateChange: (Boolean) -> Unit,
+    fixedMode: String,
+    onFixedModeChange: (String) -> Unit,
     menuContext: Boolean,
     onMenuContextChange: (Boolean) -> Unit,
     menuWiki: Boolean,
@@ -448,39 +452,6 @@ fun SettingsScreen(
                 .verticalScroll(rememberScrollState())
                 .padding(16.dp)
         ) {
-            // ---------- Translation ----------
-            SectionTitle("Translation")
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .clickable { onAutoTranslateChange(!autoTranslate) },
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
-            ) {
-                Column(Modifier.weight(1f)) {
-                    Text("Automatic translation", style = MaterialTheme.typography.bodyLarge)
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        if (autoTranslate) "On: translates while you type" else "Off: press Search to translate",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.primary,
-                    )
-                }
-                Switch(checked = autoTranslate, onCheckedChange = onAutoTranslateChange)
-            }
-            if (autoTranslate) {
-                Spacer(Modifier.height(12.dp))
-                Text("Delay: $autoDelayMs ms", style = MaterialTheme.typography.bodyLarge)
-                Slider(
-                    value = autoDelayMs.toFloat(),
-                    onValueChange = { onAutoDelayChange((it / 100f).roundToInt() * 100) },
-                    valueRange = AUTO_DELAY_MIN.toFloat()..AUTO_DELAY_MAX.toFloat(),
-                    // Stops every 100 ms.
-                    steps = (AUTO_DELAY_MAX - AUTO_DELAY_MIN) / 100 - 1,
-                )
-            }
-            Spacer(Modifier.height(24.dp))
-
             // ---------- Transcription ----------
             SectionTitle("Transcription")
             var transcriptionOpen by rememberSaveable { mutableStateOf(false) }
@@ -530,6 +501,39 @@ fun SettingsScreen(
             }
             Spacer(Modifier.height(24.dp))
 
+            // ---------- Translation ----------
+            SectionTitle("Translation")
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .clickable { onAutoTranslateChange(!autoTranslate) },
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text("Automatic translation", style = MaterialTheme.typography.bodyLarge)
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        if (autoTranslate) "On: translates while you type" else "Off: press Search to translate",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                }
+                Switch(checked = autoTranslate, onCheckedChange = onAutoTranslateChange)
+            }
+            if (autoTranslate) {
+                Spacer(Modifier.height(12.dp))
+                Text("Delay: $autoDelayMs ms", style = MaterialTheme.typography.bodyLarge)
+                Slider(
+                    value = autoDelayMs.toFloat(),
+                    onValueChange = { onAutoDelayChange((it / 100f).roundToInt() * 100) },
+                    valueRange = AUTO_DELAY_MIN.toFloat()..AUTO_DELAY_MAX.toFloat(),
+                    // Stops every 100 ms.
+                    steps = (AUTO_DELAY_MAX - AUTO_DELAY_MIN) / 100 - 1,
+                )
+            }
+            Spacer(Modifier.height(24.dp))
+
             // ---------- History ----------
             SectionTitle("History")
             Row(
@@ -565,12 +569,21 @@ fun SettingsScreen(
                     Text("Save last open state", style = MaterialTheme.typography.bodyLarge)
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        if (saveLastState) "On: opens on Context or Wikipedia, as you left it" else "Off: always opens on Context",
+                        when {
+                            saveLastState -> "On: opens on Context or Wikipedia, as you left it"
+                            fixedMode == MODE_WIKI -> "Off: always opens on Wikipedia"
+                            else -> "Off: always opens on Context"
+                        },
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.primary,
                     )
                 }
                 Switch(checked = saveLastState, onCheckedChange = onSaveLastStateChange)
+            }
+            if (!saveLastState) {
+                Spacer(Modifier.height(8.dp))
+                OptionRow("Context", fixedMode == MODE_CONTEXT) { onFixedModeChange(MODE_CONTEXT) }
+                OptionRow("Wikipedia", fixedMode == MODE_WIKI) { onFixedModeChange(MODE_WIKI) }
             }
             Spacer(Modifier.height(24.dp))
 
