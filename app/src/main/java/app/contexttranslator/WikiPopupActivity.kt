@@ -29,6 +29,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -52,6 +53,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -126,6 +128,16 @@ class WikiPopupViewModel(app: Application) : AndroidViewModel(app) {
         private set
     var candidates by mutableStateOf<List<WikiCandidate>?>(null)
         private set
+
+    /** Wikidata items for the same text (listed below the articles, under a divider). */
+    var dataCandidates by mutableStateOf<List<WikiCandidate>>(emptyList())
+        private set
+
+    /** First sentences of the chosen article and of its counterpart in the target language. */
+    var srcExtract by mutableStateOf<String?>(null)
+        private set
+    var trgExtract by mutableStateOf<String?>(null)
+        private set
     var result by mutableStateOf<WikiResult?>(null)
         private set
 
@@ -138,6 +150,7 @@ class WikiPopupViewModel(app: Application) : AndroidViewModel(app) {
     private var job: Job? = null
     private var counter = 0
     private var autoJob: Job? = null
+    private var extractJob: Job? = null
 
     fun langName(code: String): String = langs.firstOrNull { it.code == code }?.name ?: code
 
@@ -182,6 +195,7 @@ class WikiPopupViewModel(app: Application) : AndroidViewModel(app) {
             loading = false
             error = null
             candidates = null
+            dataCandidates = emptyList()
             result = null
             return
         }
@@ -227,6 +241,9 @@ class WikiPopupViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Back from a chosen article to the list of matches. */
     fun back() {
+        extractJob?.cancel()
+        srcExtract = null
+        trgExtract = null
         result = null
     }
 
@@ -242,10 +259,17 @@ class WikiPopupViewModel(app: Application) : AndroidViewModel(app) {
         error = null
         result = null
         candidates = null
+        dataCandidates = emptyList()
+        extractJob?.cancel()
+        srcExtract = null
+        trgExtract = null
         job = viewModelScope.launch {
             try {
-                val list = repo.search(s, q)
-                if (id == counter) candidates = list
+                val found = repo.searchAll(s, q)
+                if (id == counter) {
+                    candidates = found.articles
+                    dataCandidates = found.wikidata
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -256,10 +280,28 @@ class WikiPopupViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** Fetches the intro text of both articles without holding back the result. */
+    private fun loadExtracts(r: WikiResult, s: WikiLang, t: WikiLang, id: Int) {
+        extractJob?.cancel()
+        extractJob = viewModelScope.launch {
+            val a = async { repo.extract(s, r.srcTitle) }
+            val b = async { r.trgTitle?.let { repo.extract(t, it) } }
+            val srcText = a.await()
+            val trgText = b.await()
+            if (id == counter) {
+                srcExtract = srcText
+                trgExtract = trgText
+            }
+        }
+    }
+
     fun pick(c: WikiCandidate) {
         val s = lang(srcCode)
         val t = lang(trgCode)
         job?.cancel()
+        extractJob?.cancel()
+        srcExtract = null
+        trgExtract = null
         val id = ++counter
         loading = true
         error = null
@@ -268,6 +310,7 @@ class WikiPopupViewModel(app: Application) : AndroidViewModel(app) {
                 val r = repo.resolve(c, t)
                 if (id == counter) {
                     result = r
+                    loadExtracts(r, s, t, id)
                     if (prefs.historyEnabled) {
                         history.add(r.srcTitle, s.code, t.code, MODE_WIKI)
                         val entry = HistoryEntry(r.srcTitle, s.code, t.code, 0L, MODE_WIKI)
@@ -352,33 +395,95 @@ private fun WikiPopupContent(
 @Composable
 private fun WikiPopupResult(vm: WikiPopupViewModel, r: WikiResult) {
     val shown = r.trgTitle ?: r.trgLabel
-    Text(
-        vm.langName(vm.trgCode),
-        style = MaterialTheme.typography.labelMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
-    Spacer(Modifier.height(4.dp))
-    if (shown != null) {
-        Text(shown, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-        if (r.trgTitle == null) {
+    val srcExtract = vm.srcExtract
+    // The source article's page is only linked once its intro text was found (a Wikidata-only item has no page).
+    val srcUrl = if (srcExtract != null) wikiPageUrl(vm.srcCode, r.srcTitle) else null
+
+    // Article in the target language, with the open-in-browser icon at its top right.
+    Row(verticalAlignment = Alignment.Top) {
+        Column(Modifier.weight(1f)) {
             Text(
-                "No ${vm.langName(vm.trgCode)} Wikipedia article for this. This is its Wikidata label.",
-                style = MaterialTheme.typography.bodySmall,
+                vm.langName(vm.trgCode),
+                style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            Spacer(Modifier.height(4.dp))
+            if (shown != null) {
+                Text(shown, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                if (r.trgTitle == null) {
+                    Text(
+                        "No ${vm.langName(vm.trgCode)} Wikipedia article for this. This is its Wikidata label.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            } else {
+                Text(
+                    if (r.qid == null) "This article is not linked to other languages." else "Nothing found in ${vm.langName(vm.trgCode)}.",
+                    style = MaterialTheme.typography.bodyLarge,
+                )
+            }
         }
+        OpenPageButton(r.trgUrl)
+    }
+    val trgExtract = vm.trgExtract
+    if (trgExtract != null) {
+        Spacer(Modifier.height(6.dp))
+        Text(trgExtract, style = MaterialTheme.typography.bodyMedium)
+    } else if (shown != null) {
         r.trgDescription?.let {
             Spacer(Modifier.height(4.dp))
             Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-    } else {
-        Text(
-            if (r.qid == null) "This article is not linked to other languages." else "Nothing found in ${vm.langName(vm.trgCode)}.",
-            style = MaterialTheme.typography.bodyLarge,
-        )
     }
+
     Spacer(Modifier.height(12.dp))
-    Text("${vm.langName(vm.srcCode)}: ${r.srcTitle}", style = MaterialTheme.typography.bodyMedium)
+    HorizontalDivider()
+    Spacer(Modifier.height(12.dp))
+
+    // The article that was searched.
+    Row(verticalAlignment = Alignment.Top) {
+        Column(Modifier.weight(1f)) {
+            Text(
+                vm.langName(vm.srcCode),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(r.srcTitle, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        }
+        OpenPageButton(srcUrl)
+    }
+    if (srcExtract != null) {
+        Spacer(Modifier.height(6.dp))
+        Text(srcExtract, style = MaterialTheme.typography.bodyMedium)
+    } else {
+        r.srcDescription?.let {
+            Spacer(Modifier.height(4.dp))
+            Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+/** Article address on a language's Wikipedia. */
+private fun wikiPageUrl(code: String, title: String): String =
+    "https://$code.wikipedia.org/wiki/" + java.net.URLEncoder.encode(title.replace(' ', '_'), "UTF-8").replace("+", "%20")
+
+/** The "open in a browser" icon at the top right of an article; nothing when there is no address. */
+@Composable
+private fun OpenPageButton(url: String?) {
+    if (url == null) return
+    val ctx = LocalContext.current
+    IconButton(
+        onClick = {
+            try {
+                ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+            } catch (e: Exception) {
+                // no browser installed
+            }
+        },
+        modifier = Modifier.size(40.dp),
+    ) { Icon(painterResource(R.drawable.ic_open_in_new), "Open article") }
 }
 
 /** The matches (or the chosen article) of the Wiki popup; also used inside the Quick Settings popup. */
@@ -387,6 +492,7 @@ internal fun WikiPopupBody(vm: WikiPopupViewModel, modifier: Modifier = Modifier
     val err = vm.error
     val result = vm.result
     val candidates = vm.candidates
+    val data = vm.dataCandidates
     Column(modifier.verticalScroll(rememberScrollState())) {
         when {
             vm.loading -> Box(
@@ -396,29 +502,45 @@ internal fun WikiPopupBody(vm: WikiPopupViewModel, modifier: Modifier = Modifier
             err != null -> Text("Error: $err", color = MaterialTheme.colorScheme.error)
             result != null -> WikiPopupResult(vm, result)
             candidates == null -> Unit
-            candidates.isEmpty() -> Text(
+            candidates.isEmpty() && data.isEmpty() -> Text(
                 "No articles found.",
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            else -> candidates.take(6).forEach { c ->
-                Column(
-                    Modifier
-                        .fillMaxWidth()
-                        .clickable { vm.pick(c) }
-                        .padding(vertical = 8.dp),
-                ) {
-                    Text(c.title, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    c.description?.let {
-                        Text(
-                            it,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
+            else -> {
+                candidates.take(6).forEach { c -> WikiPopupRow(vm, c) }
+                if (data.isNotEmpty()) {
+                    // Wikidata items sit below the Wikipedia matches, separated by a divider.
+                    if (candidates.isNotEmpty()) HorizontalDivider(Modifier.padding(vertical = 4.dp))
+                    Text(
+                        "From Wikidata",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(top = 4.dp),
+                    )
+                    data.take(4).forEach { c -> WikiPopupRow(vm, c) }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun WikiPopupRow(vm: WikiPopupViewModel, c: WikiCandidate) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clickable { vm.pick(c) }
+            .padding(vertical = 8.dp),
+    ) {
+        Text(c.title, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        c.description?.let {
+            Text(
+                it,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }
@@ -429,7 +551,6 @@ internal fun WikiPopupButtons(
     onClose: () -> Unit,
     onOpenApp: (String, String, String) -> Unit,
 ) {
-    val ctx = LocalContext.current
     val result = vm.result
     Row(
         Modifier.fillMaxWidth(),
@@ -438,15 +559,6 @@ internal fun WikiPopupButtons(
     ) {
         if (result != null) {
             TextButton(onClick = vm::back) { Text("Back") }
-            result.trgUrl?.let { url ->
-                TextButton(onClick = {
-                    try {
-                        ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
-                    } catch (e: Exception) {
-                        // no browser installed
-                    }
-                }) { Text("Open article") }
-            }
         }
         TextButton(onClick = onClose) { Text("Close") }
         Spacer(Modifier.size(8.dp))

@@ -117,6 +117,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     var wikiCandidates by mutableStateOf<List<WikiCandidate>?>(null)
         private set
 
+    /** Wikidata items for the same text (shown below the articles, under a divider). */
+    var wikiDataCandidates by mutableStateOf<List<WikiCandidate>>(emptyList())
+        private set
+
     /** The chosen article and its target-language counterpart, with the languages it was made with. */
     var wikiResult by mutableStateOf<WikiResult?>(null)
         private set
@@ -188,7 +192,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         prefs.wikiTrgCode = l.code
         // An article is already chosen: translate it into the new language.
         val shown = wikiResult
-        val picked = wikiCandidates?.firstOrNull { it.title == shown?.srcTitle }
+        val picked = (wikiCandidates.orEmpty() + wikiDataCandidates).firstOrNull { it.title == shown?.srcTitle }
         if (autoTranslate && picked != null && wikiResultSrc == wikiSrcCode) wikiPick(picked) else scheduleWikiAuto()
     }
 
@@ -232,6 +236,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         wikiQuery = ""
         wikiError = null
         wikiCandidates = null
+        wikiDataCandidates = emptyList()
         wikiResult = null
     }
 
@@ -248,10 +253,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         wikiError = null
         wikiResult = null
         wikiCandidates = null
+        wikiDataCandidates = emptyList()
         wikiJob = viewModelScope.launch {
             try {
-                val list = wikiRepo.search(s, q)
-                if (id == wikiCounter) wikiCandidates = list
+                val found = wikiRepo.searchAll(s, q)
+                if (id == wikiCounter) {
+                    wikiCandidates = found.articles
+                    wikiDataCandidates = found.wikidata
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -321,6 +330,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         wikiLoading = false
         wikiError = null
         wikiCandidates = null
+        wikiDataCandidates = emptyList()
         if (w != null) {
             wikiResult = w
             wikiResultSrc = entry.srcCode

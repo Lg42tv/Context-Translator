@@ -46,7 +46,7 @@ Context Translator is a small Android app that shows how words and phrases are r
 **Fast to use**
 - Automatic translation: results appear when you stop typing, without pressing Search. It can be switched off, and its delay set from 200 to 2500 ms, in Settings
 - Select text in any app and choose **Context translate** in the selection menu: a small popup shows the translations
-- Or choose **Wiki translate**: pick the matching Wikipedia article and see its title in the other language. Both entries can be switched off in Settings
+- Or choose **Wiki translate**: pick the matching Wikipedia article and see its title in the other language, with the first sentences of both articles and an icon to open each in the browser. Wikidata matches are listed below the Wikipedia ones. Both entries can be switched off in Settings
 - A **Quick Settings tile** ("Translate"): add it from the tile editor and a popup opens with a text box. It has the same Context / Wikipedia switch as the app.
 - **Save last open state** (Settings, on by default): the app and the Quick Settings popup reopen on the tab you used last, Context or Wikipedia.
 - Long press a word, transcription, translation, synonym, example or expression to copy it

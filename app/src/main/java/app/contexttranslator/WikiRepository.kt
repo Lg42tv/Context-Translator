@@ -1,7 +1,10 @@
 package app.contexttranslator
 
 import android.content.Context
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -65,6 +68,54 @@ class WikiRepository(context: Context) {
             found.add(Pair(p.optInt("index", i), WikiCandidate(title, desc, qid)))
         }
         found.sortedBy { it.first }.map { it.second }
+    }
+
+    /** Wikipedia articles and, below them, Wikidata items for [text]. The Wikidata part never fails the search. */
+    suspend fun searchAll(src: WikiLang, text: String): WikiMatches = coroutineScope {
+        val data = async { searchWikidata(src, text) }
+        val articles = search(src, text)
+        val known = articles.mapNotNull { it.qid }.toSet()
+        WikiMatches(articles, data.await().filter { it.qid !in known })
+    }
+
+    /** Wikidata items whose label or alias in the source language is close to [text]; empty on any failure. */
+    private suspend fun searchWikidata(src: WikiLang, text: String): List<WikiCandidate> = withContext(Dispatchers.IO) {
+        try {
+            val url = "https://www.wikidata.org/w/api.php?action=wbsearchentities&format=json&type=item&limit=8" +
+                "&search=${enc(text.trim())}&language=${enc(src.code)}&uselang=${enc(src.code)}"
+            val root = JSONObject(get(url))
+            if (errorOf(root) != null) return@withContext emptyList()
+            val arr = root.optJSONArray("search") ?: return@withContext emptyList()
+            val list = mutableListOf<WikiCandidate>()
+            for (i in 0 until arr.length()) {
+                val o = arr.optJSONObject(i) ?: continue
+                val id = o.optString("id").ifBlank { null } ?: continue
+                val label = o.optString("label").ifBlank { null } ?: continue
+                list.add(WikiCandidate(label, o.optString("description").ifBlank { null }, id, fromWikidata = true))
+            }
+            list
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            emptyList()
+        }
+    }
+
+    /** The first sentences of the article [title] on [lang]'s Wikipedia as plain text; null if there is none. */
+    suspend fun extract(lang: WikiLang, title: String): String? = withContext(Dispatchers.IO) {
+        try {
+            val url = "https://${lang.code}.wikipedia.org/w/api.php?action=query&format=json&formatversion=2" +
+                "&prop=extracts&exintro=1&explaintext=1&exsentences=3&redirects=1&titles=${enc(title)}"
+            val root = JSONObject(get(url))
+            if (errorOf(root) != null) return@withContext null
+            val page = root.optJSONObject("query")?.optJSONArray("pages")?.optJSONObject(0)
+            val text = page?.optString("extract")?.trim().orEmpty()
+            if (text.isEmpty()) null else if (text.length > 600) text.take(600).trimEnd() + "\u2026" else text
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            null
+        }
     }
 
     /** The chosen article in the target language, found through its Wikidata item. */

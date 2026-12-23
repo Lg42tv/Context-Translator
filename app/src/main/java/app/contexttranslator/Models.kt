@@ -59,7 +59,16 @@ data class HistoryEntry(
 data class WikiLang(val code: String, val name: String, val db: String)
 
 /** One article found by the Wikipedia search. [qid] is its Wikidata item (links the languages together). */
-data class WikiCandidate(val title: String, val description: String?, val qid: String?)
+data class WikiCandidate(
+    val title: String,
+    val description: String?,
+    val qid: String?,
+    /** true for a Wikidata item found by the extra Wikidata search (the title is its label in the source language). */
+    val fromWikidata: Boolean = false,
+)
+
+/** What one search found: Wikipedia articles first, then Wikidata items that are not among them. */
+data class WikiMatches(val articles: List<WikiCandidate>, val wikidata: List<WikiCandidate>)
 
 /**
  * The chosen article and its counterpart in the target language. [trgTitle] is the article title there;

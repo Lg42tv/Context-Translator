@@ -32,6 +32,7 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -124,6 +125,7 @@ fun WikiContent(vm: MainViewModel) {
         val err = vm.wikiError
         val res = vm.wikiResult
         val list = vm.wikiCandidates
+        val data = vm.wikiDataCandidates
         Column(
             Modifier
                 .weight(1f)
@@ -137,15 +139,35 @@ fun WikiContent(vm: MainViewModel) {
             }
             if (res != null) WikiResultCard(vm, res)
             if (list != null) {
-                if (list.isEmpty()) {
+                if (list.isEmpty() && data.isEmpty()) {
                     Text("No articles found.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                } else {
+                }
+                if (list.isNotEmpty()) {
                     Text(
                         if (res == null) "Which article do you mean?" else "Other matches",
                         style = MaterialTheme.typography.titleSmall,
                         color = MaterialTheme.colorScheme.primary,
                     )
                     list.forEach { c ->
+                        WikiCandidateCard(
+                            c = c,
+                            selected = res != null && res.srcTitle == c.title,
+                            onClick = {
+                                focus.clearFocus()
+                                vm.wikiPick(c)
+                            },
+                        )
+                    }
+                }
+                if (data.isNotEmpty()) {
+                    // Wikidata items sit below the Wikipedia matches, separated by a divider.
+                    if (list.isNotEmpty()) HorizontalDivider(Modifier.padding(vertical = 4.dp))
+                    Text(
+                        "From Wikidata",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                    data.forEach { c ->
                         WikiCandidateCard(
                             c = c,
                             selected = res != null && res.srcTitle == c.title,
