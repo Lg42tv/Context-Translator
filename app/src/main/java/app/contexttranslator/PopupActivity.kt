@@ -164,9 +164,9 @@ class PopupViewModel(app: Application) : AndroidViewModel(app) {
     private val pair = langPair(prefs.srcCode, prefs.trgCode)
 
     var text by mutableStateOf("")
+        private set
     /** Goes up each time the box refuses a word over the cap (the popup shows a notice and vibrates). */
     var limitHits by mutableStateOf(0)
-        private set
         private set
     /** true when opened from the Quick Settings tile: the text box is editable and so are the languages. */
     var quick by mutableStateOf(false)
