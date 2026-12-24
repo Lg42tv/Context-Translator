@@ -62,7 +62,7 @@ class ReversoRepository(context: Context) {
         .build()
 
     suspend fun search(src: Lang, trg: Lang, query: String): SearchResult {
-        // Like the website: Context only takes up to 9 words, longer text goes to the text translator.
+        // Like the website: Context only takes up to 2 words, longer text goes to the text translator.
         if (tooLongForContext(query)) return SearchResult(fullText = translateText(src, trg, query.trim()))
         val url = buildUrl(src, trg, query)
         val html = try {

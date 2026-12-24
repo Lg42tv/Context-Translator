@@ -187,24 +187,44 @@ fun MainScreen(
                         vm.search()
                     }),
                     trailingIcon = {
-                        // Both buttons have the same size so the pair looks balanced.
-                        Row(
+                        Column(
                             Modifier.padding(end = 6.dp),
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalAlignment = Alignment.End,
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
-                            if (vm.query.isNotEmpty()) {
-                                IconButton(onClick = vm::clear, modifier = Modifier.size(48.dp)) {
-                                    Icon(Icons.Default.Close, stringResource(R.string.clear))
+                            // Both buttons have the same size so the pair looks balanced.
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                if (vm.query.isNotEmpty()) {
+                                    IconButton(onClick = vm::clear, modifier = Modifier.size(48.dp)) {
+                                        Icon(Icons.Default.Close, stringResource(R.string.clear))
+                                    }
+                                }
+                                FilledIconButton(
+                                    onClick = {
+                                        focus.clearFocus()
+                                        vm.search()
+                                    },
+                                    modifier = Modifier.size(48.dp),
+                                ) { Icon(Icons.Default.Search, stringResource(R.string.search)) }
+                            }
+                            // Pronounce what is typed (the result no longer repeats the word in a header).
+                            val typed = vm.query.trim()
+                            if (typed.isNotEmpty()) {
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    if (vm.src.code == "en" && vm.onlineVoice) {
+                                        AccentButton("US") { vm.speak(typed, vm.src, ACCENT_US) }
+                                        AccentButton("UK") { vm.speak(typed, vm.src, ACCENT_UK) }
+                                    } else {
+                                        SpeakButton { vm.speak(typed, vm.src) }
+                                    }
                                 }
                             }
-                            FilledIconButton(
-                                onClick = {
-                                    focus.clearFocus()
-                                    vm.search()
-                                },
-                                modifier = Modifier.size(48.dp),
-                            ) { Icon(Icons.Default.Search, stringResource(R.string.search)) }
                         }
                     },
                 )

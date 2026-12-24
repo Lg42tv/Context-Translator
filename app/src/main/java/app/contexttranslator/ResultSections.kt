@@ -60,17 +60,16 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import kotlinx.coroutines.delay
 
-/** The result of a search: a pinned word header and the sections below it. */
+/** The result of a search: the draggable sections, or the whole translation for long text. */
 @Composable
 fun Results(vm: MainViewModel, r: SearchResult) {
     Column(Modifier.fillMaxSize()) {
-        WordHeader(vm)
         val full = r.fullText
         if (full != null) FullTextResult(vm, full) else SectionsColumn(vm, r)
     }
 }
 
-/** Text of more than 9 words: just the translation of the whole text (no sections). Long press copies it. */
+/** Text of more than 2 words: just the translation of the whole text (no sections). Long press copies it. */
 @Composable
 private fun FullTextResult(vm: MainViewModel, text: String) {
     val copy = rememberCopier()
@@ -92,33 +91,6 @@ private fun FullTextResult(vm: MainViewModel, text: String) {
                     modifier = Modifier.combinedClickable(onClick = {}, onLongClick = { copy(text) }),
                 )
             }
-        }
-    }
-}
-
-@Composable
-private fun WordHeader(vm: MainViewModel) {
-    val copy = rememberCopier()
-    Row(
-        Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text(
-                vm.resultQuery,
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.combinedClickable(onClick = {}, onLongClick = { copy(vm.resultQuery) }),
-            )
-        }
-        if (vm.resultSrc.code == "en" && vm.onlineVoice) {
-            // Like the site: separate American and British pronunciation buttons. (They only make
-            // sense with the online voices; the phone's voice gets a single button.)
-            AccentButton("US") { vm.speak(vm.resultQuery, vm.resultSrc, ACCENT_US) }
-            Spacer(Modifier.size(6.dp))
-            AccentButton("UK") { vm.speak(vm.resultQuery, vm.resultSrc, ACCENT_UK) }
-        } else {
-            SpeakButton { vm.speak(vm.resultQuery, vm.resultSrc) }
         }
     }
 }
