@@ -258,6 +258,7 @@ class WikiPopupViewModel(app: Application) : AndroidViewModel(app) {
         val q = text.trim()
         if (q.isEmpty()) return
         val s = lang(srcCode)
+        val t = lang(trgCode)
         autoJob?.cancel()
         searched = true
         job?.cancel()
@@ -272,7 +273,7 @@ class WikiPopupViewModel(app: Application) : AndroidViewModel(app) {
         trgExtract = null
         job = viewModelScope.launch {
             try {
-                val found = repo.searchAll(s, q)
+                val found = repo.searchAll(s, t, q)
                 if (id == counter) {
                     candidates = found.articles
                     dataCandidates = found.wikidata
@@ -540,7 +541,16 @@ private fun WikiPopupRow(vm: WikiPopupViewModel, c: WikiCandidate) {
             .clickable { vm.pick(c) }
             .padding(vertical = 8.dp),
     ) {
-        Text(c.title, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Text(c.trgTitle ?: c.title, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        if (c.trgTitle != null && c.trgTitle != c.title) {
+            Text(
+                c.title,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
         c.description?.let {
             Text(
                 it,

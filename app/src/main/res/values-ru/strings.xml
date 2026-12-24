@@ -10,7 +10,7 @@
     <string name="add_favourite">Добавить в избранное</string>
     <string name="more_options">Ещё</string>
     <string name="swap_languages">Поменять языки местами</string>
-    <string name="search_hint">Найдите слово или выражение</string>
+    <string name="search_hint">Найдите слово</string>
     <string name="clear">Очистить</string>
     <string name="search">Найти</string>
     <string name="no_results">Ничего не найдено.</string>
@@ -36,7 +36,7 @@
     <string name="no_translations">Переводы не найдены.</string>
     <string name="close">Закрыть</string>
     <string name="open_in_app">Открыть в приложении</string>
-    <string name="popup_hint">Слово или выражение</string>
+    <string name="popup_hint">Слово</string>
     <string name="lang_pair">%1$s → %2$s</string>
     <string name="back">Назад</string>
     <string name="unavailable">недоступно (%1$s)</string>

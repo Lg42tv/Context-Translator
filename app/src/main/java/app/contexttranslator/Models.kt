@@ -94,6 +94,8 @@ data class WikiCandidate(
     val qid: String?,
     /** true for a Wikidata item found by the extra Wikidata search (the title is its label in the source language). */
     val fromWikidata: Boolean = false,
+    /** The same article (or Wikidata label) in the target language, when the search could look it up. */
+    val trgTitle: String? = null,
 )
 
 /** true when [r] is the result of picking this candidate (same Wikidata item; the title when there is none). */

@@ -188,7 +188,8 @@ fun MainScreen(
                     }),
                     trailingIcon = {
                         Column(
-                            Modifier.padding(end = 6.dp),
+                            // Vertical padding keeps the buttons off the box outline once the second row appears.
+                            Modifier.padding(start = 4.dp, end = 6.dp, top = 10.dp, bottom = 10.dp),
                             horizontalAlignment = Alignment.End,
                             verticalArrangement = Arrangement.spacedBy(6.dp),
                         ) {

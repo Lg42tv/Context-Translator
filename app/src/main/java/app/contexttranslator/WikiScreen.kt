@@ -191,7 +191,14 @@ private fun WikiCandidateCard(c: WikiCandidate, selected: Boolean, onClick: () -
         border = if (selected) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null,
     ) {
         Column(Modifier.padding(12.dp)) {
-            Text(c.title, style = MaterialTheme.typography.titleMedium)
+            Text(c.trgTitle ?: c.title, style = MaterialTheme.typography.titleMedium)
+            if (c.trgTitle != null && c.trgTitle != c.title) {
+                Text(
+                    c.title,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
             val d = c.description
             if (d != null) {
                 Text(

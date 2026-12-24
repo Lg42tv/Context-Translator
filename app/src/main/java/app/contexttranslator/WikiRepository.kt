@@ -71,12 +71,54 @@ class WikiRepository(context: Context) {
     }
 
     /** Wikipedia articles and, below them, Wikidata items for [text]. The Wikidata part never fails the search. */
-    suspend fun searchAll(src: WikiLang, text: String): WikiMatches = coroutineScope {
+    suspend fun searchAll(src: WikiLang, trg: WikiLang, text: String): WikiMatches = coroutineScope {
         val data = async { searchWikidata(src, text) }
         val articles = search(src, text)
         val known = articles.mapNotNull { it.qid }.toSet()
-        WikiMatches(articles, data.await().filter { it.qid !in known })
+        val wikidata = data.await().filter { it.qid !in known }
+        // Look up every match in the target language in one request, so the list can show those titles.
+        val titles = targetTitles((articles + wikidata).mapNotNull { it.qid }.distinct(), trg)
+        fun List<WikiCandidate>.withTargets(): List<WikiCandidate> {
+            if (titles.isEmpty()) return this
+            val mapped = map { c -> titles[c.qid]?.let { c.copy(trgTitle = it.first, description = it.second ?: c.description) } ?: c }
+            // Matches with nothing in the target language are left out; if the lookup found nothing at all, the list stays as it was.
+            return mapped.filter { it.trgTitle != null }
+        }
+        WikiMatches(articles.withTargets(), wikidata.withTargets())
     }
+
+    /**
+     * For each Wikidata item the article title in [trg] (else the Wikidata label there) and the description in that
+     * language, in one request. Empty on any failure, so the list then simply shows the source titles.
+     */
+    private suspend fun targetTitles(qids: List<String>, trg: WikiLang): Map<String, Pair<String, String?>> =
+        withContext(Dispatchers.IO) {
+            if (qids.isEmpty()) return@withContext emptyMap()
+            try {
+                val base = "https://www.wikidata.org/w/api.php?action=wbgetentities&format=json" +
+                    "&ids=${enc(qids.take(50).joinToString("|"))}&sitefilter=${enc(trg.db)}"
+                var root = JSONObject(get(base + "&props=sitelinks%7Clabels%7Cdescriptions&languages=${enc(trg.code)}"))
+                if (errorOf(root) != null) root = JSONObject(get(base + "&props=sitelinks"))
+                if (errorOf(root) != null) return@withContext emptyMap()
+                val entities = root.optJSONObject("entities") ?: return@withContext emptyMap()
+                val out = HashMap<String, Pair<String, String?>>()
+                val keys = entities.keys()
+                while (keys.hasNext()) {
+                    val q = keys.next()
+                    val ent = entities.optJSONObject(q) ?: continue
+                    val title = ent.optJSONObject("sitelinks")?.optJSONObject(trg.db)?.optString("title")?.ifBlank { null }
+                        ?: ent.optJSONObject("labels")?.optJSONObject(trg.code)?.optString("value")?.ifBlank { null }
+                        ?: continue
+                    val desc = ent.optJSONObject("descriptions")?.optJSONObject(trg.code)?.optString("value")?.ifBlank { null }
+                    out[q] = Pair(title, desc)
+                }
+                out
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                emptyMap()
+            }
+        }
 
     /** Wikidata items whose label or alias in the source language is close to [text]; empty on any failure. */
     private suspend fun searchWikidata(src: WikiLang, text: String): List<WikiCandidate> = withContext(Dispatchers.IO) {

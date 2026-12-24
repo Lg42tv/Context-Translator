@@ -276,7 +276,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
         wikiAutoJob = viewModelScope.launch {
             delay(autoDelayMs.toLong())
-            if (wikiError != null || wikiSearchedKey != "$wikiSrcCode|$q") wikiSearch()
+            if (wikiError != null || wikiSearchedKey != "$wikiSrcCode|$wikiTrgCode|$q") wikiSearch()
         }
     }
 
@@ -300,7 +300,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (q.isEmpty()) return
         val s = wikiSrc
         wikiAutoJob?.cancel()
-        wikiSearchedKey = "${s.code}|$q"
+        wikiSearchedKey = "${s.code}|${wikiTrgCode}|$q"
         wikiJob?.cancel()
         val id = ++wikiCounter
         wikiLoading = true
@@ -311,7 +311,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         wikiDataCandidates = emptyList()
         wikiJob = viewModelScope.launch {
             try {
-                val found = wikiRepo.searchAll(s, q)
+                val found = wikiRepo.searchAll(s, wikiTrg, q)
                 if (id == wikiCounter) {
                     wikiCandidates = found.articles
                     wikiDataCandidates = found.wikidata
