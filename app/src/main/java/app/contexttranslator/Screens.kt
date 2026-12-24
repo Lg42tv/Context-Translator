@@ -23,10 +23,12 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
@@ -42,6 +44,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
@@ -524,21 +527,8 @@ fun SettingsScreen(
         ) {
             // ---------- Language (first) ----------
             SectionTitle(stringResource(R.string.language))
-            var languageOpen by rememberSaveable { mutableStateOf(false) }
-            ExpandRow(
-                title = stringResource(R.string.app_language),
-                summary = UI_LANGUAGES.firstOrNull { it.code == uiLanguage }?.label
-                    ?: stringResource(R.string.language_system),
-                open = languageOpen,
-                onToggle = { languageOpen = !languageOpen },
-            )
-            if (languageOpen) {
-                Spacer(Modifier.height(8.dp))
-                OptionRow(stringResource(R.string.language_system), uiLanguage.isEmpty()) { onUiLanguageChange("") }
-                UI_LANGUAGES.forEach { l ->
-                    OptionRow(l.label, uiLanguage == l.code) { onUiLanguageChange(l.code) }
-                }
-            }
+            // Same look as the language bar on the search screen: one rounded bar with a centered dropdown.
+            AppLanguageBar(uiLanguage, onUiLanguageChange)
             Spacer(Modifier.height(24.dp))
 
             // ---------- Transcription ----------
@@ -828,6 +818,82 @@ fun SettingsScreen(
 }
 
 /** A row that opens and closes when pressed: a title, a short summary of the current choice, and an arrow. */
+/** App language picker styled like the translate language bar: rounded bar, centered name, dropdown arrow. */
+@Composable
+private fun AppLanguageBar(uiLanguage: String, onChange: (String) -> Unit) {
+    var open by rememberSaveable { mutableStateOf(false) }
+    val label = UI_LANGUAGES.firstOrNull { it.code == uiLanguage }?.label
+        ?: stringResource(R.string.language_system)
+    Surface(
+        shape = RoundedCornerShape(28.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Row(Modifier.padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                Modifier
+                    .weight(1f)
+                    .height(48.dp)
+                    .clip(RoundedCornerShape(24.dp))
+                    .clickable { open = true }
+                    .padding(horizontal = 8.dp),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    label,
+                    style = MaterialTheme.typography.titleMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+                Icon(Icons.Default.ArrowDropDown, contentDescription = null)
+            }
+        }
+    }
+    if (open) {
+        // Language names are shown in their own language, so this list is not translated.
+        val choices = listOf(UiLang("", stringResource(R.string.language_system))) + UI_LANGUAGES
+        AlertDialog(
+            onDismissRequest = { open = false },
+            confirmButton = {},
+            dismissButton = { TextButton(onClick = { open = false }) { Text(stringResource(R.string.cancel)) } },
+            title = { Text(stringResource(R.string.app_language)) },
+            text = {
+                LazyColumn(Modifier.heightIn(max = 360.dp)) {
+                    items(choices, key = { it.code }) { l ->
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    onChange(l.code)
+                                    open = false
+                                }
+                                .padding(vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                l.label,
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = if (l.code == uiLanguage) MaterialTheme.colorScheme.primary
+                                else MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.weight(1f),
+                            )
+                            if (l.code.isNotEmpty()) {
+                                Text(
+                                    l.code,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    }
+                }
+            },
+        )
+    }
+}
+
 @Composable
 private fun ExpandRow(title: String, summary: String, open: Boolean, onToggle: () -> Unit) {
     Row(

@@ -1,10 +1,10 @@
 <resources>
     <string name="app_name">Context Translator</string>
     <string name="tile_label">ترجمة</string>
-    <string name="menu_context">ترجمة عبر Reverso</string>
+    <string name="menu_context">ترجمة عبر ريفيرسو</string>
     <string name="menu_wiki">ترجمة عبر Wiki</string>
     <string name="ui_language">ar</string>
-    <string name="context">Reverso</string>
+    <string name="context">ريفيرسو</string>
     <string name="wikipedia">ويكيبيديا</string>
     <string name="remove_favourite">إزالة من المفضلة</string>
     <string name="add_favourite">إضافة إلى المفضلة</string>
@@ -69,7 +69,7 @@
     <string name="remove_history">إزالة من السجل</string>
     <string name="palette_dynamic_long">ديناميكي (من خلفية الشاشة)</string>
     <string name="online_voice_title">النطق عبر الإنترنت</string>
-    <string name="online_voice_on">مفعّل: يستخدم أصوات Reverso</string>
+    <string name="online_voice_on">مفعّل: يستخدم أصوات ريفيرسو</string>
     <string name="online_voice_off">معطّل: يستخدم صوت هاتفك</string>
     <string name="auto_translate_title">الترجمة التلقائية</string>
     <string name="auto_translate_on">مفعّلة: تترجم أثناء الكتابة</string>
@@ -78,9 +78,9 @@
     <string name="save_history_on">مفعّل: تُحفظ عمليات البحث على هذا الجهاز</string>
     <string name="save_history_off">معطّل: لا تُحفظ عمليات البحث</string>
     <string name="save_state_title">تذكّر آخر علامة تبويب مفتوحة</string>
-    <string name="save_state_on">مفعّل: يفتح على Reverso أو ويكيبيديا كما تركته</string>
+    <string name="save_state_on">مفعّل: يفتح على ريفيرسو أو ويكيبيديا كما تركته</string>
     <string name="opens_wikipedia">معطّل: يفتح دائمًا على ويكيبيديا</string>
-    <string name="opens_context">معطّل: يفتح دائمًا على Reverso</string>
+    <string name="opens_context">معطّل: يفتح دائمًا على ريفيرسو</string>
     <string name="menu_entries">عناصر القائمة في التطبيقات الأخرى</string>
     <string name="theme_and_palette">السمة ولوحة الألوان</string>
     <string name="color_palette">لوحة الألوان</string>
@@ -129,13 +129,13 @@
     <string name="no_app_for_link">لم يتم العثور على تطبيق لفتح هذا الرابط</string>
     <string name="license">الترخيص</string>
     <string name="license_load_failed">تعذّر تحميل نص هذا الترخيص.</string>
-    <string name="credit_reverso">الترجمات والجمل النموذجية والتعبيرات والمرادفات والأضداد والصور والأصوات عبر الإنترنت. جميع هذه المحتويات ملك لـ Reverso ومصادره. Reverso وReverso Context منتجان تابعان لشركة Reverso Technologies Inc.</string>
+    <string name="credit_reverso">الترجمات والجمل النموذجية والتعبيرات والمرادفات والأضداد والصور والأصوات عبر الإنترنت. جميع هذه المحتويات ملك لـ ريفيرسو ومصادره. ريفيرسو وReverso Context منتجان تابعان لشركة Reverso Technologies Inc.</string>
     <string name="credit_wikipedia">البحث عن المقالات وعناوينها والأوصاف القصيرة وقائمة اللغات في تبويب ويكيبيديا. نص ويكيبيديا متاح بموجب ترخيص CC BY-SA 4.0 وويكي بيانات بموجب CC0. ويكيبيديا وويكي بيانات مشروعان تابعان لمؤسسة ويكيميديا.</string>
     <string name="credit_merriam">النسخ الصوتي للكلمات الإنجليزية. المحتوى ملك لـ Merriam-Webster, Incorporated.</string>
     <string name="credit_cambridge">النسخ الصوتي بالأبجدية الصوتية الدولية للكلمات الإنجليزية. المحتوى ملك لـ Cambridge University Press &amp; Assessment.</string>
     <string name="credit_mcu">تستخدم لوحات الألوان خوارزمية الألوان مفتوحة المصدر من Google (نسخة Kotlin).</string>
     <string name="credit_compose">نظام التصميم وأدوات بناء الواجهة.</string>
-    <string name="unofficial_notice">Context Translator تطبيق غير رسمي. وهو غير تابع لـ Reverso أو Merriam-Webster أو Cambridge University Press &amp; Assessment أو ويكيبيديا أو مؤسسة ويكيميديا، ولا تؤيده أو ترعاه. جميع الأسماء والعلامات التجارية ملك لأصحابها.</string>
+    <string name="unofficial_notice">Context Translator تطبيق غير رسمي. وهو غير تابع لـ ريفيرسو أو Merriam-Webster أو Cambridge University Press &amp; Assessment أو ويكيبيديا أو مؤسسة ويكيميديا، ولا تؤيده أو ترعاه. جميع الأسماء والعلامات التجارية ملك لأصحابها.</string>
     <string name="credit_wikipedia_title">ويكيبيديا وويكي بيانات</string>
     <string name="voice_online_unavailable">الصوت عبر الإنترنت غير متاح، يتم استخدام صوت الهاتف</string>
     <string name="voice_not_ready">محرك الصوت ليس جاهزًا بعد</string>

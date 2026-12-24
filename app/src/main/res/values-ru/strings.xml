@@ -1,10 +1,10 @@
 <resources>
     <string name="app_name">Context Translator</string>
     <string name="tile_label">Перевести</string>
-    <string name="menu_context">Перевод через Reverso</string>
+    <string name="menu_context">Перевод через Реверсо</string>
     <string name="menu_wiki">Перевод через Wiki</string>
     <string name="ui_language">ru</string>
-    <string name="context">Reverso</string>
+    <string name="context">Реверсо</string>
     <string name="wikipedia">Википедия</string>
     <string name="remove_favourite">Убрать из избранного</string>
     <string name="add_favourite">Добавить в избранное</string>
@@ -69,7 +69,7 @@
     <string name="remove_history">Удалить из истории</string>
     <string name="palette_dynamic_long">Динамическая (по обоям)</string>
     <string name="online_voice_title">Онлайн-произношение</string>
-    <string name="online_voice_on">Вкл.: голоса Reverso</string>
+    <string name="online_voice_on">Вкл.: голоса Реверсо</string>
     <string name="online_voice_off">Выкл.: голос телефона</string>
     <string name="auto_translate_title">Автоматический перевод</string>
     <string name="auto_translate_on">Вкл.: переводит во время ввода</string>
@@ -78,9 +78,9 @@
     <string name="save_history_on">Вкл.: запросы сохраняются на этом устройстве</string>
     <string name="save_history_off">Выкл.: запросы не сохраняются</string>
     <string name="save_state_title">Запоминать последнюю вкладку</string>
-    <string name="save_state_on">Вкл.: открывается Reverso или Википедия, как вы оставили</string>
+    <string name="save_state_on">Вкл.: открывается Реверсо или Википедия, как вы оставили</string>
     <string name="opens_wikipedia">Выкл.: всегда открывается Википедия</string>
-    <string name="opens_context">Выкл.: всегда открывается Reverso</string>
+    <string name="opens_context">Выкл.: всегда открывается Реверсо</string>
     <string name="menu_entries">Пункты меню в других приложениях</string>
     <string name="theme_and_palette">Тема и цветовая палитра</string>
     <string name="color_palette">Цветовая палитра</string>
@@ -129,13 +129,13 @@
     <string name="no_app_for_link">Не найдено приложение для открытия этой ссылки</string>
     <string name="license">Лицензия</string>
     <string name="license_load_failed">Не удалось загрузить текст этой лицензии.</string>
-    <string name="credit_reverso">Переводы, примеры предложений, выражения, синонимы, антонимы, изображения и онлайн-голоса. Всё это содержимое принадлежит Reverso и его источникам. Reverso и Reverso Context — продукты Reverso Technologies Inc.</string>
+    <string name="credit_reverso">Переводы, примеры предложений, выражения, синонимы, антонимы, изображения и онлайн-голоса. Всё это содержимое принадлежит Реверсо и его источникам. Реверсо и Reverso Context — продукты Reverso Technologies Inc.</string>
     <string name="credit_wikipedia">Поиск статей, названия статей, краткие описания и список языков на вкладке Википедии. Текст Википедии доступен по лицензии CC BY-SA 4.0, а Викиданные — по CC0. Википедия и Викиданные — проекты Фонда Викимедиа.</string>
     <string name="credit_merriam">Транскрипции английских слов. Содержимое принадлежит Merriam-Webster, Incorporated.</string>
     <string name="credit_cambridge">Транскрипции английских слов в МФА. Содержимое принадлежит Cambridge University Press &amp; Assessment.</string>
     <string name="credit_mcu">Цветовые палитры используют открытый цветовой алгоритм Google (версия на Kotlin).</string>
     <string name="credit_compose">Система дизайна и набор инструментов для интерфейса.</string>
-    <string name="unofficial_notice">Context Translator — неофициальное приложение. Оно не связано с Reverso, Merriam-Webster, Cambridge University Press &amp; Assessment, Википедией и Фондом Викимедиа, не одобрено и не спонсируется ими. Все названия и товарные знаки принадлежат их владельцам.</string>
+    <string name="unofficial_notice">Context Translator — неофициальное приложение. Оно не связано с Реверсо, Merriam-Webster, Cambridge University Press &amp; Assessment, Википедией и Фондом Викимедиа, не одобрено и не спонсируется ими. Все названия и товарные знаки принадлежат их владельцам.</string>
     <string name="credit_wikipedia_title">Википедия и Викиданные</string>
     <string name="voice_online_unavailable">Онлайн-голос недоступен, используется голос телефона</string>
     <string name="voice_not_ready">Голосовой движок ещё не готов</string>
