@@ -119,6 +119,9 @@ class PopupActivity : ComponentActivity() {
                     vm.start(selected)
                 }
             }
+            LaunchedEffect(vm.redirect) {
+                vm.redirect?.let { (query, src, trg) -> openFullApp(query, src, trg) }
+            }
             AppTheme(themeMode = prefs.themeMode, paletteId = prefs.paletteId, layoutFactor = prefs.layoutFactor()) {
                 PopupContent(
                     vm = vm,
@@ -177,6 +180,10 @@ class PopupViewModel(app: Application) : AndroidViewModel(app) {
     var error by mutableStateOf<String?>(null)
         private set
     var result by mutableStateOf<SearchResult?>(null)
+        private set
+
+    /** Set when the site wants a browser check: the activity then opens the app, which has the verify button. */
+    var redirect by mutableStateOf<Triple<String, Lang, Lang>?>(null)
         private set
 
     private var started = false
@@ -313,7 +320,10 @@ class PopupViewModel(app: Application) : AndroidViewModel(app) {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                if (id == counter) error = getApplication<Application>().errorText(e)
+                if (id == counter) {
+                    if (e is ChallengeException) redirect = Triple(q, s, t)
+                    else error = getApplication<Application>().errorText(e)
+                }
             } finally {
                 if (id == counter) loading = false
             }
@@ -495,10 +505,6 @@ private fun ContextPanel(
             color = MaterialTheme.colorScheme.error,
         )
         result == null -> Unit
-        result.fullText != null -> Text(
-            result.fullText,
-            style = MaterialTheme.typography.bodyLarge,
-        )
         result.translations.isEmpty() -> Text(
             stringResource(R.string.no_translations),
             color = MaterialTheme.colorScheme.onSurfaceVariant,

@@ -6,7 +6,7 @@
 
 ## Overview
 
-Context Translator is a small Android app that shows how words and phrases are really used. Type a word, an expression or a short sentence, pick two languages, and get translations together with real example sentences, expressions, synonyms, antonyms, images and pronunciation.
+Context Translator is a small Android app that shows how words and phrases are really used. Type a word or a short expression (up to 2 words), pick two languages, and get translations together with real example sentences, expressions, synonyms, antonyms, images and pronunciation.
 
 - Requires Android 8.0 (API 26) or newer
 - Needs only the `INTERNET` permission (plus the notification permission, asked only if you switch the notification on), with no account, ads or analytics
@@ -70,7 +70,7 @@ Context Translator is a small Android app that shows how words and phrases are r
 - **For English words, the word is also sent to merriam-webster.com and dictionary.cambridge.org** to show their transcriptions (nothing else is taken from those sites; the app is not affiliated with Merriam-Webster or Cambridge University Press & Assessment)
 - **Wikipedia tab.** The words you type are sent to the chosen language's wikipedia.org, and the article you pick is looked up on wikidata.org. The list of Wikipedia languages is downloaded from wikipedia.org the first time you open the tab. The app is not affiliated with Wikipedia or the Wikimedia Foundation.
 - **Internet required for new searches.** History items open from their saved result, but there is no general offline dictionary yet (images and online voices still need internet). The phone's text-to-speech works offline.
-- **Best for words and short phrases.** Text of more than 2 words is not looked up in Context but translated as a whole by Reverso's text translator (no examples, synonyms or other sections). The selection popup takes up to 500 characters, and online pronunciation reads about the first 180 characters, like the website. Not every language pair exists on Reverso, and some combinations return nothing.
+- **Words and short expressions only.** Reverso Context looks up at most 2 words at a time; for longer text the app shows a short message instead of searching. Online pronunciation reads about the first 180 characters, like the website. Not every language pair exists on Reverso, and some combinations return nothing.
 - **Voices.** Catalan, Danish, Thai and Vietnamese have no online voice, so the phone's voice is used. For the phone's voice, the language's voice data must be installed in Android's text-to-speech settings.
 - **Blocked requests.** If Reverso refuses a normal request, the app retries through a hidden web view. It can still fail if a captcha is required.
 - **Storage.** Language choice, settings, section layout, history and favourites are stored on the device. History keeps the last 300 searches (or nothing, if you turn it off in Settings), and the saved result of a search is deleted together with its history item. Favourites have no limit and keep their own saved result until you remove the heart.

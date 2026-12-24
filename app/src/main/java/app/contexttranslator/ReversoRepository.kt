@@ -14,10 +14,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
-import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
-import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
 import org.json.JSONObject
 import org.json.JSONTokener
@@ -36,20 +34,6 @@ private val SYNONYM_LANGS = setOf("ar", "de", "en", "es", "fr", "he", "it", "ja"
 /** The user agent every Reverso request and WebView uses, so a passed check (cookie) stays valid. */
 internal const val REVERSO_UA = UA
 
-/** The three-letter codes Reverso's text translator uses (the website URL has sl=eng&tl=ara). */
-private val TEXT_CODES = mapOf(
-    "ar" to "ara", "ca" to "cat", "zh" to "chi", "da" to "dan", "nl" to "dut", "en" to "eng",
-    "fr" to "fra", "de" to "ger", "he" to "heb", "it" to "ita", "ja" to "jpn", "ko" to "kor",
-    "pl" to "pol", "pt" to "por", "ro" to "rum", "ru" to "rus", "es" to "spa", "sv" to "swe",
-    "th" to "tha", "tr" to "tur", "uk" to "ukr", "vi" to "vie",
-)
-
-private const val TEXT_API = "https://api.reverso.net/translate/v1/translation"
-private const val TEXT_PAGE = "https://www.reverso.net/text-translation"
-
-/** Found on the real text-translation page, not on a check page. */
-private const val TEXT_PAGE_MARKER = "translation-box"
-
 /** Text found on a real Reverso result page. */
 private val REVERSO_MARKERS = listOf("examples-content", "no-results")
 
@@ -62,8 +46,8 @@ class ReversoRepository(context: Context) {
         .build()
 
     suspend fun search(src: Lang, trg: Lang, query: String): SearchResult {
-        // Like the website: Context only takes up to 2 words, longer text goes to the text translator.
-        if (tooLongForContext(query)) return SearchResult(fullText = translateText(src, trg, query.trim()))
+        // Context only looks up up to CONTEXT_MAX_WORDS words.
+        if (tooLongForContext(query)) throw AppException(R.string.context_max_words, CONTEXT_MAX_WORDS)
         val url = buildUrl(src, trg, query)
         val html = try {
             httpGet(url)
@@ -78,159 +62,6 @@ class ReversoRepository(context: Context) {
             throw AppException(R.string.site_layout, "Reverso")
         }
         return result
-    }
-
-    /**
-     * Fallback for text of more than [CONTEXT_MAX_WORDS] words. The text-translation page
-     * (www.reverso.net/text-translation) is an Angular app that draws its result with a script, so its
-     * HTML holds no translation; the page's script calls this JSON endpoint, which is used directly.
-     * Three steps: plain HTTP, then the same call made by the page's own context in a hidden WebView,
-     * then (the caller shows a "Verify in browser" button) a [ChallengeException].
-     */
-    private suspend fun translateText(src: Lang, trg: Lang, text: String): String {
-        val from = TEXT_CODES[src.code] ?: throw IOException("Unsupported language: ${src.code}")
-        val to = TEXT_CODES[trg.code] ?: throw IOException("Unsupported language: ${trg.code}")
-        val payload = JSONObject()
-            .put("format", "text")
-            .put("from", from)
-            .put("to", to)
-            .put("input", text)
-            .put(
-                "options",
-                JSONObject()
-                    .put("sentenceSplitter", true)
-                    .put("origin", "translation.web")
-                    .put("contextResults", false)
-                    .put("languageDetection", false),
-            )
-            .toString()
-        return try {
-            translateHttp(payload)
-        } catch (e: BlockedException) {
-            translateWebView(payload)
-        }
-    }
-
-    private suspend fun translateHttp(payload: String): String = withContext(Dispatchers.IO) {
-        val req = Request.Builder()
-            .url(TEXT_API)
-            .header("User-Agent", UA)
-            .header("Accept", "application/json, text/plain, */*")
-            .header("Origin", "https://www.reverso.net")
-            .header("Referer", "https://www.reverso.net/")
-            .apply { cookiesFor(TEXT_API)?.let { header("Cookie", it) } }
-            .post(payload.toRequestBody("application/json; charset=UTF-8".toMediaType()))
-            .build()
-        client.newCall(req).execute().use { resp ->
-            readTranslation(resp.code, resp.body?.string().orEmpty(), resp.header("cf-mitigated"))
-        }
-    }
-
-    /** The translation in [body], or the right exception for an HTTP error (a block throws [BlockedException]). */
-    private fun readTranslation(code: Int, body: String, mitigated: String? = null): String {
-        if (code !in 200..299) {
-            SiteCheck.log("Reverso", "text translation HTTP $code, cf-mitigated=$mitigated", body)
-            throw when {
-                mitigated == "challenge" || SiteCheck.isChallenge(body) ->
-                    BlockedException(R.string.site_verification, "Reverso", code)
-                code == 429 -> AppException(R.string.site_rate_limit, "Reverso")
-                code == 403 || code == 503 -> BlockedException(R.string.site_refused, "Reverso", code)
-                else -> IOException("Reverso: HTTP $code")
-            }
-        }
-        val parts = try {
-            JSONObject(body).optJSONArray("translation")
-        } catch (e: Exception) {
-            null
-        }
-        val out = StringBuilder()
-        if (parts != null) {
-            for (i in 0 until parts.length()) {
-                val p = parts.optString(i)
-                if (p.isNotBlank()) {
-                    if (out.isNotEmpty()) out.append('\n')
-                    out.append(p)
-                }
-            }
-        }
-        if (out.isEmpty()) {
-            SiteCheck.log("Reverso", "text translation: no translation in reply", body)
-            throw AppException(R.string.site_layout, "Reverso")
-        }
-        return out.toString()
-    }
-
-    /**
-     * Opens www.reverso.net/text-translation in a hidden WebView (it can pass a browser check and keeps
-     * the cookies), waits for the real page, then makes the translation call from inside that page with
-     * fetch(). Reading the API reply instead of the page's text keeps this independent of the page layout.
-     */
-    @SuppressLint("SetJavaScriptEnabled")
-    private suspend fun translateWebView(payload: String): String = withContext(Dispatchers.Main) {
-        var failure: String? = null
-        var html = ""
-        var sent = false
-        var reply: String? = null
-        val wv = WebView(appContext)
-        try {
-            wv.settings.javaScriptEnabled = true
-            wv.settings.domStorageEnabled = true
-            wv.settings.userAgentString = UA
-            wv.webViewClient = object : WebViewClient() {
-                override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
-                    if (request.isForMainFrame) failure = error.description.toString()
-                }
-            }
-            wv.loadUrl(TEXT_PAGE)
-            val script = "window.__ctReply=null;fetch('$TEXT_API',{method:'POST'," +
-                "headers:{'Content-Type':'application/json; charset=UTF-8','Accept':'application/json, text/plain, */*'}," +
-                "body:${JSONObject.quote(payload)}})" +
-                ".then(function(r){return r.text().then(function(t){window.__ctReply=JSON.stringify({s:r.status,b:t});});})" +
-                ".catch(function(e){window.__ctReply=JSON.stringify({s:0,b:String(e)});});"
-            withTimeoutOrNull(30_000) {
-                while (failure == null && reply == null) {
-                    delay(500)
-                    if (!sent) {
-                        html = wv.currentHtml()
-                        if (wv.progress == 100 && html.contains(TEXT_PAGE_MARKER)) {
-                            wv.evaluateJavascript(script, null)
-                            sent = true
-                        }
-                    } else {
-                        reply = wv.evalString("window.__ctReply")
-                    }
-                }
-            }
-        } finally {
-            wv.destroy()
-        }
-        val raw = reply
-        when {
-            raw != null -> {
-                val o = JSONObject(raw)
-                val code = o.optInt("s")
-                val body = o.optString("b")
-                if (code == 0) {
-                    SiteCheck.log("Reverso", "WebView fetch failed: $body", "")
-                    throw AppException(R.string.webview_error, "Reverso", body)
-                }
-                try {
-                    readTranslation(code, body)
-                } catch (e: BlockedException) {
-                    // The page loaded but the API still refuses: let the user pass the check by hand.
-                    throw ChallengeException(TEXT_PAGE, e.textId, *e.textArgs)
-                }
-            }
-            failure != null -> throw AppException(R.string.webview_error, "Reverso", failure!!)
-            else -> {
-                SiteCheck.log("Reverso", "WebView: no usable page for text translation", html)
-                throw ChallengeException(
-                    TEXT_PAGE,
-                    if (SiteCheck.isChallenge(html)) R.string.webview_check else R.string.webview_blocked,
-                    "Reverso",
-                )
-            }
-        }
     }
 
     /** Cookies the WebViews collected for [url] (for example a passed Cloudflare check), or null. */
@@ -420,18 +251,6 @@ class ReversoRepository(context: Context) {
                 SiteCheck.log(site, "WebView failed: ${failure ?: "no usable page"}", html)
                 throw error
             }
-        }
-    }
-
-    /** Evaluates [code] and returns its value if it is a string, else null (also for undefined or null). */
-    private suspend fun WebView.evalString(code: String): String? = suspendCancellableCoroutine { cont ->
-        evaluateJavascript(code) { raw ->
-            val text = try {
-                JSONTokener(raw).nextValue() as? String
-            } catch (e: Exception) {
-                null
-            }
-            if (cont.isActive) cont.resume(text)
         }
     }
 

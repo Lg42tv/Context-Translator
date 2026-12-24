@@ -13,7 +13,7 @@
     <string name="add_favourite">Add to favourites</string>
     <string name="more_options">More options</string>
     <string name="swap_languages">Swap languages</string>
-    <string name="search_hint">Search for a word, an expression or enter a long text</string>
+    <string name="search_hint">Search for a word or an expression</string>
     <string name="clear">Clear</string>
     <string name="search">Search</string>
     <string name="no_results">No results found.</string>
@@ -39,7 +39,7 @@
     <string name="no_translations">No translations found.</string>
     <string name="close">Close</string>
     <string name="open_in_app">Open in app</string>
-    <string name="popup_hint">Word, expression or text</string>
+    <string name="popup_hint">Word or expression</string>
     <string name="lang_pair">%1$s → %2$s</string>
     <string name="back">Back</string>
     <string name="unavailable">unavailable (%1$s)</string>
@@ -151,6 +151,7 @@
     <string name="verify_button">Verify in browser</string>
     <string name="verify_title">Verification</string>
     <string name="verify_done">Done</string>
+    <string name="context_max_words">Only up to %1$d words can be looked up.</string>
     <string name="word_not_found">word not found</string>
     <string name="no_transcription">no transcription, the page layout may have changed</string>
     <string name="webview_error">%1$s: WebView error: %2$s</string>

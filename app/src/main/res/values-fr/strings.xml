@@ -10,7 +10,7 @@
     <string name="add_favourite">Ajouter aux favoris</string>
     <string name="more_options">Plus d’options</string>
     <string name="swap_languages">Inverser les langues</string>
-    <string name="search_hint">Cherchez un mot, une expression ou saisissez un long texte</string>
+    <string name="search_hint">Cherchez un mot ou une expression</string>
     <string name="clear">Effacer</string>
     <string name="search">Rechercher</string>
     <string name="no_results">Aucun résultat.</string>
@@ -36,7 +36,7 @@
     <string name="no_translations">Aucune traduction trouvée.</string>
     <string name="close">Fermer</string>
     <string name="open_in_app">Ouvrir dans l’appli</string>
-    <string name="popup_hint">Mot, expression ou texte</string>
+    <string name="popup_hint">Mot ou expression</string>
     <string name="lang_pair">%1$s → %2$s</string>
     <string name="back">Retour</string>
     <string name="unavailable">indisponible (%1$s)</string>
@@ -148,6 +148,7 @@
     <string name="verify_button">Vérifier dans le navigateur</string>
     <string name="verify_title">Vérification</string>
     <string name="verify_done">Terminé</string>
+    <string name="context_max_words">Seuls %1$d mots au maximum peuvent être recherchés.</string>
     <string name="word_not_found">mot introuvable</string>
     <string name="no_transcription">aucune transcription, la mise en page de la page a peut-être changé</string>
     <string name="webview_error">%1$s : erreur WebView : %2$s</string>

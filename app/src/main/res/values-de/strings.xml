@@ -10,7 +10,7 @@
     <string name="add_favourite">Zu Favoriten hinzufügen</string>
     <string name="more_options">Weitere Optionen</string>
     <string name="swap_languages">Sprachen tauschen</string>
-    <string name="search_hint">Wort oder Ausdruck suchen oder langen Text eingeben</string>
+    <string name="search_hint">Wort oder Ausdruck suchen</string>
     <string name="clear">Löschen</string>
     <string name="search">Suchen</string>
     <string name="no_results">Keine Ergebnisse gefunden.</string>
@@ -36,7 +36,7 @@
     <string name="no_translations">Keine Übersetzungen gefunden.</string>
     <string name="close">Schließen</string>
     <string name="open_in_app">In der App öffnen</string>
-    <string name="popup_hint">Wort, Ausdruck oder Text</string>
+    <string name="popup_hint">Wort oder Ausdruck</string>
     <string name="lang_pair">%1$s → %2$s</string>
     <string name="back">Zurück</string>
     <string name="unavailable">nicht verfügbar (%1$s)</string>
@@ -148,6 +148,7 @@
     <string name="verify_button">Im Browser bestätigen</string>
     <string name="verify_title">Bestätigung</string>
     <string name="verify_done">Fertig</string>
+    <string name="context_max_words">Es können höchstens %1$d Wörter nachgeschlagen werden.</string>
     <string name="word_not_found">Wort nicht gefunden</string>
     <string name="no_transcription">keine Lautschrift, möglicherweise hat sich das Seitenlayout geändert</string>
     <string name="webview_error">%1$s: WebView-Fehler: %2$s</string>

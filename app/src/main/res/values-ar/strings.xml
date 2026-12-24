@@ -10,7 +10,7 @@
     <string name="add_favourite">إضافة إلى المفضلة</string>
     <string name="more_options">خيارات أخرى</string>
     <string name="swap_languages">تبديل اللغتين</string>
-    <string name="search_hint">ابحث عن كلمة أو تعبير أو اكتب نصًا طويلًا</string>
+    <string name="search_hint">ابحث عن كلمة أو تعبير</string>
     <string name="clear">مسح</string>
     <string name="search">بحث</string>
     <string name="no_results">لم يتم العثور على نتائج.</string>
@@ -36,7 +36,7 @@
     <string name="no_translations">لم يتم العثور على ترجمات.</string>
     <string name="close">إغلاق</string>
     <string name="open_in_app">فتح في التطبيق</string>
-    <string name="popup_hint">كلمة أو تعبير أو نص</string>
+    <string name="popup_hint">كلمة أو تعبير</string>
     <string name="lang_pair">%1$s ← %2$s</string>
     <string name="back">رجوع</string>
     <string name="unavailable">غير متاح (%1$s)</string>
@@ -148,6 +148,7 @@
     <string name="verify_button">التحقق في المتصفح</string>
     <string name="verify_title">التحقق</string>
     <string name="verify_done">تم</string>
+    <string name="context_max_words">الحد الأقصى لعدد الكلمات: %1$d</string>
     <string name="word_not_found">لم يتم العثور على الكلمة</string>
     <string name="no_transcription">لا يوجد نسخ صوتي، ربما تغيّر تصميم الصفحة</string>
     <string name="webview_error">%1$s: خطأ في WebView: %2$s</string>

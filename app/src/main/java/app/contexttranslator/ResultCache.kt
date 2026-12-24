@@ -110,7 +110,6 @@ class ResultCache(context: Context, dirName: String = "cache") {
         c.synonyms?.let { s ->
             o.put("syn", JSONObject().put("s", groups(s.synonyms)).put("a", groups(s.antonyms)))
         }
-        r.fullText?.let { o.put("ft", it) }
         o.put("mw", JSONArray(c.mw))
         o.put("cb", arr(c.cambridge) { JSONObject().putOpt("l", it.label).put("t", it.text) })
         c.wiki?.let { w ->
@@ -134,7 +133,6 @@ class ResultCache(context: Context, dirName: String = "cache") {
             images = o.optJSONArray("im").objs {
                 ImageItem(it.getString("u"), it.getString("c"), it.str("d"), it.optJSONArray("t").strings())
             },
-            fullText = if (o.isNull("ft")) null else o.optString("ft").takeIf { it.isNotEmpty() },
         )
         val synonyms = o.optJSONObject("syn")?.let {
             Synonyms(readGroups(it.optJSONArray("s")), readGroups(it.optJSONArray("a")))

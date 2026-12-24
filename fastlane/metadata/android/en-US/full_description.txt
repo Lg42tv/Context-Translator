@@ -1,4 +1,4 @@
-Context Translator is a lightweight translation app that shows you how words and phrases are really used. Type a word, an expression or a short sentence and get translations together with real example sentences, synonyms, antonyms, images and pronunciation, in a clean Material 3 design.
+Context Translator is a lightweight translation app that shows you how words and phrases are really used. Type a word or a short expression (up to 2 words) and get translations together with real example sentences, synonyms, antonyms, images and pronunciation, in a clean Material 3 design.
 
 It is an unofficial client for the free Reverso Context website. It is not affiliated with, endorsed by or sponsored by Reverso.
 
