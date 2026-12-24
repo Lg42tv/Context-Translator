@@ -2,7 +2,7 @@
     <string name="app_name">Context Translator</string>
     <string name="tile_label">ترجمة</string>
     <string name="menu_context">ترجمة عبر ريفيرسو</string>
-    <string name="menu_wiki">ترجمة عبر Wiki</string>
+    <string name="menu_wiki">ترجمة عبر ويكيبيديا</string>
     <string name="ui_language">ar</string>
     <string name="context">ريفيرسو</string>
     <string name="wikipedia">ويكيبيديا</string>

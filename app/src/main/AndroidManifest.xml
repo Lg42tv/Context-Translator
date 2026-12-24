@@ -54,7 +54,7 @@
             </intent-filter>
         </activity-alias>
 
-        <!-- "Wiki translate" entry in the text selection menu (can be switched off in Settings) -->
+        <!-- "Wikipedia translate" entry in the text selection menu (can be switched off in Settings) -->
         <activity
             android:name=".WikiPopupActivity"
             android:exported="true"

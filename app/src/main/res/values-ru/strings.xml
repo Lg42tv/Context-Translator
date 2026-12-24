@@ -2,7 +2,7 @@
     <string name="app_name">Context Translator</string>
     <string name="tile_label">Перевести</string>
     <string name="menu_context">Перевод через Реверсо</string>
-    <string name="menu_wiki">Перевод через Wiki</string>
+    <string name="menu_wiki">Перевод через Википедию</string>
     <string name="ui_language">ru</string>
     <string name="context">Реверсо</string>
     <string name="wikipedia">Википедия</string>

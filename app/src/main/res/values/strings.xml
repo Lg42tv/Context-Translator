@@ -2,7 +2,7 @@
     <string name="app_name">Context Translator</string>
     <string name="tile_label">Translate</string>
     <string name="menu_context">Reverso translate</string>
-    <string name="menu_wiki">Wiki translate</string>
+    <string name="menu_wiki">Wikipedia translate</string>
 
     <!-- The language of this file, as a code (ar, fr...). Change it in each translation. -->
     <string name="ui_language">en</string>

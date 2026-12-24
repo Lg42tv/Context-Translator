@@ -60,7 +60,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
- * Popup for the "Wiki translate" entry of the text selection menu: lists the Wikipedia articles that
+ * Popup for the "Wikipedia translate" entry of the text selection menu: lists the Wikipedia articles that
  * match the selected text, and shows the title of the tapped one in the target language.
  */
 class WikiPopupActivity : ComponentActivity() {

@@ -14,7 +14,7 @@ WHAT YOU GET
 MADE FOR QUICK LOOKUPS
 - Automatic translation while you type, with an adjustable delay (can be switched off)
 - Select text in any app and choose Reverso translate: a small popup shows the translations, and one tap opens the full app
-- Or choose Wiki translate to see a Wikipedia article's title in another language, with the first sentences of both articles (both menu entries can be switched off in Settings)
+- Or choose Wikipedia translate to see a Wikipedia article's title in another language, with the first sentences of both articles (both menu entries can be switched off in Settings)
 - A Quick Settings tile that opens a translate popup with its own text box and language choice, for Context or Wikipedia
 - Reopens on the tab you used last (Context or Wikipedia), or always on the one you choose if you turn "Save last open state" off
 - Local search history that never leaves your device, with a one-tap Clear all (and a switch to turn it off)

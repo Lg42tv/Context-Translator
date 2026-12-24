@@ -2,7 +2,7 @@
     <string name="app_name">Context Translator</string>
     <string name="tile_label">Traduzir</string>
     <string name="menu_context">Traduzir com Reverso</string>
-    <string name="menu_wiki">Traduzir com Wiki</string>
+    <string name="menu_wiki">Traduzir com Wikipédia</string>
     <string name="ui_language">pt</string>
     <string name="context">Reverso</string>
     <string name="wikipedia">Wikipédia</string>

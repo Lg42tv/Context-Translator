@@ -44,6 +44,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
@@ -533,7 +534,7 @@ fun SettingsScreen(
 
             // ---------- Transcription ----------
             SectionTitle(stringResource(R.string.section_transcription))
-            var transcriptionOpen by rememberSaveable { mutableStateOf(true) }
+            var transcriptionOpen by rememberSaveable { mutableStateOf(false) }
             ExpandRow(
                 title = stringResource(R.string.section_transcription),
                 summary = if (transcriptions.isEmpty()) stringResource(R.string.none)
@@ -854,14 +855,28 @@ private fun AppLanguageBar(uiLanguage: String, onChange: (String) -> Unit) {
     if (open) {
         // Language names are shown in their own language, so this list is not translated.
         val choices = listOf(UiLang("", stringResource(R.string.language_system))) + UI_LANGUAGES
+        var filter by rememberSaveable { mutableStateOf("") }
+        val f = filter.trim().lowercase()
+        val shown = if (f.isEmpty()) choices else choices.filter {
+            it.label.lowercase().contains(f) || it.code.lowercase().startsWith(f)
+        }
         AlertDialog(
             onDismissRequest = { open = false },
             confirmButton = {},
             dismissButton = { TextButton(onClick = { open = false }) { Text(stringResource(R.string.cancel)) } },
             title = { Text(stringResource(R.string.app_language)) },
             text = {
+                Column {
+                OutlinedTextField(
+                    value = filter,
+                    onValueChange = { filter = it },
+                    singleLine = true,
+                    placeholder = { Text(stringResource(R.string.search)) },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(8.dp))
                 LazyColumn(Modifier.heightIn(max = 360.dp)) {
-                    items(choices, key = { it.code }) { l ->
+                    items(shown, key = { it.code }) { l ->
                         Row(
                             Modifier
                                 .fillMaxWidth()
@@ -888,6 +903,7 @@ private fun AppLanguageBar(uiLanguage: String, onChange: (String) -> Unit) {
                             }
                         }
                     }
+                }
                 }
             },
         )
