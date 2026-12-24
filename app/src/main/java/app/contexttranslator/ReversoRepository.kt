@@ -13,8 +13,10 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
 import org.json.JSONObject
 import org.json.JSONTokener
@@ -30,6 +32,14 @@ private const val UA =
 /** Languages the synonyms API supports (the ones the website links to its synonyms pages for). */
 private val SYNONYM_LANGS = setOf("ar", "de", "en", "es", "fr", "he", "it", "ja", "nl", "pl", "pt", "ro", "ru")
 
+/** The three-letter codes Reverso's text translator uses (the website URL has sl=eng&tl=ara). */
+private val TEXT_CODES = mapOf(
+    "ar" to "ara", "ca" to "cat", "zh" to "chi", "da" to "dan", "nl" to "dut", "en" to "eng",
+    "fr" to "fra", "de" to "ger", "he" to "heb", "it" to "ita", "ja" to "jpn", "ko" to "kor",
+    "pl" to "pol", "pt" to "por", "ro" to "rum", "ru" to "rus", "es" to "spa", "sv" to "swe",
+    "th" to "tha", "tr" to "tur", "uk" to "ukr", "vi" to "vie",
+)
+
 /** Text found on a real Reverso result page. */
 private val REVERSO_MARKERS = listOf("examples-content", "no-results")
 
@@ -42,6 +52,8 @@ class ReversoRepository(context: Context) {
         .build()
 
     suspend fun search(src: Lang, trg: Lang, query: String): SearchResult {
+        // Like the website: Context only takes up to 9 words, longer text goes to the text translator.
+        if (tooLongForContext(query)) return SearchResult(fullText = translateText(src, trg, query.trim()))
         val url = buildUrl(src, trg, query)
         val html = try {
             httpGet(url)
@@ -56,6 +68,65 @@ class ReversoRepository(context: Context) {
             throw AppException(R.string.site_layout, "Reverso")
         }
         return result
+    }
+
+    /**
+     * Fallback for text of more than [CONTEXT_MAX_WORDS] words. The text-translation page
+     * (www.reverso.net/text-translation) is an Angular app that draws its result with a script, so its
+     * HTML holds no translation; the page's script calls this JSON endpoint, which is used directly.
+     */
+    private suspend fun translateText(src: Lang, trg: Lang, text: String): String = withContext(Dispatchers.IO) {
+        val from = TEXT_CODES[src.code] ?: throw IOException("Unsupported language: ${src.code}")
+        val to = TEXT_CODES[trg.code] ?: throw IOException("Unsupported language: ${trg.code}")
+        val json = JSONObject()
+            .put("format", "text")
+            .put("from", from)
+            .put("to", to)
+            .put("input", text)
+            .put(
+                "options",
+                JSONObject()
+                    .put("sentenceSplitter", true)
+                    .put("origin", "translation.web")
+                    .put("contextResults", false)
+                    .put("languageDetection", false),
+            )
+        val req = Request.Builder()
+            .url("https://api.reverso.net/translate/v1/translation")
+            .header("User-Agent", UA)
+            .header("Accept", "application/json, text/plain, */*")
+            .header("Origin", "https://www.reverso.net")
+            .header("Referer", "https://www.reverso.net/")
+            .post(json.toString().toRequestBody("application/json; charset=UTF-8".toMediaType()))
+            .build()
+        client.newCall(req).execute().use { resp ->
+            val body = resp.body?.string().orEmpty()
+            if (!resp.isSuccessful) {
+                SiteCheck.log("Reverso", "text translation HTTP ${resp.code}", body)
+                throw if (resp.code == 429) AppException(R.string.site_rate_limit, "Reverso")
+                else IOException("Reverso: HTTP ${resp.code}")
+            }
+            val parts = try {
+                JSONObject(body).optJSONArray("translation")
+            } catch (e: Exception) {
+                null
+            }
+            val out = StringBuilder()
+            if (parts != null) {
+                for (i in 0 until parts.length()) {
+                    val p = parts.optString(i)
+                    if (p.isNotBlank()) {
+                        if (out.isNotEmpty()) out.append('\n')
+                        out.append(p)
+                    }
+                }
+            }
+            if (out.isEmpty()) {
+                SiteCheck.log("Reverso", "text translation: no translation in reply", body)
+                throw AppException(R.string.site_layout, "Reverso")
+            }
+            out.toString()
+        }
     }
 
     private fun buildUrl(src: Lang, trg: Lang, query: String): String {
@@ -78,7 +149,9 @@ class ReversoRepository(context: Context) {
      * (definition-api.reverso.net). Only some languages are supported.
      */
     suspend fun synonyms(src: Lang, text: String): Synonyms = withContext(Dispatchers.IO) {
-        if (src.code !in SYNONYM_LANGS || text.isBlank()) return@withContext Synonyms(emptyList(), emptyList())
+        if (src.code !in SYNONYM_LANGS || text.isBlank() || tooLongForContext(text)) {
+            return@withContext Synonyms(emptyList(), emptyList())
+        }
         val url = "https://definition-api.reverso.net/synonyms/api/v3/search/${src.code}/${Uri.encode(text.trim())}" +
             "?merge=true&fuzzy=false&rude=true&examples=false&maxPerPos=8&maxPerCluster=0&maxExpressions=0"
         val req = Request.Builder()

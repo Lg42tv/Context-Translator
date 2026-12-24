@@ -495,6 +495,10 @@ private fun ContextPanel(
             color = MaterialTheme.colorScheme.error,
         )
         result == null -> Unit
+        result.fullText != null -> Text(
+            result.fullText,
+            style = MaterialTheme.typography.bodyLarge,
+        )
         result.translations.isEmpty() -> Text(
             stringResource(R.string.no_translations),
             color = MaterialTheme.colorScheme.onSurfaceVariant,

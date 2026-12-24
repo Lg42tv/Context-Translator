@@ -28,10 +28,19 @@ data class SearchResult(
     val examples: List<Example> = emptyList(),
     val expressions: List<Expression> = emptyList(),
     val images: List<ImageItem> = emptyList(),
+    /** Set when the text was too long for Reverso Context: the whole text translated by Reverso's text translator. */
+    val fullText: String? = null,
 ) {
     val isEmpty: Boolean
-        get() = translations.isEmpty() && examples.isEmpty() && expressions.isEmpty()
+        get() = translations.isEmpty() && examples.isEmpty() && expressions.isEmpty() && fullText.isNullOrBlank()
 }
+
+/** Reverso Context only handles up to this many words; the website switches to its text translator after that. */
+const val CONTEXT_MAX_WORDS = 9
+
+fun wordCount(text: String): Int = text.trim().split(Regex("\\s+")).count { it.isNotEmpty() }
+
+fun tooLongForContext(text: String): Boolean = wordCount(text) > CONTEXT_MAX_WORDS
 
 val LANGS = listOf(
     Lang("ar", "Arabic"), Lang("ca", "Catalan"), Lang("zh", "Chinese"), Lang("da", "Danish"),

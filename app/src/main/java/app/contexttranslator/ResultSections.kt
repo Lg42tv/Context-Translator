@@ -65,7 +65,34 @@ import kotlinx.coroutines.delay
 fun Results(vm: MainViewModel, r: SearchResult) {
     Column(Modifier.fillMaxSize()) {
         WordHeader(vm)
-        SectionsColumn(vm, r)
+        val full = r.fullText
+        if (full != null) FullTextResult(vm, full) else SectionsColumn(vm, r)
+    }
+}
+
+/** Text of more than 9 words: just the translation of the whole text (no sections). Long press copies it. */
+@Composable
+private fun FullTextResult(vm: MainViewModel, text: String) {
+    val copy = rememberCopier()
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
+        Card(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(12.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        stringResource(R.string.section_translation),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.weight(1f),
+                    )
+                    SpeakButton { vm.speak(text, vm.resultTrg) }
+                }
+                Text(
+                    text,
+                    style = MaterialTheme.typography.bodyLarge,
+                    modifier = Modifier.combinedClickable(onClick = {}, onLongClick = { copy(text) }),
+                )
+            }
+        }
     }
 }
 
