@@ -425,6 +425,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     var query by mutableStateOf("")
     var loading by mutableStateOf(false)
     var error by mutableStateOf<String?>(null)
+
+    /** Set with [error] when the user can pass a site's check by hand: the page to open in the verify dialog. */
+    var verifyUrl by mutableStateOf<String?>(null)
+        private set
     var result by mutableStateOf<SearchResult?>(null)
 
     /** Synonyms and antonyms arrive separately (another request); null until they are loaded. */
@@ -700,6 +704,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         loading = false
         query = ""
         result = null
+        verifyUrl = null
         synonyms = null
         error = null
     }
@@ -716,6 +721,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val id = ++counter
         loading = true
         error = null
+        verifyUrl = null
         synonyms = null
         mwTranscriptions = emptyList()
         mwError = null
@@ -751,6 +757,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             } catch (e: Exception) {
                 if (id == counter) {
                     error = getApplication<Application>().errorText(e)
+                    verifyUrl = (e as? ChallengeException)?.url
                     result = null
                 }
             } finally {
