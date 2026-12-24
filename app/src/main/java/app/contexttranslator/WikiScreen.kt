@@ -213,69 +213,74 @@ private fun WikiCandidateCard(c: WikiCandidate, selected: Boolean, onClick: () -
 
 @Composable
 private fun WikiResultCard(vm: MainViewModel, r: WikiResult) {
-    val ctx = LocalContext.current
     val copy = rememberCopier()
     val trgName = vm.langName(vm.wikiResultTrg)
     val srcName = vm.langName(vm.wikiResultSrc)
     val shown = r.trgTitle ?: r.trgLabel
-    val url = r.trgUrl
+    val se = vm.wikiSrcExtract
+    // The source article's page is only linked once its intro text was found (a Wikidata-only item has no page).
+    val srcUrl = if (se != null) wikiPageUrl(vm.wikiResultSrc, r.srcTitle) else null
 
+    // Same layout as the Wikipedia popup: target article, a divider, then the searched article,
+    // each with its own open-in-browser icon at the top right.
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp)) {
-            Text(trgName, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Spacer(Modifier.height(4.dp))
-            if (shown != null) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.weight(1f).combinedClickable(onClick = {}, onLongClick = { copy(shown) })) {
-                        Text(shown, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                    }
-                    SpeakButton { vm.speak(shown, Lang(vm.wikiResultTrg, trgName)) }
-                }
-                if (r.trgTitle == null) {
-                    Text(
-                        stringResource(R.string.wikidata_label_only, trgName),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                val te = vm.wikiTrgExtract
-                val td = r.trgDescription
-                if (te != null) {
-                    Spacer(Modifier.height(6.dp))
-                    Text(te, style = MaterialTheme.typography.bodyMedium)
-                } else if (td != null) {
+            Row(verticalAlignment = Alignment.Top) {
+                Column(Modifier.weight(1f)) {
+                    Text(trgName, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Spacer(Modifier.height(4.dp))
-                    Text(td, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (shown != null) {
+                        Box(Modifier.combinedClickable(onClick = {}, onLongClick = { copy(shown) })) {
+                            Text(shown, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                        }
+                        if (r.trgTitle == null) {
+                            Text(
+                                stringResource(R.string.wikidata_label_only, trgName),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    } else {
+                        Text(
+                            if (r.qid == null) stringResource(R.string.not_linked) else stringResource(R.string.nothing_found_in, trgName),
+                            style = MaterialTheme.typography.bodyLarge,
+                        )
+                    }
                 }
-            } else {
-                Text(
-                    if (r.qid == null) stringResource(R.string.not_linked) else stringResource(R.string.nothing_found_in, trgName),
-                    style = MaterialTheme.typography.bodyLarge,
-                )
+                OpenPageButton(r.trgUrl)
             }
+            val te = vm.wikiTrgExtract
+            if (te != null) {
+                Spacer(Modifier.height(6.dp))
+                Text(te, style = MaterialTheme.typography.bodyMedium)
+            } else if (shown != null) {
+                r.trgDescription?.let {
+                    Spacer(Modifier.height(4.dp))
+                    Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+
             Spacer(Modifier.height(12.dp))
-            Text(
-                stringResource(R.string.title_in_language, srcName, r.srcTitle),
-                style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.combinedClickable(onClick = {}, onLongClick = { copy(r.srcTitle) }),
-            )
-            val se = vm.wikiSrcExtract
-            val sd = r.srcDescription
+            HorizontalDivider()
+            Spacer(Modifier.height(12.dp))
+
+            Row(verticalAlignment = Alignment.Top) {
+                Column(Modifier.weight(1f)) {
+                    Text(srcName, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Spacer(Modifier.height(4.dp))
+                    Box(Modifier.combinedClickable(onClick = {}, onLongClick = { copy(r.srcTitle) })) {
+                        Text(r.srcTitle, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    }
+                }
+                OpenPageButton(srcUrl)
+            }
             if (se != null) {
                 Spacer(Modifier.height(6.dp))
                 Text(se, style = MaterialTheme.typography.bodyMedium)
-            } else if (sd != null) {
-                Text(sd, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            if (url != null) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    TextButton(onClick = {
-                        try {
-                            ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
-                        } catch (e: Exception) {
-                            // no browser installed
-                        }
-                    }) { Text(stringResource(R.string.open_article)) }
+            } else {
+                r.srcDescription?.let {
+                    Spacer(Modifier.height(4.dp))
+                    Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }

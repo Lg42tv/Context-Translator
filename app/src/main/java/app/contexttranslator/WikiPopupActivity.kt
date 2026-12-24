@@ -475,12 +475,12 @@ private fun WikiPopupResult(vm: WikiPopupViewModel, r: WikiResult) {
 }
 
 /** Article address on a language's Wikipedia. */
-private fun wikiPageUrl(code: String, title: String): String =
+internal fun wikiPageUrl(code: String, title: String): String =
     "https://$code.wikipedia.org/wiki/" + java.net.URLEncoder.encode(title.replace(' ', '_'), "UTF-8").replace("+", "%20")
 
 /** The "open in a browser" icon at the top right of an article; nothing when there is no address. */
 @Composable
-private fun OpenPageButton(url: String?) {
+internal fun OpenPageButton(url: String?) {
     if (url == null) return
     val ctx = LocalContext.current
     IconButton(

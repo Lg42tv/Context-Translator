@@ -423,6 +423,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     var query by mutableStateOf("")
+    /** Goes up each time the Context box refuses a word over the cap; the screen shows a notice and vibrates. */
+    var limitHits by mutableStateOf(0)
+        private set
     var loading by mutableStateOf(false)
     var error by mutableStateOf<String?>(null)
 
@@ -530,6 +533,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Typing in the Context box. */
     fun typeQuery(raw: String) {
         val v = limitWords(raw) // the Context box cannot hold more than CONTEXT_MAX_WORDS words
+        if (wordCount(raw) > CONTEXT_MAX_WORDS) limitHits++
         val changed = v.trim() != query.trim()
         query = v
         if (!changed) return

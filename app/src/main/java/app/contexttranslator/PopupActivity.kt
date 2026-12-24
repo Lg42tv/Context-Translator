@@ -164,6 +164,9 @@ class PopupViewModel(app: Application) : AndroidViewModel(app) {
     private val pair = langPair(prefs.srcCode, prefs.trgCode)
 
     var text by mutableStateOf("")
+    /** Goes up each time the box refuses a word over the cap (the popup shows a notice and vibrates). */
+    var limitHits by mutableStateOf(0)
+        private set
         private set
     /** true when opened from the Quick Settings tile: the text box is editable and so are the languages. */
     var quick by mutableStateOf(false)
@@ -215,6 +218,7 @@ class PopupViewModel(app: Application) : AndroidViewModel(app) {
 
     fun updateText(v: String) {
         val next = limitWords(v).take(500) // the box cannot hold more than CONTEXT_MAX_WORDS words
+        if (wordCount(v) > CONTEXT_MAX_WORDS) limitHits++
         val changed = next.trim() != text.trim()
         text = next
         if (!changed) return
@@ -569,6 +573,7 @@ private fun ContextPanel(
 /** Quick mode (from the Quick Settings tile): language bar, a text box and a search button. */
 @Composable
 private fun QuickInput(vm: PopupViewModel) {
+    WordLimitFeedback(vm.limitHits)
     val focusRequester = remember { FocusRequester() }
     LaunchedEffect(Unit) {
         try {

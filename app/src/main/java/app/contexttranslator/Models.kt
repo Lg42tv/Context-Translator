@@ -42,7 +42,7 @@ fun tooLongForContext(text: String): Boolean = wordCount(text) > CONTEXT_MAX_WOR
 
 /**
  * Cuts [text] after its [max]-th word, so the Context text boxes cannot hold more (typing or pasting a further
- * word has no effect). Spaces after the last allowed word stay, so the user can still type a space there.
+ * word has no effect). Spaces after the last allowed word stay (also when a refused word follows them).
  */
 fun limitWords(text: String, max: Int = CONTEXT_MAX_WORDS): String {
     var i = 0
@@ -56,7 +56,8 @@ fun limitWords(text: String, max: Int = CONTEXT_MAX_WORDS): String {
         if (words == max) {
             var j = i
             while (j < n && text[j].isWhitespace()) j++
-            return if (j >= n) text else text.substring(0, i)
+            // Keep the spaces after the last allowed word and drop whatever was typed after them.
+            return text.substring(0, j)
         }
     }
     return text

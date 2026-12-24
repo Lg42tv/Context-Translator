@@ -48,6 +48,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -173,6 +174,7 @@ fun MainScreen(
                     }
                 }
                 Spacer(Modifier.height(12.dp))
+                WordLimitFeedback(vm.limitHits)
                 OutlinedTextField(
                     value = vm.query,
                     onValueChange = { vm.typeQuery(it) },
@@ -303,6 +305,25 @@ fun LangDropdown(
                 },
                 onDismiss = { open = false },
             )
+        }
+    }
+}
+
+/** Each time [hits] goes up (a word over the cap was refused): a short vibration and the word-limit notice. */
+@Composable
+internal fun WordLimitFeedback(hits: Int) {
+    val ctx = LocalContext.current
+    val haptics = LocalHapticFeedback.current
+    var seen by remember { mutableStateOf(hits) }
+    val toast = remember { arrayOfNulls<Toast>(1) }
+    LaunchedEffect(hits) {
+        if (hits != seen) {
+            seen = hits
+            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+            toast[0]?.cancel()
+            val t = Toast.makeText(ctx, ctx.getString(R.string.context_max_words, CONTEXT_MAX_WORDS), Toast.LENGTH_SHORT)
+            toast[0] = t
+            t.show()
         }
     }
 }
