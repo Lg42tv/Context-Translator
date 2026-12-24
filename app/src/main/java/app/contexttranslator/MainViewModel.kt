@@ -460,30 +460,31 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private var speakJob: Job? = null
     private var counter = 0
 
-    /** Picking the language that the other box already has swaps the two, so they never match. */
+    /** The first box decides: if the current target does not work with [l], the target changes (see [targetAfterSrcChange]). */
     fun updateSrc(l: Lang) {
-        val oldSrc = src
-        if (l == trg) {
-            trg = oldSrc
-            prefs.trgCode = oldSrc.code
+        val newTrg = targetAfterSrcChange(l, trg, src)
+        if (newTrg != trg) {
+            trg = newTrg
+            prefs.trgCode = newTrg.code
         }
         src = l
         prefs.srcCode = l.code
         scheduleAuto()
     }
 
+    /** The second box only offers languages that work with the first one. */
     fun updateTrg(l: Lang) {
-        val oldTrg = trg
-        if (l == src) {
-            src = oldTrg
-            prefs.srcCode = oldTrg.code
-        }
+        if (!pairOk(src, l)) return
         trg = l
         prefs.trgCode = l.code
         scheduleAuto()
     }
 
+    /** The swap button only works when Reverso Context also has the opposite direction. */
+    val canSwap: Boolean get() = pairOk(trg, src)
+
     fun swap() {
+        if (!canSwap) return
         val s = src
         val t = trg
         src = t
@@ -527,7 +528,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Typing in the Context box. */
-    fun typeQuery(v: String) {
+    fun typeQuery(raw: String) {
+        val v = limitWords(raw) // the Context box cannot hold more than CONTEXT_MAX_WORDS words
         val changed = v.trim() != query.trim()
         query = v
         if (!changed) return

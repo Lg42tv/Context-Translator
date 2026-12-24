@@ -1,13 +1,13 @@
 <resources>
     <string name="app_name">Context Translator</string>
     <string name="tile_label">Translate</string>
-    <string name="menu_context">Reverso translate</string>
+    <string name="menu_context">Context translate</string>
     <string name="menu_wiki">Wikipedia translate</string>
 
     <!-- The language of this file, as a code (ar, fr...). Change it in each translation. -->
     <string name="ui_language">en</string>
 
-    <string name="context">Reverso</string>
+    <string name="context">Context</string>
     <string name="wikipedia">Wikipedia</string>
     <string name="remove_favourite">Remove from favourites</string>
     <string name="add_favourite">Add to favourites</string>
@@ -72,7 +72,7 @@
     <string name="remove_history">Remove from history</string>
     <string name="palette_dynamic_long">Dynamic (from your wallpaper)</string>
     <string name="online_voice_title">Online pronunciation</string>
-    <string name="online_voice_on">On: using Reverso\'s voices</string>
+    <string name="online_voice_on">On: using Context\'s voices</string>
     <string name="online_voice_off">Off: using your phone\'s voice</string>
     <string name="auto_translate_title">Automatic translation</string>
     <string name="auto_translate_on">On: translates while you type</string>
@@ -81,9 +81,9 @@
     <string name="save_history_on">On: searches are saved on this device</string>
     <string name="save_history_off">Off: searches are not saved</string>
     <string name="save_state_title">Save last open state</string>
-    <string name="save_state_on">On: opens on Reverso or Wikipedia, as you left it</string>
+    <string name="save_state_on">On: opens on Context or Wikipedia, as you left it</string>
     <string name="opens_wikipedia">Off: always opens on Wikipedia</string>
-    <string name="opens_context">Off: always opens on Reverso</string>
+    <string name="opens_context">Off: always opens on Context</string>
     <string name="menu_entries">Menu entries in other apps</string>
     <string name="theme_and_palette">Theme and color palette</string>
     <string name="color_palette">Color palette</string>

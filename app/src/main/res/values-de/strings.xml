@@ -1,10 +1,10 @@
 <resources>
     <string name="app_name">Context Translator</string>
     <string name="tile_label">Übersetzen</string>
-    <string name="menu_context">Mit Reverso übersetzen</string>
+    <string name="menu_context">Mit Kontext übersetzen</string>
     <string name="menu_wiki">Mit Wikipedia übersetzen</string>
     <string name="ui_language">de</string>
-    <string name="context">Reverso</string>
+    <string name="context">Kontext</string>
     <string name="wikipedia">Wikipedia</string>
     <string name="remove_favourite">Aus Favoriten entfernen</string>
     <string name="add_favourite">Zu Favoriten hinzufügen</string>
@@ -69,7 +69,7 @@
     <string name="remove_history">Aus dem Verlauf entfernen</string>
     <string name="palette_dynamic_long">Dynamisch (nach deinem Hintergrundbild)</string>
     <string name="online_voice_title">Online-Aussprache</string>
-    <string name="online_voice_on">An: nutzt die Stimmen von Reverso</string>
+    <string name="online_voice_on">An: nutzt die Stimmen von Kontext</string>
     <string name="online_voice_off">Aus: nutzt die Stimme deines Telefons</string>
     <string name="auto_translate_title">Automatische Übersetzung</string>
     <string name="auto_translate_on">An: übersetzt während der Eingabe</string>
@@ -78,9 +78,9 @@
     <string name="save_history_on">An: Suchen werden auf diesem Gerät gespeichert</string>
     <string name="save_history_off">Aus: Suchen werden nicht gespeichert</string>
     <string name="save_state_title">Zuletzt geöffneten Tab merken</string>
-    <string name="save_state_on">An: öffnet Reverso oder Wikipedia, wie du es verlassen hast</string>
+    <string name="save_state_on">An: öffnet Kontext oder Wikipedia, wie du es verlassen hast</string>
     <string name="opens_wikipedia">Aus: öffnet immer Wikipedia</string>
-    <string name="opens_context">Aus: öffnet immer Reverso</string>
+    <string name="opens_context">Aus: öffnet immer Kontext</string>
     <string name="menu_entries">Menüeinträge in anderen Apps</string>
     <string name="theme_and_palette">Design und Farbpalette</string>
     <string name="color_palette">Farbpalette</string>

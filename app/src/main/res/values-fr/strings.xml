@@ -1,10 +1,10 @@
 <resources>
     <string name="app_name">Context Translator</string>
     <string name="tile_label">Traduire</string>
-    <string name="menu_context">Traduire avec Reverso</string>
+    <string name="menu_context">Traduire avec Contexte</string>
     <string name="menu_wiki">Traduire avec Wikipédia</string>
     <string name="ui_language">fr</string>
-    <string name="context">Reverso</string>
+    <string name="context">Contexte</string>
     <string name="wikipedia">Wikipédia</string>
     <string name="remove_favourite">Retirer des favoris</string>
     <string name="add_favourite">Ajouter aux favoris</string>
@@ -69,7 +69,7 @@
     <string name="remove_history">Retirer de l’historique</string>
     <string name="palette_dynamic_long">Dynamique (d’après votre fond d’écran)</string>
     <string name="online_voice_title">Prononciation en ligne</string>
-    <string name="online_voice_on">Activée : utilise les voix de Reverso</string>
+    <string name="online_voice_on">Activée : utilise les voix de Contexte</string>
     <string name="online_voice_off">Désactivée : utilise la voix du téléphone</string>
     <string name="auto_translate_title">Traduction automatique</string>
     <string name="auto_translate_on">Activée : traduit pendant la saisie</string>
@@ -78,9 +78,9 @@
     <string name="save_history_on">Activé : les recherches sont enregistrées sur cet appareil</string>
     <string name="save_history_off">Désactivé : les recherches ne sont pas enregistrées</string>
     <string name="save_state_title">Mémoriser le dernier onglet ouvert</string>
-    <string name="save_state_on">Activé : s’ouvre sur Reverso ou Wikipédia, comme vous l’avez laissé</string>
+    <string name="save_state_on">Activé : s’ouvre sur Contexte ou Wikipédia, comme vous l’avez laissé</string>
     <string name="opens_wikipedia">Désactivé : s’ouvre toujours sur Wikipédia</string>
-    <string name="opens_context">Désactivé : s’ouvre toujours sur Reverso</string>
+    <string name="opens_context">Désactivé : s’ouvre toujours sur Contexte</string>
     <string name="menu_entries">Entrées de menu dans les autres applis</string>
     <string name="theme_and_palette">Thème et palette de couleurs</string>
     <string name="color_palette">Palette de couleurs</string>

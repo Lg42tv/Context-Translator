@@ -166,10 +166,10 @@ fun MainScreen(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         LangDropdown(vm.src, { vm.updateSrc(it) }, Modifier.weight(1f))
-                        IconButton(onClick = vm::swap, modifier = Modifier.size(48.dp)) {
+                        IconButton(onClick = vm::swap, enabled = vm.canSwap, modifier = Modifier.size(48.dp)) {
                             Icon(painterResource(R.drawable.ic_swap), stringResource(R.string.swap_languages))
                         }
-                        LangDropdown(vm.trg, { vm.updateTrg(it) }, Modifier.weight(1f), exclude = vm.src)
+                        LangDropdown(vm.trg, { vm.updateTrg(it) }, Modifier.weight(1f), options = targetsFor(vm.src))
                     }
                 }
                 Spacer(Modifier.height(12.dp))
@@ -268,7 +268,7 @@ fun LangDropdown(
     selected: Lang,
     onSelect: (Lang) -> Unit,
     modifier: Modifier = Modifier,
-    exclude: Lang? = null, // a language that must not be offered (the other box's choice)
+    options: List<Lang> = LANGS, // the languages on offer (the second box only gets those that work with the first)
 ) {
     var open by remember { mutableStateOf(false) }
     Box(modifier) {
@@ -294,7 +294,7 @@ fun LangDropdown(
         if (open) {
             // Same searchable dialog as the Wikipedia tab.
             WikiLangDialog(
-                langs = LANGS.filter { it != exclude }.map { WikiLang(it.code, it.name, "") },
+                langs = options.map { WikiLang(it.code, it.name, "") },
                 selected = WikiLang(selected.code, selected.name, ""),
                 onSelect = { w ->
                     LANGS.firstOrNull { it.code == w.code }?.let(onSelect)

@@ -83,7 +83,7 @@ const val EXTRA_WIKI = "app.contexttranslator.extra.WIKI"
 const val EXTRA_QUICK = "app.contexttranslator.extra.QUICK"
 
 /**
- * Small popup that appears when you select text in another app and choose "Reverso translate"
+ * Small popup that appears when you select text in another app and choose "Context translate"
  * from the selection menu (Android's PROCESS_TEXT action).
  */
 class PopupActivity : ComponentActivity() {
@@ -214,7 +214,7 @@ class PopupViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun updateText(v: String) {
-        val next = v.take(500)
+        val next = limitWords(v).take(500) // the box cannot hold more than CONTEXT_MAX_WORDS words
         val changed = next.trim() != text.trim()
         text = next
         if (!changed) return
@@ -254,20 +254,21 @@ class PopupViewModel(app: Application) : AndroidViewModel(app) {
         if (text.isNotBlank()) load()
     }
 
-    /** Language changes only apply to this popup. Picking the other box's language swaps the two. */
+    /** Language changes only apply to this popup. The first box decides: the second box only offers what works with it. */
     fun updateSrc(l: Lang) {
-        val old = src
-        if (l == trg) trg = old
+        trg = targetAfterSrcChange(l, trg, src)
         src = l
         reloadIfSearched()
     }
 
     fun updateTrg(l: Lang) {
-        val old = trg
-        if (l == src) src = old
+        if (!pairOk(src, l)) return
         trg = l
         reloadIfSearched()
     }
+
+    /** The swap button only works when Reverso Context also has the opposite direction. */
+    val canSwap: Boolean get() = pairOk(trg, src)
 
     private fun reloadIfSearched() {
         if (searched) load()
@@ -275,6 +276,7 @@ class PopupViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Swaps the direction for this popup only (useful when the selected text is in the other language). */
     fun swap() {
+        if (!canSwap) return
         val s = src
         src = trg
         trg = s
@@ -582,10 +584,10 @@ private fun QuickInput(vm: PopupViewModel) {
     ) {
         Row(Modifier.padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
             LangDropdown(vm.src, { vm.updateSrc(it) }, Modifier.weight(1f))
-            IconButton(onClick = vm::swap, modifier = Modifier.size(48.dp)) {
+            IconButton(onClick = vm::swap, enabled = vm.canSwap, modifier = Modifier.size(48.dp)) {
                 Icon(painterResource(R.drawable.ic_swap), stringResource(R.string.swap_languages))
             }
-            LangDropdown(vm.trg, { vm.updateTrg(it) }, Modifier.weight(1f), exclude = vm.src)
+            LangDropdown(vm.trg, { vm.updateTrg(it) }, Modifier.weight(1f), options = targetsFor(vm.src))
         }
     }
     Spacer(Modifier.height(12.dp))

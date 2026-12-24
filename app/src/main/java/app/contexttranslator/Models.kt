@@ -40,6 +40,28 @@ fun wordCount(text: String): Int = text.trim().split(Regex("\\s+")).count { it.i
 
 fun tooLongForContext(text: String): Boolean = wordCount(text) > CONTEXT_MAX_WORDS
 
+/**
+ * Cuts [text] after its [max]-th word, so the Context text boxes cannot hold more (typing or pasting a further
+ * word has no effect). Spaces after the last allowed word stay, so the user can still type a space there.
+ */
+fun limitWords(text: String, max: Int = CONTEXT_MAX_WORDS): String {
+    var i = 0
+    var words = 0
+    val n = text.length
+    while (i < n) {
+        while (i < n && text[i].isWhitespace()) i++
+        if (i >= n) break
+        while (i < n && !text[i].isWhitespace()) i++
+        words++
+        if (words == max) {
+            var j = i
+            while (j < n && text[j].isWhitespace()) j++
+            return if (j >= n) text else text.substring(0, i)
+        }
+    }
+    return text
+}
+
 val LANGS = listOf(
     Lang("ar", "Arabic"), Lang("ca", "Catalan"), Lang("zh", "Chinese"), Lang("da", "Danish"),
     Lang("nl", "Dutch"), Lang("en", "English"), Lang("fr", "French"), Lang("de", "German"),
@@ -95,14 +117,67 @@ data class WikiResult(
     val trgDescription: String?,
 )
 
-/** A language that differs from [l]; used when a saved or chosen pair would be one language twice. */
-fun defaultPartner(l: Lang): Lang = LANGS.first { it.code == (if (l.code == "en") "es" else "en") }
+/**
+ * Which target languages Reverso Context offers for each source language (the site's own table,
+ * `languages.pairs` in bst.constants-en.js). Any other pair makes the site redirect to its translator.
+ * The first box decides: the second box only lists [targetsFor] the first one.
+ */
+private val CONTEXT_PAIRS: Map<String, Set<String>> = mapOf(
+    "ar" to "de en es fr he it pt ru tr",
+    "ca" to "en fr",
+    "da" to "en fr",
+    "de" to "ar en es fr he it ja nl pl pt ro ru sv tr",
+    "en" to "ar ca da de es fr he it ja ko nl pl pt ro ru sv th tr uk vi zh",
+    "es" to "ar de en fr he it ja nl pl pt ro ru sv tr uk zh",
+    "fr" to "ar ca da de en es he it ja nl pl pt ro ru sv th tr uk vi zh",
+    "he" to "ar de en es fr it nl pt ru",
+    "it" to "ar de en es fr he ja nl pl pt ro ru sv tr uk",
+    "ja" to "de en es fr it pt ru",
+    "ko" to "en",
+    "nl" to "de en es fr he it pt ru",
+    "pl" to "de en es fr it",
+    "pt" to "ar de en es fr he it ja nl ru tr",
+    "ro" to "de en es fr it tr",
+    "ru" to "ar de en es fr he it ja nl pt tr uk",
+    "sv" to "de en es fr it",
+    "th" to "en fr",
+    "tr" to "ar de en es fr it pt ro ru",
+    "uk" to "en es fr it ru",
+    "vi" to "en fr",
+    "zh" to "en es fr",
+).mapValues { it.value.split(" ").toSet() }
 
-/** Restores a language pair. The two languages are never the same. */
+/** The languages the second box may offer for [src], in the usual list order. */
+fun targetsFor(src: Lang): List<Lang> {
+    val ok = CONTEXT_PAIRS[src.code] ?: return LANGS.filter { it != src }
+    return LANGS.filter { it.code in ok }
+}
+
+/** true when Reverso Context has this direction. */
+fun pairOk(src: Lang, trg: Lang): Boolean = src != trg && trg.code in (CONTEXT_PAIRS[src.code] ?: LANGS.map { it.code }.toSet())
+
+/** A target that works with [l]: English if possible (Spanish for English itself), otherwise the first one on offer. */
+fun defaultPartner(l: Lang): Lang {
+    val options = targetsFor(l)
+    val preferred = if (l.code == "en") "es" else "en"
+    return options.firstOrNull { it.code == preferred } ?: options.first()
+}
+
+/**
+ * The target to use after the first box changed to [src]. Keeps [wanted] when it still works. If the user picked
+ * the language that [wanted] already was, the two swap (when the old source works as a target). Otherwise a default.
+ */
+fun targetAfterSrcChange(src: Lang, wanted: Lang, previousSrc: Lang): Lang = when {
+    pairOk(src, wanted) -> wanted
+    wanted == src && pairOk(src, previousSrc) -> previousSrc
+    else -> defaultPartner(src)
+}
+
+/** Restores a language pair. It always is a pair that Reverso Context has. */
 fun langPair(srcCode: String, trgCode: String): Pair<Lang, Lang> {
     val s = LANGS.firstOrNull { it.code == srcCode } ?: LANGS.first { it.code == "en" }
     val t = LANGS.firstOrNull { it.code == trgCode } ?: LANGS.first { it.code == "es" }
-    return if (t == s) Pair(s, defaultPartner(s)) else Pair(s, t)
+    return if (pairOk(s, t)) Pair(s, t) else Pair(s, defaultPartner(s))
 }
 
 /** One picture from the "Images" section of a result page. */
