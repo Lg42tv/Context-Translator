@@ -35,6 +35,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.Button
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -213,12 +214,26 @@ fun MainScreen(
 
             val err = vm.error
             val res = vm.result
+            var verifyOpen by remember { mutableStateOf(false) }
+            val verifyUrl = vm.verifyUrl
+            if (verifyOpen && verifyUrl != null) {
+                VerifyDialog(verifyUrl) {
+                    verifyOpen = false
+                    vm.search()
+                }
+            }
             when {
-                err != null -> Text(
-                    stringResource(R.string.error_with_message, err),
-                    color = MaterialTheme.colorScheme.error,
-                    modifier = Modifier.padding(16.dp),
-                )
+                err != null -> Column(Modifier.padding(16.dp)) {
+                    Text(
+                        stringResource(R.string.error_with_message, err),
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                    if (verifyUrl != null) {
+                        Button(onClick = { verifyOpen = true }, modifier = Modifier.padding(top = 12.dp)) {
+                            Text(stringResource(R.string.verify_button))
+                        }
+                    }
+                }
                 res == null -> Unit
                 res.isEmpty -> Text(stringResource(R.string.no_results), modifier = Modifier.padding(16.dp))
                 else -> Results(vm, res)

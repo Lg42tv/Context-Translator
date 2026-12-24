@@ -145,6 +145,9 @@
     <string name="site_rate_limit">%1$s: muitas requisições (HTTP 429), tente novamente mais tarde</string>
     <string name="site_refused">%1$s recusou a requisição (HTTP %2$d)</string>
     <string name="site_layout">%1$s: página inesperada, o layout pode ter mudado</string>
+    <string name="verify_button">Verificar no navegador</string>
+    <string name="verify_title">Verificação</string>
+    <string name="verify_done">Concluído</string>
     <string name="word_not_found">palavra não encontrada</string>
     <string name="no_transcription">sem transcrição, o layout da página pode ter mudado</string>
     <string name="webview_error">%1$s: erro do WebView: %2$s</string>

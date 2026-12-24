@@ -35,8 +35,8 @@ data class SearchResult(
         get() = translations.isEmpty() && examples.isEmpty() && expressions.isEmpty() && fullText.isNullOrBlank()
 }
 
-/** Reverso Context only handles up to this many words; the website switches to its text translator after that. */
-const val CONTEXT_MAX_WORDS = 9
+/** Words looked up in Reverso Context; anything longer goes to the text translator. */
+const val CONTEXT_MAX_WORDS = 2
 
 fun wordCount(text: String): Int = text.trim().split(Regex("\\s+")).count { it.isNotEmpty() }
 

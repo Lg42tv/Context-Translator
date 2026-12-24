@@ -11,6 +11,12 @@ open class AppException(@StringRes val textId: Int, vararg val textArgs: Any) : 
 
 class BlockedException(@StringRes textId: Int, vararg textArgs: Any) : AppException(textId, *textArgs)
 
+/**
+ * Last resort: even the hidden WebView got no real page. [url] is a page the user can open in a visible
+ * WebView (see VerifyDialog) to pass the check by hand; the app then searches again.
+ */
+class ChallengeException(val url: String, @StringRes textId: Int, vararg textArgs: Any) : AppException(textId, *textArgs)
+
 /** Works out why a site returned no usable page, and writes the reason to Logcat (tag SiteCheck). */
 object SiteCheck {
     private const val TAG = "SiteCheck"
