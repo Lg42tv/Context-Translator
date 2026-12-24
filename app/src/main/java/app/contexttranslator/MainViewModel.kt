@@ -702,6 +702,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch(Dispatchers.IO) { favCache.remove(entry) }
     }
 
+    /** true when the open tab shows a result, matches or an error that the Back button should clear first. */
+    val hasResultToClear: Boolean
+        get() = if (mode == MODE_WIKI) wikiResult != null || wikiCandidates != null || wikiError != null
+        else result != null || error != null
+
+    /** Back button: empties the open tab (the same as its clear button) instead of leaving the app. */
+    fun clearCurrent() {
+        if (mode == MODE_WIKI) wikiClear() else clear()
+    }
+
     fun clear() {
         autoJob?.cancel()
         flushHistory()

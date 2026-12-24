@@ -127,11 +127,14 @@ fun WikiContent(vm: MainViewModel) {
         val res = vm.wikiResult
         val list = vm.wikiCandidates
         val data = vm.wikiDataCandidates
+        // Choosing an article shows its card at the top of this list: scroll up to it.
+        val scroll = rememberScrollState()
+        LaunchedEffect(res) { if (res != null) scroll.animateScrollTo(0) }
         Column(
             Modifier
                 .weight(1f)
                 .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(scroll)
                 .padding(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {

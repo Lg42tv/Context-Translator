@@ -142,6 +142,9 @@ fun AppRoot(
         }
     }
 
+    // On the search screen, Back first clears the result of the open tab; only an empty tab lets the app close.
+    BackHandler(enabled = screen == "main" && vm.hasResultToClear) { vm.clearCurrent() }
+
     LaunchedEffect(incoming) {
         if (incoming != null) {
             val q = incoming.getStringExtra(EXTRA_QUERY)
