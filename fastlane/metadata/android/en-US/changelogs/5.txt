@@ -1,0 +1,8 @@
+- App language setting: English, Arabic, German, Spanish, French, Portuguese, Russian
+- Context looks up at most 2 words; a third is ignored with a notice and vibration
+- Verify in browser when Reverso asks for a check
+- Pronunciation buttons moved into the search box; no result header
+- Second language only offers pairs Context supports
+- Wikipedia: matches show target-language titles, result shows both articles
+- Back clears the result before closing the app
+- Arabic and Russian transcriptions
