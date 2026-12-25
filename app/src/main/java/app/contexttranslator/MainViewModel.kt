@@ -459,6 +459,18 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private var googleAutoJob: Job? = null
     private var googleCounter = 0
 
+    /** Which model makes the translation ([GOOGLE_MODEL_PAGE] or [GOOGLE_MODEL_API]); saved. */
+    var googleModel by mutableStateOf(prefs.googleModel)
+        private set
+
+    fun updateGoogleModel(m: String) {
+        if (m == googleModel || m !in GOOGLE_MODELS) return
+        googleModel = m
+        prefs.googleModel = m
+        // The text on screen is translated again with the other model.
+        if (googleQuery.isNotBlank()) googleSearch(auto = true)
+    }
+
     val googleSrc: WikiLang get() = googleLang(googleSrcCode)
     val googleTrg: WikiLang get() = googleLang(googleTrgCode)
 
@@ -561,7 +573,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         googleVerifyUrl = null
         googleJob = viewModelScope.launch {
             try {
-                val r = googleRepo.translate(s, t, q, getApplication<Application>().uiCode())
+                val r = googleRepo.translate(s, t, q, getApplication<Application>().uiCode(), googleModel)
                 if (id == googleCounter) {
                     val text = r.text
                     val extra = r.extra
@@ -1260,6 +1272,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val a = accent ?: englishAccent
         speakJob?.cancel()
         speakJob = viewModelScope.launch { speaker.speak(text, lang, onlineVoice, a) }
+    }
+
+    /** Plays Google's voice for [text] in the Google language [code] (never [GOOGLE_AUTO]). */
+    fun speakGoogle(text: String, code: String) {
+        if (text.isBlank() || code.isEmpty() || code == GOOGLE_AUTO) return
+        speakJob?.cancel()
+        speakJob = viewModelScope.launch { speaker.speakGoogle(text, code, Lang(code, googleLang(code).name)) }
     }
 
     override fun onCleared() {

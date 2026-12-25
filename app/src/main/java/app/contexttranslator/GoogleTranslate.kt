@@ -24,7 +24,19 @@ data class GoogleDictWord(val word: String, val back: List<String>)
 data class GoogleDictEntry(val pos: String, val words: List<GoogleDictWord>)
 
 /** What Google's dictionary data adds to a translation: the detected source language and the more translations. */
-data class GoogleExtra(val detected: String?, val dictionary: List<GoogleDictEntry>)
+data class GoogleExtra(
+    val detected: String?,
+    val dictionary: List<GoogleDictEntry>,
+    /** Google's transcription (romanization) of the source text, for languages not written in Latin letters; else null. */
+    val srcTranslit: String? = null,
+    /** The same for the translation. */
+    val trgTranslit: String? = null,
+)
+
+/** Where the translation text comes from: the basic web page (default) or Google's JSON endpoint directly. */
+const val GOOGLE_MODEL_PAGE = "page"
+const val GOOGLE_MODEL_API = "api"
+val GOOGLE_MODELS = listOf(GOOGLE_MODEL_PAGE, GOOGLE_MODEL_API)
 
 /** The translation plus the optional extras (null when that request failed or was not made). */
 data class GoogleResult(val text: String, val extra: GoogleExtra?)
@@ -40,8 +52,6 @@ object GoogleTranslate {
     private const val BASE = "https://translate.google.com"
     private const val API = "https://translate.googleapis.com/translate_a/single"
 
-    /** The dictionary only exists for words and short phrases, so a longer text is not asked for it (unless the language is detected). */
-    private const val DICT_MAX_WORDS = 4
     private const val MAX_ENTRIES = 6
     private const val MAX_WORDS_PER_ENTRY = 8
     private const val MAX_BACK = 4
@@ -56,14 +66,29 @@ object GoogleTranslate {
 
     /**
      * The extras request. [hl] is the language of the app, so the parts of speech come back in it.
-     * dt=t (the translation itself) and dt=bd (the dictionary) are asked for; dj=1 names every field.
+     * dt=t (the translation itself), dt=bd (the dictionary) and dt=rm (the transcriptions) are asked for; dj=1 names
+     * every field. The dictionary only comes back for words and short phrases, the transcriptions only for
+     * languages that are not written in Latin letters.
      */
     fun extrasUrl(src: String, trg: String, text: String, hl: String): String =
-        "$API?client=gtx&sl=${enc(src)}&tl=${enc(trg)}&hl=${enc(hl)}&dt=t&dt=bd&dj=1&q=${enc(text)}"
+        "$API?client=gtx&sl=${enc(src)}&tl=${enc(trg)}&hl=${enc(hl)}&dt=t&dt=bd&dt=rm&dj=1&q=${enc(text)}"
 
-    /** true when the extras are worth a request: the language must be found out, or the text is a word or a short phrase. */
-    fun wantsExtras(src: String, text: String): Boolean =
-        src == GOOGLE_AUTO || text.trim().split(Regex("\\s+")).size <= DICT_MAX_WORDS
+    /** The translation read from the JSON answer itself (sentences[].trans), for the direct model. "" when there is none. */
+    fun parseApiText(json: String): String {
+        if (!json.trimStart().startsWith("{")) return ""
+        val o = try {
+            JSONObject(json)
+        } catch (e: Exception) {
+            return ""
+        }
+        val sentences = o.optJSONArray("sentences") ?: return ""
+        val out = StringBuilder()
+        for (i in 0 until sentences.length()) {
+            val s = sentences.optJSONObject(i) ?: continue
+            if (s.has("trans")) out.append(s.optString("trans"))
+        }
+        return out.toString().trim()
+    }
 
     /** Reads the extras answer ({"sentences":[...],"dict":[...],"src":"en"}). Null when it is not that JSON. */
     fun parseExtra(json: String): GoogleExtra? {
@@ -98,8 +123,29 @@ object GoogleTranslate {
                 if (words.isNotEmpty()) entries.add(GoogleDictEntry(d.optString("pos").trim(), words))
             }
         }
-        if (detected == null && entries.isEmpty()) return null
-        return GoogleExtra(detected, entries)
+        // The transcriptions sit in their own sentences[] element: src_translit (source) and translit (translation).
+        val srcT = StringBuilder()
+        val trgT = StringBuilder()
+        val sentences = o.optJSONArray("sentences")
+        if (sentences != null) {
+            for (i in 0 until sentences.length()) {
+                val s = sentences.optJSONObject(i) ?: continue
+                val a = s.optString("src_translit").trim()
+                val b = s.optString("translit").trim()
+                if (a.isNotEmpty()) {
+                    if (srcT.isNotEmpty()) srcT.append(' ')
+                    srcT.append(a)
+                }
+                if (b.isNotEmpty()) {
+                    if (trgT.isNotEmpty()) trgT.append(' ')
+                    trgT.append(b)
+                }
+            }
+        }
+        val srcTranslit = srcT.toString().takeIf { it.isNotEmpty() }
+        val trgTranslit = trgT.toString().takeIf { it.isNotEmpty() }
+        if (detected == null && entries.isEmpty() && srcTranslit == null && trgTranslit == null) return null
+        return GoogleExtra(detected, entries, srcTranslit, trgTranslit)
     }
 
     /** The translation: the text of the result box, line breaks kept. "" when the page has no such box. */
@@ -141,10 +187,16 @@ class GoogleRepository {
      * answers with its consent page or an "unusual traffic" check: the user passes it in the verify dialog, then
      * searches again. [hl] is the app's language code, for the labels of the more translations.
      */
-    suspend fun translate(src: String, trg: String, text: String, hl: String): GoogleResult = coroutineScope {
+    suspend fun translate(
+        src: String,
+        trg: String,
+        text: String,
+        hl: String,
+        model: String = GOOGLE_MODEL_PAGE,
+    ): GoogleResult = coroutineScope {
+        if (model == GOOGLE_MODEL_API) return@coroutineScope translateApi(src, trg, text, hl)
         val extra = async {
-            if (!GoogleTranslate.wantsExtras(src, text)) null
-            else try {
+            try {
                 fetchExtra(src, trg, text, hl)
             } catch (e: CancellationException) {
                 throw e
@@ -156,17 +208,40 @@ class GoogleRepository {
         GoogleResult(page, extra.await())
     }
 
-    private suspend fun fetchExtra(src: String, trg: String, text: String, hl: String): GoogleExtra? =
+    /** The JSON endpoint's status code and body. */
+    private suspend fun apiBody(src: String, trg: String, text: String, hl: String): Pair<Int, String> =
         withContext(Dispatchers.IO) {
             val req = Request.Builder()
                 .url(GoogleTranslate.extrasUrl(src, trg, text, hl))
                 .header("User-Agent", REVERSO_UA)
                 .header("Accept", "application/json,text/plain,*/*")
                 .build()
-            client.newCall(req).execute().use { resp ->
-                if (!resp.isSuccessful) null else GoogleTranslate.parseExtra(resp.body?.string().orEmpty())
+            client.newCall(req).execute().use { resp -> resp.code to resp.body?.string().orEmpty() }
+        }
+
+    private suspend fun fetchExtra(src: String, trg: String, text: String, hl: String): GoogleExtra? {
+        val (code, body) = apiBody(src, trg, text, hl)
+        return if (code in 200..299) GoogleTranslate.parseExtra(body) else null
+    }
+
+    /** The direct model: translation, detected language, more translations and transcriptions all from the one JSON answer. */
+    private suspend fun translateApi(src: String, trg: String, text: String, hl: String): GoogleResult {
+        val (code, body) = apiBody(src, trg, text, hl)
+        if (code !in 200..299) {
+            SiteCheck.log(GoogleTranslate.SITE, "HTTP $code (api)", body)
+            throw if (code == 403 || code == 429 || code == 503) {
+                BlockedException(R.string.site_refused, GoogleTranslate.SITE, code)
+            } else {
+                IOException("${GoogleTranslate.SITE}: HTTP $code")
             }
         }
+        val translated = GoogleTranslate.parseApiText(body)
+        if (translated.isEmpty()) {
+            SiteCheck.log(GoogleTranslate.SITE, "unexpected answer (api)", body)
+            throw AppException(R.string.site_layout, GoogleTranslate.SITE)
+        }
+        return GoogleResult(translated, GoogleTranslate.parseExtra(body))
+    }
 
     private suspend fun translatePage(src: String, trg: String, text: String): String = withContext(Dispatchers.IO) {
         val url = GoogleTranslate.mobileUrl(src, trg, text)

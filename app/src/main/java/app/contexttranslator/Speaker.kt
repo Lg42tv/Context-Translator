@@ -86,6 +86,78 @@ class Speaker(context: Context) {
         speakLocal(text, lang, accent)
     }
 
+    /**
+     * Google Translate's own voice for [text] in the Google language [code] (the request its page makes for the speaker
+     * button). Long text is read in pieces of at most 200 characters, one after the other. Falls back to the phone's
+     * voice for [fallback] when Google gives no audio.
+     */
+    suspend fun speakGoogle(text: String, code: String, fallback: Lang) {
+        if (text.isBlank()) return
+        stop()
+        try {
+            val files = fetchGoogleAudio(text, code)
+            playList(files)
+            return
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            toast(appContext.getString(R.string.voice_online_unavailable))
+        }
+        speakLocal(text, fallback, ACCENT_US)
+    }
+
+    private suspend fun fetchGoogleAudio(text: String, code: String): List<File> =
+        withContext(Dispatchers.IO) {
+            val dir = File(appContext.cacheDir, "voice").apply { mkdirs() }
+            val files = ArrayList<File>()
+            for (chunk in ttsChunks(text)) {
+                val file = File(dir, sha1("google|$code|$chunk") + ".mp3")
+                if (file.exists() && file.length() > 0) {
+                    file.setLastModified(System.currentTimeMillis())
+                } else {
+                    val url = "https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob" +
+                        "&tl=" + java.net.URLEncoder.encode(code, "UTF-8") +
+                        "&q=" + java.net.URLEncoder.encode(chunk, "UTF-8")
+                    val req = Request.Builder()
+                        .url(url)
+                        .header("User-Agent", UA)
+                        .header("Referer", "https://translate.google.com/")
+                        .build()
+                    client.newCall(req).execute().use { resp ->
+                        if (!resp.isSuccessful) throw IOException("HTTP ${resp.code}")
+                        val bytes = resp.body?.bytes() ?: throw IOException("Empty response")
+                        if (bytes.size < 200 || bytes[0] == '{'.code.toByte() || bytes[0] == '<'.code.toByte()) {
+                            throw IOException("No audio returned")
+                        }
+                        file.writeBytes(bytes)
+                    }
+                }
+                files.add(file)
+            }
+            if (files.isEmpty()) throw IOException("No text")
+            trimCache(dir)
+            files
+        }
+
+    /** [text] cut into pieces of at most [max] characters, at a sentence end or a space where possible (at most 6 pieces). */
+    private fun ttsChunks(text: String, max: Int = 200): List<String> {
+        val out = ArrayList<String>()
+        var rest = text.trim()
+        while (rest.isNotEmpty() && out.size < 6) {
+            if (rest.length <= max) {
+                out.add(rest)
+                break
+            }
+            var cut = rest.lastIndexOfAny(charArrayOf('.', '!', '?', '\n', '。', '！', '？'), max - 1)
+            if (cut < max / 2) cut = rest.lastIndexOf(' ', max - 1)
+            if (cut < max / 2) cut = max - 1
+            if (Character.isHighSurrogate(rest[cut])) cut--
+            out.add(rest.substring(0, cut + 1).trim())
+            rest = rest.substring(cut + 1).trim()
+        }
+        return out.filter { it.isNotEmpty() }
+    }
+
     // ---------- online ----------
 
     private suspend fun fetchAudio(text: String, voice: String, langCode: String): File =
@@ -127,8 +199,17 @@ class Speaker(context: Context) {
             file
         }
 
-    private fun play(file: File) {
+    private fun play(file: File) = playList(listOf(file))
+
+    /** Plays the files one after the other. */
+    private fun playList(files: List<File>) {
         releasePlayer()
+        playNext(files, 0)
+    }
+
+    private fun playNext(files: List<File>, index: Int) {
+        if (index >= files.size) return
+        val file = files[index]
         val mp = MediaPlayer()
         try {
             mp.setAudioAttributes(
@@ -141,7 +222,10 @@ class Speaker(context: Context) {
             mp.setOnPreparedListener { it.start() }
             mp.setOnCompletionListener { m ->
                 m.release()
-                if (player === m) player = null
+                if (player === m) {
+                    player = null
+                    playNext(files, index + 1)
+                }
             }
             mp.setOnErrorListener { m, _, _ ->
                 file.delete() // don't keep a broken cached file

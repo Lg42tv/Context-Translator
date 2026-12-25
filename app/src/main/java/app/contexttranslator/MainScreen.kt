@@ -410,10 +410,8 @@ internal fun rememberCopier(): (String) -> Unit {
         val copy: (String) -> Unit = { text ->
             clipboard.setText(AnnotatedString(text))
             haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-            // Android 13+ shows its own "copied" confirmation.
-            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
-                Toast.makeText(ctx, ctx.getString(R.string.copied), Toast.LENGTH_SHORT).show()
-            }
+            // The app's own message on every Android version and in every tab and popup (see CopyNotice.kt).
+            CopyNotice.show()
         }
         copy
     }

@@ -60,6 +60,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
@@ -282,7 +283,7 @@ class GooglePopupViewModel(app: Application) : AndroidViewModel(app) {
         extra = null
         job = viewModelScope.launch {
             try {
-                val r = repo.translate(s, t, q, getApplication<Application>().uiCode())
+                val r = repo.translate(s, t, q, getApplication<Application>().uiCode(), prefs.googleModel)
                 if (id == counter) {
                     val used = if (s == GOOGLE_AUTO) r.extra?.detected?.takeIf { it.isNotEmpty() } ?: s else s
                     resultSel = s
@@ -341,6 +342,7 @@ private fun GooglePopupContent(
             .clickable(interactionSource = scrimSource, indication = null, onClick = onClose),
         contentAlignment = Alignment.Center,
     ) {
+        CopyNoticeHost(bottomPadding = 32.dp)
         Card(
             modifier = Modifier
                 .padding(24.dp)
@@ -440,6 +442,14 @@ private fun GooglePopupBody(vm: GooglePopupViewModel, modifier: Modifier = Modif
                 // Long press copies the translation, like in the app.
                 Box(Modifier.combinedClickable(onClick = {}, onLongClick = { copy(res) })) {
                     Text(res, style = MaterialTheme.typography.titleLarge)
+                }
+                vm.extra?.trgTranslit?.let {
+                    Text(
+                        it,
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontStyle = FontStyle.Italic,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
                 val more = vm.extra?.dictionary.orEmpty()
                 if (more.isNotEmpty()) GoogleMoreCard(more)

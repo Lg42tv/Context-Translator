@@ -381,6 +381,7 @@ private fun PopupContent(
             .clickable(interactionSource = scrimSource, indication = null, onClick = onClose),
         contentAlignment = Alignment.Center,
     ) {
+        CopyNoticeHost(bottomPadding = 32.dp)
         Card(
             modifier = Modifier
                 .padding(24.dp)

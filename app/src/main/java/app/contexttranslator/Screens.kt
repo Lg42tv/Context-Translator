@@ -163,6 +163,7 @@ fun AppRoot(
     }
 
     AppTheme(themeMode = vm.themeMode, paletteId = vm.paletteId, layoutFactor = vm.layoutFactor) {
+        Box(Modifier.fillMaxSize()) {
         when (screen) {
             "settings" -> SettingsScreen(
                 uiLanguage = vm.uiLanguage,
@@ -258,6 +259,8 @@ fun AppRoot(
                 onOpenFavorites = { screen = "favorites" },
                 onOpenAbout = { screen = "about" },
             )
+        }
+        CopyNoticeHost()
         }
     }
 }

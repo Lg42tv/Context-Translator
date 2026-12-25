@@ -56,6 +56,13 @@ class Prefs(context: Context) {
             sp.edit().putString("google_trg", v).apply()
         }
 
+    /** Where the Translation tab gets its translation: [GOOGLE_MODEL_PAGE] (default) or [GOOGLE_MODEL_API]. */
+    var googleModel: String
+        get() = sp.getString("google_model", null)?.takeIf { it in GOOGLE_MODELS } ?: GOOGLE_MODEL_PAGE
+        set(v) {
+            sp.edit().putString("google_model", v).apply()
+        }
+
     /** "" = follow the system language; otherwise a code from [UI_LANGUAGES] (the language of the app itself) */
     var uiLanguage: String
         get() = (sp.getString("app_language", "") ?: "").takeIf { c -> UI_LANGUAGES.any { it.code == c } } ?: ""

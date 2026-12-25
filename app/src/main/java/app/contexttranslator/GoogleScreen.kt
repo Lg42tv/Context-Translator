@@ -20,10 +20,13 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -32,6 +35,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -46,6 +50,7 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 
@@ -73,7 +78,7 @@ fun GoogleContent(vm: MainViewModel) {
                     WikiLangButton(vm.googleTrg, GOOGLE_LANGS, vm.googleSrc, { vm.updateGoogleTrg(it) }, Modifier.weight(1f))
                 }
             }
-            Spacer(Modifier.height(12.dp))
+            GoogleModelPicker(vm)
             GoogleLimitFeedback(vm.googleLimitHits)
             OutlinedTextField(
                 value = vm.googleQuery,
@@ -109,6 +114,32 @@ fun GoogleContent(vm: MainViewModel) {
                     }
                 },
             )
+            // Google's transcription of the typed text (only for languages not written in Latin letters).
+            val srcTranslit = vm.googleExtra?.srcTranslit
+            if (vm.googleResult != null && !srcTranslit.isNullOrEmpty()) {
+                Text(
+                    srcTranslit,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontStyle = FontStyle.Italic,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 6.dp),
+                )
+            }
+            Row(
+                Modifier.fillMaxWidth().padding(start = 4.dp, end = 16.dp, top = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                // The language of the typed text: the chosen one, or the one Google found.
+                val inCode = if (vm.googleSrcCode == GOOGLE_AUTO) vm.googleDetected else vm.googleSrcCode
+                SpeakButton(onClick = { inCode?.let { vm.speakGoogle(vm.googleQuery.trim(), it) } })
+                Spacer(Modifier.weight(1f))
+                val over = vm.googleQuery.length >= GOOGLE_MAX_CHARS
+                Text(
+                    stringResource(R.string.char_count, vm.googleQuery.length, GOOGLE_MAX_CHARS),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = if (over) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
 
         if (vm.googleLoading) LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -170,11 +201,58 @@ private fun GoogleResultCard(vm: MainViewModel, text: String) {
             Box(Modifier.combinedClickable(onClick = {}, onLongClick = { copy(text) })) {
                 Text(text, style = MaterialTheme.typography.titleLarge)
             }
+            // Google's transcription of the translation (only for languages not written in Latin letters).
+            val trgTranslit = vm.googleExtra?.trgTranslit
+            if (!trgTranslit.isNullOrEmpty()) {
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    trgTranslit,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontStyle = FontStyle.Italic,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Spacer(Modifier.height(4.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                SpeakButton(onClick = { vm.speakGoogle(text, vm.googleResultTrg) })
+                IconButton(onClick = { copy(text) }, modifier = Modifier.size(36.dp)) {
+                    Icon(painterResource(R.drawable.ic_copy), stringResource(R.string.copy_text), Modifier.size(20.dp))
+                }
+            }
         }
     }
     val more = vm.googleExtra?.dictionary.orEmpty()
     if (more.isNotEmpty()) GoogleMoreCard(more)
 }
+
+/** The model choice: a small drop-down under the language bar ("Model: Web page"). */
+@Composable
+private fun GoogleModelPicker(vm: MainViewModel) {
+    var open by remember { mutableStateOf(false) }
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Start) {
+        Box {
+            TextButton(onClick = { open = true }) {
+                Text(stringResource(R.string.google_model_label, googleModelName(vm.googleModel)))
+                Icon(Icons.Default.ArrowDropDown, contentDescription = null)
+            }
+            DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+                GOOGLE_MODELS.forEach { m ->
+                    DropdownMenuItem(
+                        text = { Text(googleModelName(m)) },
+                        onClick = {
+                            open = false
+                            vm.updateGoogleModel(m)
+                        },
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun googleModelName(model: String): String =
+    stringResource(if (model == GOOGLE_MODEL_API) R.string.google_model_api else R.string.google_model_page)
 
 /** "More translations": the words Google's dictionary gives for the text, grouped by part of speech (long press copies a word). */
 @Composable

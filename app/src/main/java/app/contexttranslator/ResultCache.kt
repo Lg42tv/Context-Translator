@@ -118,7 +118,7 @@ class ResultCache(context: Context, dirName: String = "cache") {
         c.googleExtra?.let { x ->
             o.put(
                 "gx",
-                JSONObject().putOpt("d", x.detected).put(
+                JSONObject().putOpt("d", x.detected).putOpt("s", x.srcTranslit).putOpt("r", x.trgTranslit).put(
                     "m",
                     arr(x.dictionary) { e ->
                         JSONObject().put("p", e.pos).put(
@@ -169,6 +169,8 @@ class ResultCache(context: Context, dirName: String = "cache") {
                             e.optJSONArray("w").objs { w -> GoogleDictWord(w.getString("w"), w.optJSONArray("b").strings()) },
                         )
                     },
+                    x.str("s"),
+                    x.str("r"),
                 )
             },
             wiki = o.optJSONObject("wk")?.let {

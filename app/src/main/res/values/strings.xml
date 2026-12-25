@@ -167,5 +167,10 @@
     <string name="detect_language">Detect language</string>
     <string name="detected_language">Detected language: %1$s</string>
     <string name="more_translations">More translations</string>
+    <string name="google_model_label">Model: %1$s</string>
+    <string name="google_model_page">Web page</string>
+    <string name="google_model_api">Direct (API)</string>
+    <string name="char_count">%1$d / %2$d</string>
+    <string name="copy_text">Copy</string>
     <string name="credit_google">Translations in the Translation tab. Content belongs to Google LLC. Google and Google Translate are trademarks of Google LLC.</string>
 </resources>

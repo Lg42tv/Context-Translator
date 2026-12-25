@@ -29,7 +29,7 @@ YOUR LOOK
 
 PRIVACY
 - No account, no ads, no analytics, and only the Internet permission (plus the notification permission, asked only if you switch the notification on)
-- Words you look up and text you listen to are sent to Reverso's servers, which is how the lookups and online voices work. English words are also sent to merriam-webster.com and dictionary.cambridge.org for their transcriptions. Wikipedia tab searches go to wikipedia.org and wikidata.org. Text in the Translation tab and popup is sent to translate.google.com and translate.googleapis.com
+- Words you look up and text you listen to are sent to Reverso's servers, which is how the lookups and online voices work. English words are also sent to merriam-webster.com and dictionary.cambridge.org for their transcriptions. Wikipedia tab searches go to wikipedia.org and wikidata.org. Text in the Translation tab and popup is sent to translate.google.com (also for Google's voice) and translate.googleapis.com
 - Search history, saved results and settings are stored only on your device
 
 GOOD TO KNOW

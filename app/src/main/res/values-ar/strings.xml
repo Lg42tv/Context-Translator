@@ -164,5 +164,10 @@
     <string name="detect_language">اكتشاف اللغة</string>
     <string name="detected_language">اللغة المكتشفة: %1$s</string>
     <string name="more_translations">ترجمات أخرى</string>
+    <string name="google_model_label">النموذج: %1$s</string>
+    <string name="google_model_page">صفحة الويب</string>
+    <string name="google_model_api">مباشر (API)</string>
+    <string name="char_count">%1$d / %2$d</string>
+    <string name="copy_text">نسخ</string>
     <string name="credit_google">الترجمات في تبويب الترجمة. المحتوى ملك لشركة Google LLC. Google وGoogle Translate علامتان تجاريتان لشركة Google LLC.</string>
 </resources>
