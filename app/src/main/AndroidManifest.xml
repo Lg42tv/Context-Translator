@@ -54,6 +54,22 @@
             </intent-filter>
         </activity-alias>
 
+        <!-- "Translation" entry in the text selection menu (can be switched off in Settings) -->
+        <activity
+            android:name=".GooglePopupActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:label="@string/menu_translation"
+            android:taskAffinity=""
+            android:windowSoftInputMode="stateVisible|adjustResize"
+            android:theme="@style/Theme.ContextTranslator.Popup">
+            <intent-filter>
+                <action android:name="android.intent.action.PROCESS_TEXT" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+        </activity>
+
         <!-- "Wikipedia translate" entry in the text selection menu (can be switched off in Settings) -->
         <activity
             android:name=".WikiPopupActivity"

@@ -36,8 +36,8 @@ Context Translator is a small Android app that shows how words and phrases are r
 - Real example sentences with the searched word highlighted, and common expressions and idioms
 - Synonyms and antonyms for 13 languages
 - Images for words that have them
+- A **Translation** tab (in the middle of the bottom bar): type a word, a phrase or a text of up to 1000 characters and get its translation from Google Translate, in about 250 languages. The source can be **Detect language**, and for words Google's **more translations** are listed by part of speech
 - A **Wikipedia** tab : search for an article in one language, pick the one you meant, and get its title in any other Wikipedia language (about 340)
-- A **Google** tab: type a word, a phrase or a text of up to 1000 characters and get its translation from Google Translate, in about 250 languages
 
 **Pronunciation**
 - Online: Reverso's own voices, including separate American (US) and British (UK) English buttons
@@ -47,14 +47,15 @@ Context Translator is a small Android app that shows how words and phrases are r
 **Fast to use**
 - Automatic translation: results appear when you stop typing, without pressing Search. It can be switched off, and its delay set from 200 to 2500 ms, in Settings
 - Select text in any app and choose **Context translate** in the selection menu: a small popup shows the translations
+- Or choose **Translation**: a small popup translates the selected text with Google Translate (the language is detected, unless you chose one in the tab) and lists more translations of a word
 - Or choose **Wikipedia translate**: pick the matching Wikipedia article and see its title in the other language, with the first sentences of both articles and an icon to open each in the browser. Wikidata matches are listed below the Wikipedia ones. Both entries can be switched off in Settings
-- A **Quick Settings tile** ("Translate"): add it from the tile editor and a popup opens with a text box. It has the same Context / Wikipedia switch as the app.
+- A **Quick Settings tile** ("Translate"): add it from the tile editor and a popup opens with a text box. It has the same Context / Translation / Wikipedia switch as the app.
 - A persistent **notification** (Settings, off by default) opens the same popup when pressed, and comes back if you dismiss it. The notification permission is asked only when you switch it on
-- **Save last open state** (Settings, off by default): the app and the Quick Settings popup reopen on the tab you used last (Context, Wikipedia or Google; the popup has no Google tab, so it shows Context then). When off, you choose which of the three they always open on (Context by default).
+- **Save last open state** (Settings, off by default): the app and the Quick Settings popup reopen on the tab you used last (Context, Translation or Wikipedia). When off, you choose which of the three they always open on (Context by default).
 - Long press a word, transcription, translation, synonym, example or expression to copy it
 - Search history stored only on your device, with remove-one and **Clear all**. Each saved search keeps its result, so opening it from the history needs no internet.
 - **Favourites**: tap the heart on a result to save it with all its data. Favourites (menu, above About) open without internet and stay when the history is cleared
-- History and favourites hold all kinds of searches (Context, Wikipedia and Google), with three chips at the top to filter them
+- History and favourites hold all kinds of searches (Context, Translation and Wikipedia), with three chips at the top to filter them
 
 **Your layout and look**
 - Sections (Transcription, Translation, Synonyms, Antonyms, Images, Examples, Expressions) can be pressed, held and dragged to a new position, and collapsed or expanded; the order and your choices are remembered
@@ -70,7 +71,7 @@ Context Translator is a small Android app that shows how words and phrases are r
 - **Transcriptions are optional.** In Settings you can choose Reverso, Merriam-Webster and Cambridge, any combination or none; only the chosen ones are loaded. Reverso's transcription is shown for every language where its page has one; Merriam-Webster and Cambridge are only asked when English is the source language.
 - **For English words, the word is also sent to merriam-webster.com and dictionary.cambridge.org** to show their transcriptions (nothing else is taken from those sites; the app is not affiliated with Merriam-Webster or Cambridge University Press & Assessment)
 - **Wikipedia tab.** The words you type are sent to the chosen language's wikipedia.org, and the article you pick is looked up on wikidata.org. The list of Wikipedia languages is downloaded from wikipedia.org the first time you open the tab. The app is not affiliated with Wikipedia or the Wikimedia Foundation.
-- **Google tab.** The text you type is sent to translate.google.com (its basic mobile page), and only the translation is read from the answer. Up to 1000 characters, because the text travels in the page address. Google may show its consent page or an "unusual traffic" check first; the app then shows a **Verify in browser** button, the same as for Reverso. There is no dictionary section, only the translation. The app is not affiliated with Google.
+- **Translation tab and popup.** The text you type is sent to translate.google.com (its basic mobile page), and for the detected language and the more translations also to translate.googleapis.com. Up to 1000 characters, because the text travels in the page address. Google may show its consent page or an "unusual traffic" check first; the app then shows a **Verify in browser** button, the same as for Reverso. The app is not affiliated with Google.
 - **Internet required for new searches.** History items open from their saved result, but there is no general offline dictionary yet (images and online voices still need internet). The phone's text-to-speech works offline.
 - **Words and short expressions only.** Reverso Context looks up at most 2 words at a time; for longer text the app shows a short message instead of searching. Online pronunciation reads about the first 180 characters, like the website. Not every language pair exists on Reverso, and some combinations return nothing.
 - **Voices.** Catalan, Danish, Thai and Vietnamese have no online voice, so the phone's voice is used. For the phone's voice, the language's voice data must be installed in Android's text-to-speech settings.
@@ -83,7 +84,7 @@ Context Translator is an unofficial app and shows content from these sources. Al
 
 - **[Reverso](https://www.reverso.net)** (Reverso Context) for the translations, examples, expressions, synonyms, antonyms, images, transcriptions and online voices. *Reverso* and *Reverso Context* are products of Reverso Technologies Inc.
 - **[Wikipedia](https://www.wikipedia.org)** and **[Wikidata](https://www.wikidata.org)** (Wikimedia Foundation) for the article search, article titles, short descriptions and language list in the Wikipedia tab. Wikipedia text is available under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) and Wikidata under [CC0](https://creativecommons.org/publicdomain/zero/1.0/).
-- **[Google Translate](https://translate.google.com)** for the translations in the Google tab. Content belongs to Google LLC. *Google* and *Google Translate* are trademarks of Google LLC.
+- **[Google Translate](https://translate.google.com)** for the translations in the Translation tab. Content belongs to Google LLC. *Google* and *Google Translate* are trademarks of Google LLC.
 - **[Merriam-Webster](https://www.merriam-webster.com)** for the transcriptions of English words. Content belongs to Merriam-Webster, Incorporated.
 - **[Cambridge Dictionary](https://dictionary.cambridge.org)** for the IPA transcriptions of English words. Content belongs to Cambridge University Press & Assessment.
 - **[Material Design 3](https://m3.material.io)** and **[Jetpack Compose](https://developer.android.com/jetpack/compose)** for the design system and UI toolkit.

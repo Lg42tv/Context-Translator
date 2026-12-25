@@ -2,8 +2,6 @@
 
 package app.contexttranslator
 
-import android.content.Intent
-import android.net.Uri
 import android.widget.Toast
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -52,8 +50,9 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 
 /**
- * The Google tab: two language boxes, a text box (whole sentences are fine) and the translation Google Translate's
- * basic page gives. When Google asks for its consent page or a check, the verify button opens it.
+ * The Translation tab (Google Translate): two language boxes (the source can be "Detect language"), a text box
+ * (whole sentences are fine), the translation, and for words the more translations. When Google asks for its
+ * consent page or a check, the verify button opens it.
  */
 @Composable
 fun GoogleContent(vm: MainViewModel) {
@@ -67,8 +66,8 @@ fun GoogleContent(vm: MainViewModel) {
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Row(Modifier.padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    WikiLangButton(vm.googleSrc, GOOGLE_LANGS, null, { vm.updateGoogleSrc(it) }, Modifier.weight(1f))
-                    IconButton(onClick = vm::swapGoogle, modifier = Modifier.size(48.dp)) {
+                    WikiLangButton(vm.googleSrc, GOOGLE_SRC_LANGS, null, { vm.updateGoogleSrc(it) }, Modifier.weight(1f))
+                    IconButton(onClick = vm::swapGoogle, enabled = vm.canSwapGoogle, modifier = Modifier.size(48.dp)) {
                         Icon(painterResource(R.drawable.ic_swap), stringResource(R.string.swap_languages))
                     }
                     WikiLangButton(vm.googleTrg, GOOGLE_LANGS, vm.googleSrc, { vm.updateGoogleTrg(it) }, Modifier.weight(1f))
@@ -149,41 +148,69 @@ private fun GoogleResultCard(vm: MainViewModel, text: String) {
     val copy = rememberCopier()
     val ctx = LocalContext.current
     val trg = googleLang(vm.googleResultTrg)
-    val pageUrl = GoogleTranslate.pageUrl(vm.googleResultSrc, vm.googleResultTrg, vm.googleResultQuery)
+    val detected = vm.googleDetected
     Card(Modifier.fillMaxWidth()) {
-        Row(
-            Modifier.padding(start = 16.dp, top = 12.dp, bottom = 12.dp, end = 4.dp),
-            verticalAlignment = Alignment.Top,
-        ) {
-            Column(Modifier.weight(1f)) {
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
+            if (detected != null) {
+                val d = googleLang(detected)
                 Text(
-                    ctx.langLabel(trg.code, trg.name),
+                    stringResource(R.string.detected_language, ctx.langLabel(d.code, d.name)),
                     style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = MaterialTheme.colorScheme.primary,
                 )
                 Spacer(Modifier.height(4.dp))
-                // Tap = nothing, long press = copy the translation (like the other tabs).
-                Box(Modifier.combinedClickable(onClick = {}, onLongClick = { copy(text) })) {
-                    Text(text, style = MaterialTheme.typography.titleLarge)
+            }
+            Text(
+                ctx.langLabel(trg.code, trg.name),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.height(4.dp))
+            // Tap = nothing, long press = copy the translation (like the other tabs).
+            Box(Modifier.combinedClickable(onClick = {}, onLongClick = { copy(text) })) {
+                Text(text, style = MaterialTheme.typography.titleLarge)
+            }
+        }
+    }
+    val more = vm.googleExtra?.dictionary.orEmpty()
+    if (more.isNotEmpty()) GoogleMoreCard(more)
+}
+
+/** "More translations": the words Google's dictionary gives for the text, grouped by part of speech (long press copies a word). */
+@Composable
+internal fun GoogleMoreCard(entries: List<GoogleDictEntry>) {
+    val copy = rememberCopier()
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(
+                stringResource(R.string.more_translations),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            entries.forEach { e ->
+                if (e.pos.isNotEmpty()) {
+                    Text(e.pos, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                }
+                e.words.forEach { w ->
+                    Column(Modifier.fillMaxWidth().combinedClickable(onClick = {}, onLongClick = { copy(w.word) })) {
+                        Text(w.word, style = MaterialTheme.typography.bodyLarge)
+                        if (w.back.isNotEmpty()) {
+                            Text(
+                                w.back.joinToString(", "),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
                 }
             }
-            IconButton(
-                onClick = {
-                    try {
-                        ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(pageUrl)))
-                    } catch (e: Exception) {
-                        // no browser installed
-                    }
-                },
-                modifier = Modifier.size(40.dp),
-            ) { Icon(painterResource(R.drawable.ic_open_in_new), stringResource(R.string.open_in_google)) }
         }
     }
 }
 
 /** Each time [hits] goes up (text over the cap was cut): a short vibration and the character-limit notice. */
 @Composable
-private fun GoogleLimitFeedback(hits: Int) {
+internal fun GoogleLimitFeedback(hits: Int) {
     val ctx = LocalContext.current
     val haptics = LocalHapticFeedback.current
     var seen by remember { mutableStateOf(hits) }

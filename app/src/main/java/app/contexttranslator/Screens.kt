@@ -151,6 +151,8 @@ fun AppRoot(
             if (!q.isNullOrBlank()) {
                 if (incoming.getBooleanExtra(EXTRA_WIKI, false)) {
                     vm.openExternalWiki(q, incoming.getStringExtra(EXTRA_SRC), incoming.getStringExtra(EXTRA_TRG))
+                } else if (incoming.getBooleanExtra(EXTRA_GOOGLE, false)) {
+                    vm.openExternalGoogle(q, incoming.getStringExtra(EXTRA_SRC), incoming.getStringExtra(EXTRA_TRG))
                 } else {
                     vm.openExternal(q, incoming.getStringExtra(EXTRA_SRC), incoming.getStringExtra(EXTRA_TRG))
                 }
@@ -206,6 +208,8 @@ fun AppRoot(
                 onLayoutPercentChange = { vm.updateLayoutPercent(it) },
                 menuContext = vm.menuContext,
                 onMenuContextChange = { vm.updateMenuContext(it) },
+                menuTranslation = vm.menuTranslation,
+                onMenuTranslationChange = { vm.updateMenuTranslation(it) },
                 menuWiki = vm.menuWiki,
                 onMenuWikiChange = { vm.updateMenuWiki(it) },
                 themeMode = vm.themeMode,
@@ -357,8 +361,8 @@ private fun ModeChips(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         FilterChip(selected = context, onClick = { onContext(!context) }, label = { Text(stringResource(R.string.context)) })
-        FilterChip(selected = wiki, onClick = { onWiki(!wiki) }, label = { Text(stringResource(R.string.wikipedia)) })
         FilterChip(selected = google, onClick = { onGoogle(!google) }, label = { Text(stringResource(R.string.google)) })
+        FilterChip(selected = wiki, onClick = { onWiki(!wiki) }, label = { Text(stringResource(R.string.wikipedia)) })
     }
 }
 
@@ -513,6 +517,8 @@ fun SettingsScreen(
     onLayoutPercentChange: (Int) -> Unit,
     menuContext: Boolean,
     onMenuContextChange: (Boolean) -> Unit,
+    menuTranslation: Boolean,
+    onMenuTranslationChange: (Boolean) -> Unit,
     menuWiki: Boolean,
     onMenuWikiChange: (Boolean) -> Unit,
     themeMode: String,
@@ -688,8 +694,8 @@ fun SettingsScreen(
             if (!saveLastState) {
                 Spacer(Modifier.height(8.dp))
                 OptionRow(stringResource(R.string.context), fixedMode == MODE_CONTEXT) { onFixedModeChange(MODE_CONTEXT) }
-                OptionRow(stringResource(R.string.wikipedia), fixedMode == MODE_WIKI) { onFixedModeChange(MODE_WIKI) }
                 OptionRow(stringResource(R.string.google), fixedMode == MODE_GOOGLE) { onFixedModeChange(MODE_GOOGLE) }
+                OptionRow(stringResource(R.string.wikipedia), fixedMode == MODE_WIKI) { onFixedModeChange(MODE_WIKI) }
             }
             Spacer(Modifier.height(24.dp))
 
@@ -722,6 +728,7 @@ fun SettingsScreen(
                 title = stringResource(R.string.menu_entries),
                 summary = listOfNotNull(
                     stringResource(R.string.menu_context).takeIf { menuContext },
+                    stringResource(R.string.menu_translation).takeIf { menuTranslation },
                     stringResource(R.string.menu_wiki).takeIf { menuWiki },
                 ).joinToString(", ").ifEmpty { stringResource(R.string.none) },
                 open = menuOpen,
@@ -736,6 +743,15 @@ fun SettingsScreen(
                 ) {
                     Checkbox(checked = menuContext, onCheckedChange = onMenuContextChange)
                     Text(stringResource(R.string.menu_context), style = MaterialTheme.typography.bodyLarge)
+                }
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .clickable { onMenuTranslationChange(!menuTranslation) },
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Checkbox(checked = menuTranslation, onCheckedChange = onMenuTranslationChange)
+                    Text(stringResource(R.string.menu_translation), style = MaterialTheme.typography.bodyLarge)
                 }
                 Row(
                     Modifier

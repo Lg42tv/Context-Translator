@@ -2,6 +2,7 @@
     <string name="app_name">Context Translator</string>
     <string name="tile_label">Translate</string>
     <string name="menu_context">Context translate</string>
+    <string name="menu_translation">Translation</string>
     <string name="menu_wiki">Wikipedia translate</string>
 
     <!-- The language of this file, as a code (ar, fr...). Change it in each translation. -->
@@ -81,7 +82,7 @@
     <string name="save_history_on">On: searches are saved on this device</string>
     <string name="save_history_off">Off: searches are not saved</string>
     <string name="save_state_title">Save last open state</string>
-    <string name="save_state_on">On: opens on Context, Wikipedia or Google, as you left it</string>
+    <string name="save_state_on">On: opens on Context, Translation or Wikipedia, as you left it</string>
     <string name="opens_wikipedia">Off: always opens on Wikipedia</string>
     <string name="opens_context">Off: always opens on Context</string>
     <string name="menu_entries">Menu entries in other apps</string>
@@ -159,10 +160,12 @@
     <string name="webview_blocked">%1$s: blocked, or the page layout changed</string>
     <string name="app_language">App language</string>
     <string name="language_system">System default</string>
-    <string name="google">Google</string>
+    <string name="google">Translation</string>
     <string name="google_hint">Enter text to translate</string>
     <string name="google_max_chars">Only up to %1$d characters can be translated.</string>
-    <string name="opens_google">Off: always opens on Google</string>
-    <string name="open_in_google">Open in Google Translate</string>
-    <string name="credit_google">Translations in the Google tab. Content belongs to Google LLC. Google and Google Translate are trademarks of Google LLC.</string>
+    <string name="opens_google">Off: always opens on Translation</string>
+    <string name="detect_language">Detect language</string>
+    <string name="detected_language">Detected language: %1$s</string>
+    <string name="more_translations">More translations</string>
+    <string name="credit_google">Translations in the Translation tab. Content belongs to Google LLC. Google and Google Translate are trademarks of Google LLC.</string>
 </resources>

@@ -2,6 +2,7 @@
     <string name="app_name">Context Translator</string>
     <string name="tile_label">ترجمة</string>
     <string name="menu_context">ترجمة عبر سياق</string>
+    <string name="menu_translation">الترجمة</string>
     <string name="menu_wiki">ترجمة عبر ويكيبيديا</string>
     <string name="ui_language">ar</string>
     <string name="context">سياق</string>
@@ -78,7 +79,7 @@
     <string name="save_history_on">مفعّل: تُحفظ عمليات البحث على هذا الجهاز</string>
     <string name="save_history_off">معطّل: لا تُحفظ عمليات البحث</string>
     <string name="save_state_title">تذكّر آخر علامة تبويب مفتوحة</string>
-    <string name="save_state_on">مفعّل: يفتح على سياق أو ويكيبيديا أو Google كما تركته</string>
+    <string name="save_state_on">مفعّل: يفتح على سياق أو الترجمة أو ويكيبيديا كما تركته</string>
     <string name="opens_wikipedia">معطّل: يفتح دائمًا على ويكيبيديا</string>
     <string name="opens_context">معطّل: يفتح دائمًا على سياق</string>
     <string name="menu_entries">عناصر القائمة في التطبيقات الأخرى</string>
@@ -156,10 +157,12 @@
     <string name="webview_blocked">%1$s: محظور، أو تغيّر تصميم الصفحة</string>
     <string name="app_language">لغة التطبيق</string>
     <string name="language_system">افتراضي النظام</string>
-    <string name="google">Google</string>
+    <string name="google">الترجمة</string>
     <string name="google_hint">أدخل النص المراد ترجمته</string>
     <string name="google_max_chars">يمكن ترجمة %1$d حرفًا كحد أقصى.</string>
-    <string name="opens_google">معطّل: يفتح دائمًا على Google</string>
-    <string name="open_in_google">فتح في ترجمة Google</string>
-    <string name="credit_google">الترجمات في تبويب Google. المحتوى ملك لشركة Google LLC. Google وGoogle Translate علامتان تجاريتان لشركة Google LLC.</string>
+    <string name="opens_google">معطّل: يفتح دائمًا على الترجمة</string>
+    <string name="detect_language">اكتشاف اللغة</string>
+    <string name="detected_language">اللغة المكتشفة: %1$s</string>
+    <string name="more_translations">ترجمات أخرى</string>
+    <string name="credit_google">الترجمات في تبويب الترجمة. المحتوى ملك لشركة Google LLC. Google وGoogle Translate علامتان تجاريتان لشركة Google LLC.</string>
 </resources>

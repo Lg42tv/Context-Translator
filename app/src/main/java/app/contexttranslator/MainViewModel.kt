@@ -78,6 +78,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Which entries the text selection menu of other apps shows (Settings). */
     var menuContext by mutableStateOf(prefs.menuContext)
         private set
+    var menuTranslation by mutableStateOf(prefs.menuTranslation)
+        private set
     var menuWiki by mutableStateOf(prefs.menuWiki)
         private set
 
@@ -434,6 +436,21 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     var googleResultTrg by mutableStateOf("")
         private set
 
+    /** The source box as it was when the result was made (GOOGLE_AUTO or a code); [googleResultSrc] is the language really used. */
+    var googleResultSel by mutableStateOf("")
+        private set
+
+    /** The more translations (and detected language) that came with the result, if Google had any. */
+    var googleExtra by mutableStateOf<GoogleExtra?>(null)
+        private set
+
+    /** The language Google found for the shown result, when the source box said "Detect language". */
+    val googleDetected: String?
+        get() = googleResultSrc.takeIf { googleResult != null && googleResultSel == GOOGLE_AUTO && it != GOOGLE_AUTO && it.isNotEmpty() }
+
+    /** With "Detect language" the swap button needs a detected language to swap with. */
+    val canSwapGoogle: Boolean get() = googleSrcCode != GOOGLE_AUTO || googleDetected != null
+
     /** Goes up each time the box cuts text over the cap; the screen shows a notice and vibrates. */
     var googleLimitHits by mutableStateOf(0)
         private set
@@ -448,8 +465,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun updateGoogleSrc(l: WikiLang) {
         val old = googleSrcCode
         if (l.code == googleTrgCode) {
-            googleTrgCode = old
-            prefs.googleTrgCode = old
+            // The target takes the old source; "Detect language" cannot be a target, so a plain language is used then.
+            val next = if (old == GOOGLE_AUTO) (if (l.code == "en") "de" else "en") else old
+            googleTrgCode = next
+            prefs.googleTrgCode = next
         }
         googleSrcCode = l.code
         prefs.googleSrcCode = l.code
@@ -468,8 +487,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun swapGoogle() {
-        val a = googleSrcCode
+        // With "Detect language" the language found for the shown result is the one that moves to the target.
+        val a = if (googleSrcCode == GOOGLE_AUTO) (googleDetected ?: return) else googleSrcCode
         val b = googleTrgCode
+        if (a == b) return
         googleSrcCode = b
         googleTrgCode = a
         prefs.googleSrcCode = b
@@ -499,6 +520,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             googleCounter++
             googleLoading = false
             googleResult = null
+            googleExtra = null
             googleError = null
             googleVerifyUrl = null
             return
@@ -506,7 +528,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         googleAutoJob = viewModelScope.launch {
             delay(autoDelayMs.toLong())
             val shown = googleResult != null && googleError == null && googleResultQuery == googleQuery.trim() &&
-                googleResultSrc == googleSrcCode && googleResultTrg == googleTrgCode
+                googleResultSel == googleSrcCode && googleResultTrg == googleTrgCode
             if (!shown) googleSearch(auto = true)
         }
     }
@@ -519,6 +541,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         googleLoading = false
         googleQuery = ""
         googleResult = null
+        googleExtra = null
         googleError = null
         googleVerifyUrl = null
     }
@@ -538,22 +561,28 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         googleVerifyUrl = null
         googleJob = viewModelScope.launch {
             try {
-                val text = googleRepo.translate(s, t, q)
+                val r = googleRepo.translate(s, t, q, getApplication<Application>().uiCode())
                 if (id == googleCounter) {
+                    val text = r.text
+                    val extra = r.extra
+                    // With "Detect language" the history and the favourites keep the language Google found.
+                    val used = if (s == GOOGLE_AUTO) extra?.detected?.takeIf { it.isNotEmpty() } ?: s else s
                     googleResult = text
+                    googleExtra = extra
                     googleResultQuery = q
-                    googleResultSrc = s
+                    googleResultSel = s
+                    googleResultSrc = used
                     googleResultTrg = t
                     if (text.isNotEmpty()) {
                         if (historyEnabled && auto) {
                             // Like the Context tab: an automatic search enters the history once its text settled.
-                            pendingHistory = { saveGoogle(q, s, t, text, toHistory = true) }
+                            pendingHistory = { saveGoogle(q, used, t, text, extra, toHistory = true) }
                             settleJob = viewModelScope.launch {
                                 delay(HISTORY_SETTLE_MS)
                                 flushHistory()
                             }
                         } else {
-                            saveGoogle(q, s, t, text, toHistory = historyEnabled)
+                            saveGoogle(q, used, t, text, extra, toHistory = historyEnabled)
                         }
                     }
                 }
@@ -564,6 +593,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     googleError = getApplication<Application>().errorText(e)
                     googleVerifyUrl = (e as? ChallengeException)?.url
                     googleResult = null
+                    googleExtra = null
                 }
             } finally {
                 if (id == googleCounter) googleLoading = false
@@ -572,9 +602,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Adds the search to the history with its saved translation ([toHistory]), and refreshes a favourite's copy. */
-    private fun saveGoogle(q: String, s: String, t: String, text: String, toHistory: Boolean) {
+    private fun saveGoogle(q: String, s: String, t: String, text: String, extra: GoogleExtra?, toHistory: Boolean) {
         val entry = HistoryEntry(q, s, t, 0L, MODE_GOOGLE)
-        val data = CachedResult(SearchResult(), null, emptyList(), emptyList(), null, text)
+        val data = CachedResult(SearchResult(), null, emptyList(), emptyList(), null, text, extra)
         val fav = isFavoriteKey(q, s, t, MODE_GOOGLE)
         if (toHistory) {
             val items = history.add(q, s, t, MODE_GOOGLE)
@@ -600,14 +630,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             viewModelScope.launch(Dispatchers.IO) { favCache.remove(entry) }
         } else {
             favoriteItems = favorites.add(q, s, t, MODE_GOOGLE)
-            val data = CachedResult(SearchResult(), null, emptyList(), emptyList(), null, text)
+            val data = CachedResult(SearchResult(), null, emptyList(), emptyList(), null, text, googleExtra)
             viewModelScope.launch(Dispatchers.IO) { favCache.save(entry, data) }
         }
     }
 
     /** Opens a saved Google entry (history or favourites) from its saved translation. */
     private fun openGoogleSaved(entry: HistoryEntry, fromFavorites: Boolean) {
-        val text = (if (fromFavorites) favCache else cache).load(entry)?.google
+        val saved = (if (fromFavorites) favCache else cache).load(entry)
+        val text = saved?.google
         updateMode(MODE_GOOGLE)
         autoJob?.cancel()
         googleAutoJob?.cancel()
@@ -624,7 +655,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         googleVerifyUrl = null
         if (text != null) {
             googleResult = text
+            googleExtra = saved?.googleExtra
             googleResultQuery = entry.query
+            googleResultSel = entry.srcCode
             googleResultSrc = entry.srcCode
             googleResultTrg = entry.trgCode
             // Re-opening a history item moves it to the top; opening a favourite does not touch the history.
@@ -633,6 +666,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             }
         } else {
             googleResult = null
+            googleExtra = null
             googleSearch() // no saved copy: translate it again
         }
     }
@@ -826,6 +860,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun updateMenuContext(on: Boolean) {
         menuContext = on
         prefs.menuContext = on
+        MenuEntries.apply(getApplication(), prefs)
+    }
+
+    fun updateMenuTranslation(on: Boolean) {
+        menuTranslation = on
+        prefs.menuTranslation = on
         MenuEntries.apply(getApplication(), prefs)
     }
 
@@ -1121,6 +1161,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Used by the Wiki popup: opens the Wikipedia tab on [text], from its saved copy when there is one. */
     fun openExternalWiki(text: String, srcCode: String?, trgCode: String?) {
         openWikiSaved(HistoryEntry(text, srcCode ?: wikiSrcCode, trgCode ?: wikiTrgCode, 0L, MODE_WIKI), fromFavorites = false)
+    }
+
+    /** Used by the Translation popup: opens the Translation tab on [text], from its saved copy when there is one. */
+    fun openExternalGoogle(text: String, srcCode: String?, trgCode: String?) {
+        val pair = restoreGooglePair(srcCode ?: googleSrcCode, trgCode ?: googleTrgCode)
+        openGoogleSaved(HistoryEntry(limitChars(text), pair.first, pair.second, 0L, MODE_GOOGLE), fromFavorites = false)
     }
 
     /**

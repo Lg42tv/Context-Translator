@@ -13,7 +13,8 @@ class CachedResult(
     val mw: List<String>,
     val cambridge: List<Ipa>,
     val wiki: WikiResult? = null, // set for a Wikipedia entry (the other fields are then empty)
-    val google: String? = null, // set for a Google entry: the translation (the other fields are then empty)
+    val google: String? = null, // set for a Translation (Google) entry: the translation (the other fields are then empty)
+    val googleExtra: GoogleExtra? = null, // the more translations saved with it
 )
 
 /**
@@ -114,6 +115,20 @@ class ResultCache(context: Context, dirName: String = "cache") {
         o.put("mw", JSONArray(c.mw))
         o.put("cb", arr(c.cambridge) { JSONObject().putOpt("l", it.label).put("t", it.text) })
         c.google?.let { o.put("gt", it) }
+        c.googleExtra?.let { x ->
+            o.put(
+                "gx",
+                JSONObject().putOpt("d", x.detected).put(
+                    "m",
+                    arr(x.dictionary) { e ->
+                        JSONObject().put("p", e.pos).put(
+                            "w",
+                            arr(e.words) { w -> JSONObject().put("w", w.word).put("b", JSONArray(w.back)) },
+                        )
+                    },
+                ),
+            )
+        }
         c.wiki?.let { w ->
             o.put(
                 "wk",
@@ -145,6 +160,17 @@ class ResultCache(context: Context, dirName: String = "cache") {
             mw = o.optJSONArray("mw").strings(),
             cambridge = o.optJSONArray("cb").objs { Ipa(it.str("l"), it.getString("t")) },
             google = o.optString("gt").takeIf { it.isNotEmpty() },
+            googleExtra = o.optJSONObject("gx")?.let { x ->
+                GoogleExtra(
+                    x.str("d"),
+                    x.optJSONArray("m").objs { e ->
+                        GoogleDictEntry(
+                            e.getString("p"),
+                            e.optJSONArray("w").objs { w -> GoogleDictWord(w.getString("w"), w.optJSONArray("b").strings()) },
+                        )
+                    },
+                )
+            },
             wiki = o.optJSONObject("wk")?.let {
                 WikiResult(
                     it.getString("st"), it.str("sd"), it.str("q"), it.str("tt"),

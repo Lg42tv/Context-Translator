@@ -2,6 +2,7 @@
     <string name="app_name">Context Translator</string>
     <string name="tile_label">Traduire</string>
     <string name="menu_context">Traduire avec Contexte</string>
+    <string name="menu_translation">Traduction</string>
     <string name="menu_wiki">Traduire avec Wikipédia</string>
     <string name="ui_language">fr</string>
     <string name="context">Contexte</string>
@@ -78,7 +79,7 @@
     <string name="save_history_on">Activé : les recherches sont enregistrées sur cet appareil</string>
     <string name="save_history_off">Désactivé : les recherches ne sont pas enregistrées</string>
     <string name="save_state_title">Mémoriser le dernier onglet ouvert</string>
-    <string name="save_state_on">Activé : s’ouvre sur Contexte, Wikipédia ou Google, comme vous l’avez laissé</string>
+    <string name="save_state_on">Activé : s’ouvre sur Contexte, Traduction ou Wikipédia, comme vous l’avez laissé</string>
     <string name="opens_wikipedia">Désactivé : s’ouvre toujours sur Wikipédia</string>
     <string name="opens_context">Désactivé : s’ouvre toujours sur Contexte</string>
     <string name="menu_entries">Entrées de menu dans les autres applis</string>
@@ -156,10 +157,12 @@
     <string name="webview_blocked">%1$s : bloqué, ou la mise en page a changé</string>
     <string name="app_language">Langue de l’appli</string>
     <string name="language_system">Par défaut du système</string>
-    <string name="google">Google</string>
+    <string name="google">Traduction</string>
     <string name="google_hint">Saisissez le texte à traduire</string>
     <string name="google_max_chars">Seuls %1$d caractères au maximum peuvent être traduits.</string>
-    <string name="opens_google">Désactivé : s’ouvre toujours sur Google</string>
-    <string name="open_in_google">Ouvrir dans Google Traduction</string>
-    <string name="credit_google">Traductions de l’onglet Google. Le contenu appartient à Google LLC. Google et Google Translate sont des marques de Google LLC.</string>
+    <string name="opens_google">Désactivé : s’ouvre toujours sur Traduction</string>
+    <string name="detect_language">Détecter la langue</string>
+    <string name="detected_language">Langue détectée : %1$s</string>
+    <string name="more_translations">Autres traductions</string>
+    <string name="credit_google">Traductions de l’onglet Traduction. Le contenu appartient à Google LLC. Google et Google Translate sont des marques de Google LLC.</string>
 </resources>

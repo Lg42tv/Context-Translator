@@ -2,6 +2,7 @@
     <string name="app_name">Context Translator</string>
     <string name="tile_label">Перевести</string>
     <string name="menu_context">Перевод через Контекст</string>
+    <string name="menu_translation">Перевод</string>
     <string name="menu_wiki">Перевод через Википедию</string>
     <string name="ui_language">ru</string>
     <string name="context">Контекст</string>
@@ -78,7 +79,7 @@
     <string name="save_history_on">Вкл.: запросы сохраняются на этом устройстве</string>
     <string name="save_history_off">Выкл.: запросы не сохраняются</string>
     <string name="save_state_title">Запоминать последнюю вкладку</string>
-    <string name="save_state_on">Вкл.: открывается Контекст, Википедия или Google, как вы оставили</string>
+    <string name="save_state_on">Вкл.: открывается Контекст, Перевод или Википедия, как вы оставили</string>
     <string name="opens_wikipedia">Выкл.: всегда открывается Википедия</string>
     <string name="opens_context">Выкл.: всегда открывается Контекст</string>
     <string name="menu_entries">Пункты меню в других приложениях</string>
@@ -156,10 +157,12 @@
     <string name="webview_blocked">%1$s: заблокировано, либо изменилась вёрстка страницы</string>
     <string name="app_language">Язык приложения</string>
     <string name="language_system">Как в системе</string>
-    <string name="google">Google</string>
+    <string name="google">Перевод</string>
     <string name="google_hint">Введите текст для перевода</string>
     <string name="google_max_chars">Можно перевести не более %1$d символов.</string>
-    <string name="opens_google">Выкл.: всегда открывается Google</string>
-    <string name="open_in_google">Открыть в Google Переводчике</string>
-    <string name="credit_google">Переводы на вкладке Google. Содержимое принадлежит Google LLC. Google и Google Translate — товарные знаки Google LLC.</string>
+    <string name="opens_google">Выкл.: всегда открывается Перевод</string>
+    <string name="detect_language">Определить язык</string>
+    <string name="detected_language">Определён язык: %1$s</string>
+    <string name="more_translations">Другие переводы</string>
+    <string name="credit_google">Переводы на вкладке «Перевод». Содержимое принадлежит Google LLC. Google и Google Translate — товарные знаки Google LLC.</string>
 </resources>

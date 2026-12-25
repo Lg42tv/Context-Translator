@@ -102,16 +102,16 @@ fun MainScreen(
                     label = { Text(stringResource(R.string.context)) },
                 )
                 NavigationBarItem(
-                    selected = vm.mode == MODE_WIKI,
-                    onClick = { vm.updateMode(MODE_WIKI) },
-                    icon = { Icon(painterResource(R.drawable.ic_wiki), contentDescription = null) },
-                    label = { Text(stringResource(R.string.wikipedia)) },
-                )
-                NavigationBarItem(
                     selected = vm.mode == MODE_GOOGLE,
                     onClick = { vm.updateMode(MODE_GOOGLE) },
                     icon = { Icon(painterResource(R.drawable.ic_translate), contentDescription = null) },
                     label = { Text(stringResource(R.string.google)) },
+                )
+                NavigationBarItem(
+                    selected = vm.mode == MODE_WIKI,
+                    onClick = { vm.updateMode(MODE_WIKI) },
+                    icon = { Icon(painterResource(R.drawable.ic_wiki), contentDescription = null) },
+                    label = { Text(stringResource(R.string.wikipedia)) },
                 )
             }
         },

@@ -90,7 +90,7 @@ class Prefs(context: Context) {
             sp.edit().putBoolean("history_enabled", v).apply()
         }
 
-    /** true = the app and the Quick Settings popup reopen on the tab (Context / Wikipedia) used last; off by default */
+    /** true = the app and the Quick Settings popup reopen on the tab (Context / Translation / Wikipedia) used last; off by default */
     var saveLastState: Boolean
         get() = sp.getBoolean("save_last_state", false)
         set(v) {
@@ -114,7 +114,7 @@ class Prefs(context: Context) {
     /** The tab to start on. */
     fun startMode(): String = if (saveLastState) lastMode else fixedMode
 
-    /** Text selection menu entries (shown in other apps' menus); both on by default. */
+    /** Text selection menu entries (shown in other apps' menus); all on by default. */
     var menuContext: Boolean
         get() = sp.getBoolean("menu_context", true)
         set(v) {
@@ -125,6 +125,12 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("menu_wiki", true)
         set(v) {
             sp.edit().putBoolean("menu_wiki", v).apply()
+        }
+
+    var menuTranslation: Boolean
+        get() = sp.getBoolean("menu_translation", true)
+        set(v) {
+            sp.edit().putBoolean("menu_translation", v).apply()
         }
 
     /** Which transcriptions are shown and loaded (ids from ALL_TRANSCRIPTIONS). Default: Merriam-Webster only; empty = none. */

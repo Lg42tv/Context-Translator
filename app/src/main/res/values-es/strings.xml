@@ -2,6 +2,7 @@
     <string name="app_name">Context Translator</string>
     <string name="tile_label">Traducir</string>
     <string name="menu_context">Traducir con Contexto</string>
+    <string name="menu_translation">Traducción</string>
     <string name="menu_wiki">Traducir con Wikipedia</string>
     <string name="ui_language">es</string>
     <string name="context">Contexto</string>
@@ -78,7 +79,7 @@
     <string name="save_history_on">Activado: las búsquedas se guardan en este dispositivo</string>
     <string name="save_history_off">Desactivado: las búsquedas no se guardan</string>
     <string name="save_state_title">Recordar la última pestaña</string>
-    <string name="save_state_on">Activado: se abre en Contexto, Wikipedia o Google, como lo dejaste</string>
+    <string name="save_state_on">Activado: se abre en Contexto, Traducción o Wikipedia, como lo dejaste</string>
     <string name="opens_wikipedia">Desactivado: siempre se abre en Wikipedia</string>
     <string name="opens_context">Desactivado: siempre se abre en Contexto</string>
     <string name="menu_entries">Entradas del menú en otras apps</string>
@@ -156,10 +157,12 @@
     <string name="webview_blocked">%1$s: bloqueado, o el diseño de la página cambió</string>
     <string name="app_language">Idioma de la app</string>
     <string name="language_system">Predeterminado del sistema</string>
-    <string name="google">Google</string>
+    <string name="google">Traducción</string>
     <string name="google_hint">Escribe el texto que quieres traducir</string>
     <string name="google_max_chars">Solo se pueden traducir hasta %1$d caracteres.</string>
-    <string name="opens_google">Desactivado: siempre se abre en Google</string>
-    <string name="open_in_google">Abrir en Google Traductor</string>
-    <string name="credit_google">Traducciones de la pestaña Google. El contenido pertenece a Google LLC. Google y Google Translate son marcas de Google LLC.</string>
+    <string name="opens_google">Desactivado: siempre se abre en Traducción</string>
+    <string name="detect_language">Detectar idioma</string>
+    <string name="detected_language">Idioma detectado: %1$s</string>
+    <string name="more_translations">Más traducciones</string>
+    <string name="credit_google">Traducciones de la pestaña Traducción. El contenido pertenece a Google LLC. Google y Google Translate son marcas de Google LLC.</string>
 </resources>

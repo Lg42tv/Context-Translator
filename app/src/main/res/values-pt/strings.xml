@@ -2,6 +2,7 @@
     <string name="app_name">Context Translator</string>
     <string name="tile_label">Traduzir</string>
     <string name="menu_context">Traduzir com Contexto</string>
+    <string name="menu_translation">Tradução</string>
     <string name="menu_wiki">Traduzir com Wikipédia</string>
     <string name="ui_language">pt</string>
     <string name="context">Contexto</string>
@@ -78,7 +79,7 @@
     <string name="save_history_on">Ativado: as pesquisas são salvas neste dispositivo</string>
     <string name="save_history_off">Desativado: as pesquisas não são salvas</string>
     <string name="save_state_title">Lembrar a última aba aberta</string>
-    <string name="save_state_on">Ativado: abre em Contexto, Wikipédia ou Google, como você deixou</string>
+    <string name="save_state_on">Ativado: abre em Contexto, Tradução ou Wikipédia, como você deixou</string>
     <string name="opens_wikipedia">Desativado: sempre abre na Wikipédia</string>
     <string name="opens_context">Desativado: sempre abre em Contexto</string>
     <string name="menu_entries">Entradas de menu em outros apps</string>
@@ -156,10 +157,12 @@
     <string name="webview_blocked">%1$s: bloqueado, ou o layout da página mudou</string>
     <string name="app_language">Idioma do app</string>
     <string name="language_system">Padrão do sistema</string>
-    <string name="google">Google</string>
+    <string name="google">Tradução</string>
     <string name="google_hint">Digite o texto a traduzir</string>
     <string name="google_max_chars">Só é possível traduzir até %1$d caracteres.</string>
-    <string name="opens_google">Desativado: sempre abre no Google</string>
-    <string name="open_in_google">Abrir no Google Tradutor</string>
-    <string name="credit_google">Traduções da aba Google. O conteúdo pertence à Google LLC. Google e Google Translate são marcas da Google LLC.</string>
+    <string name="opens_google">Desativado: sempre abre em Tradução</string>
+    <string name="detect_language">Detectar idioma</string>
+    <string name="detected_language">Idioma detectado: %1$s</string>
+    <string name="more_translations">Mais traduções</string>
+    <string name="credit_google">Traduções da aba Tradução. O conteúdo pertence à Google LLC. Google e Google Translate são marcas da Google LLC.</string>
 </resources>

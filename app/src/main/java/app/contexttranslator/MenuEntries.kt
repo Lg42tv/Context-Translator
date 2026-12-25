@@ -4,10 +4,11 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.pm.PackageManager
 
-/** Shows or hides the two entries of the text selection menu by enabling or disabling their components. */
+/** Shows or hides the three entries of the text selection menu by enabling or disabling their components. */
 object MenuEntries {
     fun apply(context: Context, prefs: Prefs) {
         set(context, "app.contexttranslator.ContextMenuAlias", prefs.menuContext)
+        set(context, "app.contexttranslator.GooglePopupActivity", prefs.menuTranslation)
         set(context, "app.contexttranslator.WikiPopupActivity", prefs.menuWiki)
     }
 

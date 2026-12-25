@@ -79,6 +79,9 @@ const val EXTRA_TRG = "app.contexttranslator.extra.TRG"
 /** Set when the Wiki popup hands its query to the Wikipedia tab. */
 const val EXTRA_WIKI = "app.contexttranslator.extra.WIKI"
 
+/** Set when the Translation popup hands its query to the Translation tab. */
+const val EXTRA_GOOGLE = "app.contexttranslator.extra.GOOGLE"
+
 /** Set by the Quick Settings tile: the popup opens with an empty text box instead of selected text. */
 const val EXTRA_QUICK = "app.contexttranslator.extra.QUICK"
 
@@ -111,10 +114,12 @@ class PopupActivity : ComponentActivity() {
         setContent {
             val vm: PopupViewModel = viewModel()
             val wvm: WikiPopupViewModel = viewModel()
+            val gvm: GooglePopupViewModel = viewModel()
             LaunchedEffect(selected, quick) {
                 if (quick) {
                     vm.startQuick()
                     wvm.startQuick()
+                    gvm.startQuick()
                 } else {
                     vm.start(selected)
                 }
@@ -122,13 +127,18 @@ class PopupActivity : ComponentActivity() {
             LaunchedEffect(vm.redirect) {
                 vm.redirect?.let { (query, src, trg) -> openFullApp(query, src, trg) }
             }
+            LaunchedEffect(gvm.redirect) {
+                gvm.redirect?.let { (query, src, trg) -> openFullGoogleApp(query, src, trg) }
+            }
             AppTheme(themeMode = prefs.themeMode, paletteId = prefs.paletteId, layoutFactor = prefs.layoutFactor()) {
                 PopupContent(
                     vm = vm,
                     wvm = wvm,
+                    gvm = gvm,
                     onClose = { finish() },
                     onOpenApp = { query, src, trg -> openFullApp(query, src, trg) },
                     onOpenWikiApp = { query, src, trg -> openFullWikiApp(query, src, trg) },
+                    onOpenGoogleApp = { query, src, trg -> openFullGoogleApp(query, src, trg) },
                 )
             }
         }
@@ -139,6 +149,17 @@ class PopupActivity : ComponentActivity() {
             .putExtra(EXTRA_QUERY, query)
             .putExtra(EXTRA_SRC, src.code)
             .putExtra(EXTRA_TRG, trg.code)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+        startActivity(i)
+        finish()
+    }
+
+    private fun openFullGoogleApp(query: String, src: String, trg: String) {
+        val i = Intent(this, MainActivity::class.java)
+            .putExtra(EXTRA_QUERY, query)
+            .putExtra(EXTRA_SRC, src)
+            .putExtra(EXTRA_TRG, trg)
+            .putExtra(EXTRA_GOOGLE, true)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
         startActivity(i)
         finish()
@@ -171,8 +192,8 @@ class PopupViewModel(app: Application) : AndroidViewModel(app) {
     /** true when opened from the Quick Settings tile: the text box is editable and so are the languages. */
     var quick by mutableStateOf(false)
         private set
-    /** MODE_CONTEXT or MODE_WIKI: which search the quick popup shows (the saved tab when "Save last open state" is on). */
-    var popupMode by mutableStateOf(prefs.startMode().takeIf { it != MODE_GOOGLE } ?: MODE_CONTEXT)
+    /** MODE_CONTEXT, MODE_GOOGLE or MODE_WIKI: which search the quick popup shows (the saved tab when "Save last open state" is on). */
+    var popupMode by mutableStateOf(prefs.startMode())
         private set
     var src by mutableStateOf(pair.first)
         private set
@@ -210,7 +231,7 @@ class PopupViewModel(app: Application) : AndroidViewModel(app) {
         quick = true
     }
 
-    /** Switches between Context and Wikipedia in the quick popup; the choice is remembered like the app's tab. */
+    /** Switches between Context, Translation and Wikipedia in the quick popup; the choice is remembered like the app's tab. */
     fun updateMode(m: String) {
         popupMode = m
         prefs.lastMode = m
@@ -342,9 +363,11 @@ class PopupViewModel(app: Application) : AndroidViewModel(app) {
 private fun PopupContent(
     vm: PopupViewModel,
     wvm: WikiPopupViewModel,
+    gvm: GooglePopupViewModel,
     onClose: () -> Unit,
     onOpenApp: (String, Lang, Lang) -> Unit,
     onOpenWikiApp: (String, String, String) -> Unit,
+    onOpenGoogleApp: (String, String, String) -> Unit,
 ) {
     val scrimSource = remember { MutableInteractionSource() }
     val cardSource = remember { MutableInteractionSource() }
@@ -380,6 +403,8 @@ private fun PopupContent(
                 }
                 if (vm.quick && vm.popupMode == MODE_WIKI) {
                     WikiQuickPanel(wvm, onClose, onOpenWikiApp)
+                } else if (vm.quick && vm.popupMode == MODE_GOOGLE) {
+                    GooglePanel(gvm, onClose, onOpenGoogleApp)
                 } else {
                     ContextPanel(vm, onClose, onOpenApp)
                 }
@@ -388,7 +413,7 @@ private fun PopupContent(
     }
 }
 
-/** Context | Wikipedia switch at the top of the quick popup (same two choices as the app's bottom bar). */
+/** Context | Translation | Wikipedia switch at the top of the quick popup (same choices and order as the app's bottom bar). */
 @Composable
 private fun ModeSwitch(mode: String, onChange: (String) -> Unit) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -396,6 +421,12 @@ private fun ModeSwitch(mode: String, onChange: (String) -> Unit) {
             selected = mode == MODE_CONTEXT,
             onClick = { onChange(MODE_CONTEXT) },
             label = { Text(stringResource(R.string.context), Modifier.fillMaxWidth(), textAlign = TextAlign.Center) },
+            modifier = Modifier.weight(1f),
+        )
+        FilterChip(
+            selected = mode == MODE_GOOGLE,
+            onClick = { onChange(MODE_GOOGLE) },
+            label = { Text(stringResource(R.string.google), Modifier.fillMaxWidth(), textAlign = TextAlign.Center) },
             modifier = Modifier.weight(1f),
         )
         FilterChip(

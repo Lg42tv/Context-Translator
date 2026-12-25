@@ -257,9 +257,19 @@ val GOOGLE_LANGS: List<WikiLang> = listOf(
     WikiLang("zu", "Zulu", ""),
 )
 
+/** The source language that asks Google to find out the language itself ("Detect language"). Never a target. */
+const val GOOGLE_AUTO = "auto"
+
+/** The entry shown first in the source language list; its label comes from R.string.detect_language (see langLabel). */
+val GOOGLE_AUTO_LANG = WikiLang(GOOGLE_AUTO, "Detect language", "")
+
+/** The source list: "Detect language" first, then every language. The target list is [GOOGLE_LANGS]. */
+val GOOGLE_SRC_LANGS: List<WikiLang> = listOf(GOOGLE_AUTO_LANG) + GOOGLE_LANGS
+
 /** A language of the list, or a stand-in made from the code when Google adds one the app does not know. */
 fun googleLang(code: String): WikiLang =
-    GOOGLE_LANGS.firstOrNull { it.code == code } ?: WikiLang(code, code, "")
+    if (code == GOOGLE_AUTO) GOOGLE_AUTO_LANG
+    else GOOGLE_LANGS.firstOrNull { it.code == code } ?: WikiLang(code, code, "")
 
 /** Google's code for a Context language code (they differ for Chinese and Hebrew). */
 fun googleCodeFor(code: String): String = when (code) {
@@ -268,9 +278,9 @@ fun googleCodeFor(code: String): String = when (code) {
     else -> code
 }
 
-/** A valid, different pair of Google codes (saved values can be missing, unknown or equal). */
+/** A valid, different pair of Google codes (saved values can be missing, unknown or equal). The source may be [GOOGLE_AUTO]. */
 fun restoreGooglePair(srcCode: String, trgCode: String): Pair<String, String> {
-    val s = if (GOOGLE_LANGS.any { it.code == srcCode }) srcCode else "en"
+    val s = if (srcCode == GOOGLE_AUTO || GOOGLE_LANGS.any { it.code == srcCode }) srcCode else "en"
     var t = if (GOOGLE_LANGS.any { it.code == trgCode }) trgCode else "de"
     if (s == t) t = if (s == "en") "de" else "en"
     return Pair(s, t)
