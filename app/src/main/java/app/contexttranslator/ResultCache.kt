@@ -13,6 +13,7 @@ class CachedResult(
     val mw: List<String>,
     val cambridge: List<Ipa>,
     val wiki: WikiResult? = null, // set for a Wikipedia entry (the other fields are then empty)
+    val google: String? = null, // set for a Google entry: the translation (the other fields are then empty)
 )
 
 /**
@@ -112,6 +113,7 @@ class ResultCache(context: Context, dirName: String = "cache") {
         }
         o.put("mw", JSONArray(c.mw))
         o.put("cb", arr(c.cambridge) { JSONObject().putOpt("l", it.label).put("t", it.text) })
+        c.google?.let { o.put("gt", it) }
         c.wiki?.let { w ->
             o.put(
                 "wk",
@@ -142,6 +144,7 @@ class ResultCache(context: Context, dirName: String = "cache") {
             synonyms = synonyms,
             mw = o.optJSONArray("mw").strings(),
             cambridge = o.optJSONArray("cb").objs { Ipa(it.str("l"), it.getString("t")) },
+            google = o.optString("gt").takeIf { it.isNotEmpty() },
             wiki = o.optJSONObject("wk")?.let {
                 WikiResult(
                     it.getString("st"), it.str("sd"), it.str("q"), it.str("tt"),

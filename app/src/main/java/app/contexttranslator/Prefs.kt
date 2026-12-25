@@ -43,6 +43,19 @@ class Prefs(context: Context) {
             sp.edit().putString("wiki_trg", v).apply()
         }
 
+    /** Languages of the Google tab (Google's own codes; they start as the Context pair). */
+    var googleSrcCode: String
+        get() = sp.getString("google_src", null) ?: googleCodeFor(srcCode)
+        set(v) {
+            sp.edit().putString("google_src", v).apply()
+        }
+
+    var googleTrgCode: String
+        get() = sp.getString("google_trg", null) ?: googleCodeFor(trgCode)
+        set(v) {
+            sp.edit().putString("google_trg", v).apply()
+        }
+
     /** "" = follow the system language; otherwise a code from [UI_LANGUAGES] (the language of the app itself) */
     var uiLanguage: String
         get() = (sp.getString("app_language", "") ?: "").takeIf { c -> UI_LANGUAGES.any { it.code == c } } ?: ""
@@ -84,16 +97,16 @@ class Prefs(context: Context) {
             sp.edit().putBoolean("save_last_state", v).apply()
         }
 
-    /** MODE_CONTEXT or MODE_WIKI: the tab used last. Always stored; only read when [saveLastState] is on. */
+    /** MODE_CONTEXT, MODE_WIKI or MODE_GOOGLE: the tab used last. Always stored; only read when [saveLastState] is on. */
     var lastMode: String
-        get() = sp.getString("last_mode", MODE_CONTEXT)?.takeIf { it == MODE_WIKI } ?: MODE_CONTEXT
+        get() = sp.getString("last_mode", MODE_CONTEXT)?.takeIf { it == MODE_WIKI || it == MODE_GOOGLE } ?: MODE_CONTEXT
         set(v) {
             sp.edit().putString("last_mode", v).apply()
         }
 
-    /** MODE_CONTEXT (default) or MODE_WIKI: the tab to open on when [saveLastState] is off. */
+    /** MODE_CONTEXT (default), MODE_WIKI or MODE_GOOGLE: the tab to open on when [saveLastState] is off. */
     var fixedMode: String
-        get() = sp.getString("fixed_mode", MODE_CONTEXT)?.takeIf { it == MODE_WIKI } ?: MODE_CONTEXT
+        get() = sp.getString("fixed_mode", MODE_CONTEXT)?.takeIf { it == MODE_WIKI || it == MODE_GOOGLE } ?: MODE_CONTEXT
         set(v) {
             sp.edit().putString("fixed_mode", v).apply()
         }

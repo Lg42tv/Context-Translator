@@ -172,7 +172,7 @@ class PopupViewModel(app: Application) : AndroidViewModel(app) {
     var quick by mutableStateOf(false)
         private set
     /** MODE_CONTEXT or MODE_WIKI: which search the quick popup shows (the saved tab when "Save last open state" is on). */
-    var popupMode by mutableStateOf(prefs.startMode())
+    var popupMode by mutableStateOf(prefs.startMode().takeIf { it != MODE_GOOGLE } ?: MODE_CONTEXT)
         private set
     var src by mutableStateOf(pair.first)
         private set

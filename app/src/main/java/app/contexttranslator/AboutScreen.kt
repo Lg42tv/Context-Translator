@@ -214,6 +214,11 @@ fun AboutScreen(onBack: () -> Unit, onOpenLicenses: () -> Unit) {
                     )
                     HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                     CreditItem(
+                        "Google Translate",
+                        stringResource(R.string.credit_google),
+                    )
+                    HorizontalDivider(Modifier.padding(horizontal = 16.dp))
+                    CreditItem(
                         stringResource(R.string.credit_wikipedia_title),
                         stringResource(R.string.credit_wikipedia),
                     )

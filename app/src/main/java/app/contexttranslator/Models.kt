@@ -75,8 +75,20 @@ val LANGS = listOf(
 /** Which backend a saved search belongs to. */
 const val MODE_CONTEXT = "c"
 const val MODE_WIKI = "w"
+const val MODE_GOOGLE = "g"
 
-/** [mode] = MODE_CONTEXT (a Reverso Context search) or MODE_WIKI ([query] is then an article title). */
+/** The Google tab sends its text in the page address, so it holds at most this many characters. */
+const val GOOGLE_MAX_CHARS = 1000
+
+/** [text] cut to [max] characters (never in the middle of a surrogate pair). */
+fun limitChars(text: String, max: Int = GOOGLE_MAX_CHARS): String {
+    if (text.length <= max) return text
+    var end = max
+    if (Character.isHighSurrogate(text[end - 1])) end--
+    return text.substring(0, end)
+}
+
+/** [mode] = MODE_CONTEXT (a Reverso Context search), MODE_WIKI ([query] is then an article title) or MODE_GOOGLE (a Google Translate text). */
 data class HistoryEntry(
     val query: String,
     val srcCode: String,

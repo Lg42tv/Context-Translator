@@ -271,6 +271,7 @@ fun HistoryScreen(
     var confirmClear by rememberSaveable { mutableStateOf(false) }
     var showContext by rememberSaveable { mutableStateOf(true) }
     var showWiki by rememberSaveable { mutableStateOf(true) }
+    var showGoogle by rememberSaveable { mutableStateOf(true) }
 
     Scaffold(
         topBar = {
@@ -306,8 +307,8 @@ fun HistoryScreen(
                         modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 8.dp),
                     )
                 }
-                item { ModeChips(showContext, showWiki, { showContext = it }, { showWiki = it }) }
-                val shown = filterByMode(entries, showContext, showWiki)
+                item { ModeChips(showContext, showWiki, showGoogle, { showContext = it }, { showWiki = it }, { showGoogle = it }) }
+                val shown = filterByMode(entries, showContext, showWiki, showGoogle)
                 if (shown.isEmpty()) {
                     item {
                         Text(
@@ -340,14 +341,16 @@ fun HistoryScreen(
     }
 }
 
-/** The two filter chips at the top of the history and favourites lists. */
+/** The filter chips at the top of the history and favourites lists. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ModeChips(
     context: Boolean,
     wiki: Boolean,
+    google: Boolean,
     onContext: (Boolean) -> Unit,
     onWiki: (Boolean) -> Unit,
+    onGoogle: (Boolean) -> Unit,
 ) {
     Row(
         Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
@@ -355,12 +358,25 @@ private fun ModeChips(
     ) {
         FilterChip(selected = context, onClick = { onContext(!context) }, label = { Text(stringResource(R.string.context)) })
         FilterChip(selected = wiki, onClick = { onWiki(!wiki) }, label = { Text(stringResource(R.string.wikipedia)) })
+        FilterChip(selected = google, onClick = { onGoogle(!google) }, label = { Text(stringResource(R.string.google)) })
     }
 }
 
-/** Both chips on (or both off) shows everything; one chip shows only that backend's entries. */
-private fun filterByMode(entries: List<HistoryEntry>, context: Boolean, wiki: Boolean): List<HistoryEntry> =
-    if (context == wiki) entries else entries.filter { (it.mode == MODE_WIKI) == wiki }
+/** All chips on (or all off) shows everything; otherwise only the entries of the backends whose chip is on. */
+private fun filterByMode(
+    entries: List<HistoryEntry>,
+    context: Boolean,
+    wiki: Boolean,
+    google: Boolean,
+): List<HistoryEntry> =
+    if (context == wiki && wiki == google) entries
+    else entries.filter {
+        when (it.mode) {
+            MODE_WIKI -> wiki
+            MODE_GOOGLE -> google
+            else -> context
+        }
+    }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -373,6 +389,7 @@ fun FavoritesScreen(
 ) {
     var showContext by rememberSaveable { mutableStateOf(true) }
     var showWiki by rememberSaveable { mutableStateOf(true) }
+    var showGoogle by rememberSaveable { mutableStateOf(true) }
     Scaffold(
         topBar = {
             TopAppBar(
@@ -403,8 +420,8 @@ fun FavoritesScreen(
                         modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 8.dp),
                     )
                 }
-                item { ModeChips(showContext, showWiki, { showContext = it }, { showWiki = it }) }
-                val shown = filterByMode(entries, showContext, showWiki)
+                item { ModeChips(showContext, showWiki, showGoogle, { showContext = it }, { showWiki = it }, { showGoogle = it }) }
+                val shown = filterByMode(entries, showContext, showWiki, showGoogle)
                 if (shown.isEmpty()) {
                     item {
                         Text(
@@ -430,7 +447,11 @@ private fun HistoryRow(
 ) {
     val srcName = nameOf(e.srcCode)
     val trgName = nameOf(e.trgCode)
-    val tag = if (e.mode == MODE_WIKI) " \u00b7 " + stringResource(R.string.wikipedia) else ""
+    val tag = when (e.mode) {
+        MODE_WIKI -> " \u00b7 " + stringResource(R.string.wikipedia)
+        MODE_GOOGLE -> " \u00b7 " + stringResource(R.string.google)
+        else -> ""
+    }
     Row(
         Modifier
             .fillMaxWidth()
@@ -655,6 +676,7 @@ fun SettingsScreen(
                         when {
                             saveLastState -> stringResource(R.string.save_state_on)
                             fixedMode == MODE_WIKI -> stringResource(R.string.opens_wikipedia)
+                            fixedMode == MODE_GOOGLE -> stringResource(R.string.opens_google)
                             else -> stringResource(R.string.opens_context)
                         },
                         style = MaterialTheme.typography.bodyMedium,
@@ -667,6 +689,7 @@ fun SettingsScreen(
                 Spacer(Modifier.height(8.dp))
                 OptionRow(stringResource(R.string.context), fixedMode == MODE_CONTEXT) { onFixedModeChange(MODE_CONTEXT) }
                 OptionRow(stringResource(R.string.wikipedia), fixedMode == MODE_WIKI) { onFixedModeChange(MODE_WIKI) }
+                OptionRow(stringResource(R.string.google), fixedMode == MODE_GOOGLE) { onFixedModeChange(MODE_GOOGLE) }
             }
             Spacer(Modifier.height(24.dp))
 

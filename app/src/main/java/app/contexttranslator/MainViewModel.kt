@@ -188,7 +188,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun langName(code: String): String =
         getApplication<Application>().langLabel(
             code,
-            LANGS.firstOrNull { it.code == code }?.name ?: wikiLangs.firstOrNull { it.code == code }?.name ?: code,
+            LANGS.firstOrNull { it.code == code }?.name ?: wikiLangs.firstOrNull { it.code == code }?.name
+                ?: GOOGLE_LANGS.firstOrNull { it.code == code }?.name ?: code,
         )
 
     fun updateMode(m: String) {
@@ -403,6 +404,239 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    // ---------------------------------------------------------------- Google tab
+
+    private val googleRepo = GoogleRepository()
+
+    private val googlePair = restoreGooglePair(prefs.googleSrcCode, prefs.googleTrgCode)
+    var googleSrcCode by mutableStateOf(googlePair.first)
+        private set
+    var googleTrgCode by mutableStateOf(googlePair.second)
+        private set
+
+    var googleQuery by mutableStateOf("")
+    var googleLoading by mutableStateOf(false)
+        private set
+    var googleError by mutableStateOf<String?>(null)
+        private set
+
+    /** Set with [googleError] when the user can pass Google's consent page or check by hand: the page to open. */
+    var googleVerifyUrl by mutableStateOf<String?>(null)
+        private set
+
+    /** The translation on screen (null until a search was made), and what it was made with. */
+    var googleResult by mutableStateOf<String?>(null)
+        private set
+    var googleResultQuery by mutableStateOf("")
+        private set
+    var googleResultSrc by mutableStateOf("")
+        private set
+    var googleResultTrg by mutableStateOf("")
+        private set
+
+    /** Goes up each time the box cuts text over the cap; the screen shows a notice and vibrates. */
+    var googleLimitHits by mutableStateOf(0)
+        private set
+
+    private var googleJob: Job? = null
+    private var googleAutoJob: Job? = null
+    private var googleCounter = 0
+
+    val googleSrc: WikiLang get() = googleLang(googleSrcCode)
+    val googleTrg: WikiLang get() = googleLang(googleTrgCode)
+
+    fun updateGoogleSrc(l: WikiLang) {
+        val old = googleSrcCode
+        if (l.code == googleTrgCode) {
+            googleTrgCode = old
+            prefs.googleTrgCode = old
+        }
+        googleSrcCode = l.code
+        prefs.googleSrcCode = l.code
+        scheduleGoogleAuto()
+    }
+
+    fun updateGoogleTrg(l: WikiLang) {
+        val old = googleTrgCode
+        if (l.code == googleSrcCode) {
+            googleSrcCode = old
+            prefs.googleSrcCode = old
+        }
+        googleTrgCode = l.code
+        prefs.googleTrgCode = l.code
+        scheduleGoogleAuto()
+    }
+
+    fun swapGoogle() {
+        val a = googleSrcCode
+        val b = googleTrgCode
+        googleSrcCode = b
+        googleTrgCode = a
+        prefs.googleSrcCode = b
+        prefs.googleTrgCode = a
+        scheduleGoogleAuto()
+    }
+
+    /** Typing in the Google box (text over [GOOGLE_MAX_CHARS] characters is cut). */
+    fun typeGoogleQuery(raw: String) {
+        val v = limitChars(raw)
+        if (v.length < raw.length) googleLimitHits++
+        val changed = v.trim() != googleQuery.trim()
+        googleQuery = v
+        if (!changed) return
+        // The text moved on, so the previous automatic search was only a step on the way.
+        settleJob?.cancel()
+        pendingHistory = null
+        scheduleGoogleAuto()
+    }
+
+    private fun scheduleGoogleAuto() {
+        googleAutoJob?.cancel()
+        if (!autoTranslate) return
+        if (googleQuery.isBlank()) {
+            // Everything was deleted: take the old result off the screen too.
+            googleJob?.cancel()
+            googleCounter++
+            googleLoading = false
+            googleResult = null
+            googleError = null
+            googleVerifyUrl = null
+            return
+        }
+        googleAutoJob = viewModelScope.launch {
+            delay(autoDelayMs.toLong())
+            val shown = googleResult != null && googleError == null && googleResultQuery == googleQuery.trim() &&
+                googleResultSrc == googleSrcCode && googleResultTrg == googleTrgCode
+            if (!shown) googleSearch(auto = true)
+        }
+    }
+
+    fun googleClear() {
+        googleAutoJob?.cancel()
+        flushHistory()
+        googleJob?.cancel()
+        googleCounter++
+        googleLoading = false
+        googleQuery = ""
+        googleResult = null
+        googleError = null
+        googleVerifyUrl = null
+    }
+
+    /** [auto] = started by typing or a language change, not by the user asking for it. */
+    fun googleSearch(auto: Boolean = false) {
+        googleAutoJob?.cancel()
+        flushHistory()
+        val q = googleQuery.trim()
+        if (q.isEmpty()) return
+        val s = googleSrcCode
+        val t = googleTrgCode
+        googleJob?.cancel()
+        val id = ++googleCounter
+        googleLoading = true
+        googleError = null
+        googleVerifyUrl = null
+        googleJob = viewModelScope.launch {
+            try {
+                val text = googleRepo.translate(s, t, q)
+                if (id == googleCounter) {
+                    googleResult = text
+                    googleResultQuery = q
+                    googleResultSrc = s
+                    googleResultTrg = t
+                    if (text.isNotEmpty()) {
+                        if (historyEnabled && auto) {
+                            // Like the Context tab: an automatic search enters the history once its text settled.
+                            pendingHistory = { saveGoogle(q, s, t, text, toHistory = true) }
+                            settleJob = viewModelScope.launch {
+                                delay(HISTORY_SETTLE_MS)
+                                flushHistory()
+                            }
+                        } else {
+                            saveGoogle(q, s, t, text, toHistory = historyEnabled)
+                        }
+                    }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                if (id == googleCounter) {
+                    googleError = getApplication<Application>().errorText(e)
+                    googleVerifyUrl = (e as? ChallengeException)?.url
+                    googleResult = null
+                }
+            } finally {
+                if (id == googleCounter) googleLoading = false
+            }
+        }
+    }
+
+    /** Adds the search to the history with its saved translation ([toHistory]), and refreshes a favourite's copy. */
+    private fun saveGoogle(q: String, s: String, t: String, text: String, toHistory: Boolean) {
+        val entry = HistoryEntry(q, s, t, 0L, MODE_GOOGLE)
+        val data = CachedResult(SearchResult(), null, emptyList(), emptyList(), null, text)
+        val fav = isFavoriteKey(q, s, t, MODE_GOOGLE)
+        if (toHistory) {
+            val items = history.add(q, s, t, MODE_GOOGLE)
+            historyItems = items
+            viewModelScope.launch(Dispatchers.IO) {
+                cache.prune(items)
+                cache.save(entry, data)
+                if (fav) favCache.save(entry, data)
+            }
+        } else if (fav) {
+            viewModelScope.launch(Dispatchers.IO) { favCache.save(entry, data) }
+        }
+    }
+
+    private fun toggleGoogleFavorite() {
+        val text = googleResult ?: return
+        val q = googleResultQuery
+        val s = googleResultSrc
+        val t = googleResultTrg
+        val entry = HistoryEntry(q, s, t, 0L, MODE_GOOGLE)
+        if (isFavorite) {
+            favoriteItems = favorites.removeKey(q, s, t, MODE_GOOGLE)
+            viewModelScope.launch(Dispatchers.IO) { favCache.remove(entry) }
+        } else {
+            favoriteItems = favorites.add(q, s, t, MODE_GOOGLE)
+            val data = CachedResult(SearchResult(), null, emptyList(), emptyList(), null, text)
+            viewModelScope.launch(Dispatchers.IO) { favCache.save(entry, data) }
+        }
+    }
+
+    /** Opens a saved Google entry (history or favourites) from its saved translation. */
+    private fun openGoogleSaved(entry: HistoryEntry, fromFavorites: Boolean) {
+        val text = (if (fromFavorites) favCache else cache).load(entry)?.google
+        updateMode(MODE_GOOGLE)
+        autoJob?.cancel()
+        googleAutoJob?.cancel()
+        flushHistory()
+        googleJob?.cancel()
+        googleCounter++
+        googleSrcCode = entry.srcCode
+        googleTrgCode = entry.trgCode
+        prefs.googleSrcCode = entry.srcCode
+        prefs.googleTrgCode = entry.trgCode
+        googleQuery = entry.query
+        googleLoading = false
+        googleError = null
+        googleVerifyUrl = null
+        if (text != null) {
+            googleResult = text
+            googleResultQuery = entry.query
+            googleResultSrc = entry.srcCode
+            googleResultTrg = entry.trgCode
+            // Re-opening a history item moves it to the top; opening a favourite does not touch the history.
+            if (!fromFavorites && historyEnabled) {
+                historyItems = history.add(entry.query, entry.srcCode, entry.trgCode, MODE_GOOGLE)
+            }
+        } else {
+            googleResult = null
+            googleSearch() // no saved copy: translate it again
+        }
+    }
+
     init {
         // A restored backup can bring the setting without the component state.
         MenuEntries.apply(getApplication(), prefs)
@@ -503,6 +737,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (!on) {
             autoJob?.cancel()
             wikiAutoJob?.cancel()
+            googleAutoJob?.cancel()
         }
     }
 
@@ -645,16 +880,21 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /** True when there is a result on screen (in the current tab) that the heart can save. */
     val canFavorite: Boolean
-        get() = if (mode == MODE_WIKI) wikiResult != null && wikiError == null
-        else error == null && result?.isEmpty == false
+        get() = when (mode) {
+            MODE_WIKI -> wikiResult != null && wikiError == null
+            MODE_GOOGLE -> !googleResult.isNullOrEmpty() && googleError == null
+            else -> error == null && result?.isEmpty == false
+        }
 
     /** True when the result on screen is saved in the favourites. */
     val isFavorite: Boolean
-        get() = if (mode == MODE_WIKI) {
-            val w = wikiResult
-            w != null && isFavoriteKey(w.srcTitle, wikiResultSrc, wikiResultTrg, MODE_WIKI)
-        } else {
-            isFavoriteKey(resultQuery, resultSrc.code, resultTrg.code, MODE_CONTEXT)
+        get() = when (mode) {
+            MODE_WIKI -> {
+                val w = wikiResult
+                w != null && isFavoriteKey(w.srcTitle, wikiResultSrc, wikiResultTrg, MODE_WIKI)
+            }
+            MODE_GOOGLE -> isFavoriteKey(googleResultQuery, googleResultSrc, googleResultTrg, MODE_GOOGLE)
+            else -> isFavoriteKey(resultQuery, resultSrc.code, resultTrg.code, MODE_CONTEXT)
         }
 
     private fun isFavoriteKey(q: String, s: String, t: String, m: String): Boolean =
@@ -664,6 +904,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun toggleFavorite() {
         if (mode == MODE_WIKI) {
             toggleWikiFavorite()
+            return
+        }
+        if (mode == MODE_GOOGLE) {
+            toggleGoogleFavorite()
             return
         }
         val r = result ?: return
@@ -704,12 +948,19 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /** true when the open tab shows a result, matches or an error that the Back button should clear first. */
     val hasResultToClear: Boolean
-        get() = if (mode == MODE_WIKI) wikiResult != null || wikiCandidates != null || wikiError != null
-        else result != null || error != null
+        get() = when (mode) {
+            MODE_WIKI -> wikiResult != null || wikiCandidates != null || wikiError != null
+            MODE_GOOGLE -> googleResult != null || googleError != null
+            else -> result != null || error != null
+        }
 
     /** Back button: empties the open tab (the same as its clear button) instead of leaving the app. */
     fun clearCurrent() {
-        if (mode == MODE_WIKI) wikiClear() else clear()
+        when (mode) {
+            MODE_WIKI -> wikiClear()
+            MODE_GOOGLE -> googleClear()
+            else -> clear()
+        }
     }
 
     fun clear() {
@@ -884,6 +1135,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private fun openSaved(entry: HistoryEntry, fromFavorites: Boolean) {
         if (entry.mode == MODE_WIKI) {
             openWikiSaved(entry, fromFavorites)
+            return
+        }
+        if (entry.mode == MODE_GOOGLE) {
+            openGoogleSaved(entry, fromFavorites)
             return
         }
         updateMode(MODE_CONTEXT)

@@ -78,7 +78,7 @@
     <string name="save_history_on">Вкл.: запросы сохраняются на этом устройстве</string>
     <string name="save_history_off">Выкл.: запросы не сохраняются</string>
     <string name="save_state_title">Запоминать последнюю вкладку</string>
-    <string name="save_state_on">Вкл.: открывается Контекст или Википедия, как вы оставили</string>
+    <string name="save_state_on">Вкл.: открывается Контекст, Википедия или Google, как вы оставили</string>
     <string name="opens_wikipedia">Выкл.: всегда открывается Википедия</string>
     <string name="opens_context">Выкл.: всегда открывается Контекст</string>
     <string name="menu_entries">Пункты меню в других приложениях</string>
@@ -135,7 +135,7 @@
     <string name="credit_cambridge">Транскрипции английских слов в МФА. Содержимое принадлежит Cambridge University Press &amp; Assessment.</string>
     <string name="credit_mcu">Цветовые палитры используют открытый цветовой алгоритм Google (версия на Kotlin).</string>
     <string name="credit_compose">Система дизайна и набор инструментов для интерфейса.</string>
-    <string name="unofficial_notice">Context Translator — неофициальное приложение. Оно не связано с Реверсо, Merriam-Webster, Cambridge University Press &amp; Assessment, Википедией и Фондом Викимедиа, не одобрено и не спонсируется ими. Все названия и товарные знаки принадлежат их владельцам.</string>
+    <string name="unofficial_notice">Context Translator — неофициальное приложение. Оно не связано с Реверсо, Merriam-Webster, Cambridge University Press &amp; Assessment, Google, Википедией и Фондом Викимедиа, не одобрено и не спонсируется ими. Все названия и товарные знаки принадлежат их владельцам.</string>
     <string name="credit_wikipedia_title">Википедия и Викиданные</string>
     <string name="voice_online_unavailable">Онлайн-голос недоступен, используется голос телефона</string>
     <string name="voice_not_ready">Голосовой движок ещё не готов</string>
@@ -156,4 +156,10 @@
     <string name="webview_blocked">%1$s: заблокировано, либо изменилась вёрстка страницы</string>
     <string name="app_language">Язык приложения</string>
     <string name="language_system">Как в системе</string>
+    <string name="google">Google</string>
+    <string name="google_hint">Введите текст для перевода</string>
+    <string name="google_max_chars">Можно перевести не более %1$d символов.</string>
+    <string name="opens_google">Выкл.: всегда открывается Google</string>
+    <string name="open_in_google">Открыть в Google Переводчике</string>
+    <string name="credit_google">Переводы на вкладке Google. Содержимое принадлежит Google LLC. Google и Google Translate — товарные знаки Google LLC.</string>
 </resources>

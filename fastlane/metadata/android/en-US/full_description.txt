@@ -1,6 +1,6 @@
 Context Translator is a lightweight translation app that shows you how words and phrases are really used. Type a word or a short expression (up to 2 words) and get translations together with real example sentences, synonyms, antonyms, images and pronunciation, in a clean Material 3 design.
 
-It is an unofficial client for the free Reverso Context website. It is not affiliated with, endorsed by or sponsored by Reverso.
+It is an unofficial client for the free Reverso Context website, and its Google tab reads the public Google Translate page. It is not affiliated with, endorsed by or sponsored by Reverso or Google.
 
 WHAT YOU GET
 - 22 languages
@@ -9,6 +9,7 @@ WHAT YOU GET
 - Synonyms and antonyms for 13 languages (Arabic, German, English, Spanish, French, Hebrew, Italian, Japanese, Dutch, Polish, Portuguese, Romanian and Russian)
 - Pictures for words that have them, loaded only when you open the Images section
 - A Wikipedia tab: find an article in one language and get its title in any other Wikipedia language
+- A Google tab: translate a word, a phrase or a text of up to 1000 characters with Google Translate, in about 250 languages
 - Pronunciation with Reverso's own voices, including separate US and UK English, or your phone's built-in voice offline
 
 MADE FOR QUICK LOOKUPS
@@ -16,7 +17,7 @@ MADE FOR QUICK LOOKUPS
 - Select text in any app and choose Context translate: a small popup shows the translations, and one tap opens the full app
 - Or choose Wikipedia translate to see a Wikipedia article's title in another language, with the first sentences of both articles (both menu entries can be switched off in Settings)
 - A Quick Settings tile that opens a translate popup with its own text box and language choice, for Context or Wikipedia
-- Reopens on the tab you used last (Context or Wikipedia), or always on the one you choose if you turn "Save last open state" off
+- Reopens on the tab you used last (Context, Wikipedia or Google), or always on the one you choose if you turn "Save last open state" off
 - Local search history that never leaves your device, with a one-tap Clear all (and a switch to turn it off)
 - Favourites: tap the heart to keep a whole result on your device, even after the history is cleared
 - Press and hold a section to drag it up or down; the order and your expanded or collapsed choices are remembered
@@ -28,7 +29,7 @@ YOUR LOOK
 
 PRIVACY
 - No account, no ads, no analytics, and only the Internet permission (plus the notification permission, asked only if you switch the notification on)
-- Words you look up and text you listen to are sent to Reverso's servers, which is how the lookups and online voices work. English words are also sent to merriam-webster.com and dictionary.cambridge.org for their transcriptions. Wikipedia tab searches go to wikipedia.org and wikidata.org
+- Words you look up and text you listen to are sent to Reverso's servers, which is how the lookups and online voices work. English words are also sent to merriam-webster.com and dictionary.cambridge.org for their transcriptions. Wikipedia tab searches go to wikipedia.org and wikidata.org. Text in the Google tab is sent to translate.google.com
 - Search history, saved results and settings are stored only on your device
 
 GOOD TO KNOW

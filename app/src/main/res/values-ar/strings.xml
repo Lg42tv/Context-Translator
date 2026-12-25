@@ -78,7 +78,7 @@
     <string name="save_history_on">مفعّل: تُحفظ عمليات البحث على هذا الجهاز</string>
     <string name="save_history_off">معطّل: لا تُحفظ عمليات البحث</string>
     <string name="save_state_title">تذكّر آخر علامة تبويب مفتوحة</string>
-    <string name="save_state_on">مفعّل: يفتح على سياق أو ويكيبيديا كما تركته</string>
+    <string name="save_state_on">مفعّل: يفتح على سياق أو ويكيبيديا أو Google كما تركته</string>
     <string name="opens_wikipedia">معطّل: يفتح دائمًا على ويكيبيديا</string>
     <string name="opens_context">معطّل: يفتح دائمًا على سياق</string>
     <string name="menu_entries">عناصر القائمة في التطبيقات الأخرى</string>
@@ -135,7 +135,7 @@
     <string name="credit_cambridge">النسخ الصوتي بالأبجدية الصوتية الدولية للكلمات الإنجليزية. المحتوى ملك لـ Cambridge University Press &amp; Assessment.</string>
     <string name="credit_mcu">تستخدم لوحات الألوان خوارزمية الألوان مفتوحة المصدر من Google (نسخة Kotlin).</string>
     <string name="credit_compose">نظام التصميم وأدوات بناء الواجهة.</string>
-    <string name="unofficial_notice">Context Translator تطبيق غير رسمي. وهو غير تابع لـ ريفيرسو أو Merriam-Webster أو Cambridge University Press &amp; Assessment أو ويكيبيديا أو مؤسسة ويكيميديا، ولا تؤيده أو ترعاه. جميع الأسماء والعلامات التجارية ملك لأصحابها.</string>
+    <string name="unofficial_notice">Context Translator تطبيق غير رسمي. وهو غير تابع لـ ريفيرسو أو Merriam-Webster أو Cambridge University Press &amp; Assessment أو Google أو ويكيبيديا أو مؤسسة ويكيميديا، ولا تؤيده أو ترعاه. جميع الأسماء والعلامات التجارية ملك لأصحابها.</string>
     <string name="credit_wikipedia_title">ويكيبيديا وويكي بيانات</string>
     <string name="voice_online_unavailable">الصوت عبر الإنترنت غير متاح، يتم استخدام صوت الهاتف</string>
     <string name="voice_not_ready">محرك الصوت ليس جاهزًا بعد</string>
@@ -156,4 +156,10 @@
     <string name="webview_blocked">%1$s: محظور، أو تغيّر تصميم الصفحة</string>
     <string name="app_language">لغة التطبيق</string>
     <string name="language_system">افتراضي النظام</string>
+    <string name="google">Google</string>
+    <string name="google_hint">أدخل النص المراد ترجمته</string>
+    <string name="google_max_chars">يمكن ترجمة %1$d حرفًا كحد أقصى.</string>
+    <string name="opens_google">معطّل: يفتح دائمًا على Google</string>
+    <string name="open_in_google">فتح في ترجمة Google</string>
+    <string name="credit_google">الترجمات في تبويب Google. المحتوى ملك لشركة Google LLC. Google وGoogle Translate علامتان تجاريتان لشركة Google LLC.</string>
 </resources>

@@ -1,0 +1,201 @@
+@file:OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+
+package app.contexttranslator
+
+import android.content.Intent
+import android.net.Uri
+import android.widget.Toast
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.unit.dp
+
+/**
+ * The Google tab: two language boxes, a text box (whole sentences are fine) and the translation Google Translate's
+ * basic page gives. When Google asks for its consent page or a check, the verify button opens it.
+ */
+@Composable
+fun GoogleContent(vm: MainViewModel) {
+    val focus = LocalFocusManager.current
+
+    Column(Modifier.fillMaxSize()) {
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+            Surface(
+                shape = RoundedCornerShape(28.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Row(Modifier.padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    WikiLangButton(vm.googleSrc, GOOGLE_LANGS, null, { vm.updateGoogleSrc(it) }, Modifier.weight(1f))
+                    IconButton(onClick = vm::swapGoogle, modifier = Modifier.size(48.dp)) {
+                        Icon(painterResource(R.drawable.ic_swap), stringResource(R.string.swap_languages))
+                    }
+                    WikiLangButton(vm.googleTrg, GOOGLE_LANGS, vm.googleSrc, { vm.updateGoogleTrg(it) }, Modifier.weight(1f))
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+            GoogleLimitFeedback(vm.googleLimitHits)
+            OutlinedTextField(
+                value = vm.googleQuery,
+                onValueChange = { vm.typeGoogleQuery(it) },
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(24.dp),
+                minLines = 3,
+                maxLines = 6,
+                placeholder = { Text(stringResource(R.string.google_hint)) },
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                keyboardActions = KeyboardActions(onSearch = {
+                    focus.clearFocus()
+                    vm.googleSearch()
+                }),
+                trailingIcon = {
+                    Row(
+                        Modifier.padding(end = 6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        if (vm.googleQuery.isNotEmpty()) {
+                            IconButton(onClick = vm::googleClear, modifier = Modifier.size(48.dp)) {
+                                Icon(Icons.Default.Close, stringResource(R.string.clear))
+                            }
+                        }
+                        FilledIconButton(
+                            onClick = {
+                                focus.clearFocus()
+                                vm.googleSearch()
+                            },
+                            modifier = Modifier.size(48.dp),
+                        ) { Icon(Icons.Default.Search, stringResource(R.string.search)) }
+                    }
+                },
+            )
+        }
+
+        if (vm.googleLoading) LinearProgressIndicator(Modifier.fillMaxWidth())
+
+        val err = vm.googleError
+        val res = vm.googleResult
+        var verifyOpen by remember { mutableStateOf(false) }
+        val verifyUrl = vm.googleVerifyUrl
+        if (verifyOpen && verifyUrl != null) {
+            VerifyDialog(verifyUrl) {
+                verifyOpen = false
+                vm.googleSearch()
+            }
+        }
+        Column(
+            Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            if (err != null) {
+                Text(stringResource(R.string.error_with_message, err), color = MaterialTheme.colorScheme.error)
+                if (verifyUrl != null) {
+                    Button(onClick = { verifyOpen = true }) { Text(stringResource(R.string.verify_button)) }
+                }
+            } else if (res != null) {
+                if (res.isEmpty()) Text(stringResource(R.string.no_results)) else GoogleResultCard(vm, res)
+            }
+        }
+    }
+}
+
+@Composable
+private fun GoogleResultCard(vm: MainViewModel, text: String) {
+    val copy = rememberCopier()
+    val ctx = LocalContext.current
+    val trg = googleLang(vm.googleResultTrg)
+    val pageUrl = GoogleTranslate.pageUrl(vm.googleResultSrc, vm.googleResultTrg, vm.googleResultQuery)
+    Card(Modifier.fillMaxWidth()) {
+        Row(
+            Modifier.padding(start = 16.dp, top = 12.dp, bottom = 12.dp, end = 4.dp),
+            verticalAlignment = Alignment.Top,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    ctx.langLabel(trg.code, trg.name),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(4.dp))
+                // Tap = nothing, long press = copy the translation (like the other tabs).
+                Box(Modifier.combinedClickable(onClick = {}, onLongClick = { copy(text) })) {
+                    Text(text, style = MaterialTheme.typography.titleLarge)
+                }
+            }
+            IconButton(
+                onClick = {
+                    try {
+                        ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(pageUrl)))
+                    } catch (e: Exception) {
+                        // no browser installed
+                    }
+                },
+                modifier = Modifier.size(40.dp),
+            ) { Icon(painterResource(R.drawable.ic_open_in_new), stringResource(R.string.open_in_google)) }
+        }
+    }
+}
+
+/** Each time [hits] goes up (text over the cap was cut): a short vibration and the character-limit notice. */
+@Composable
+private fun GoogleLimitFeedback(hits: Int) {
+    val ctx = LocalContext.current
+    val haptics = LocalHapticFeedback.current
+    var seen by remember { mutableStateOf(hits) }
+    val toast = remember { arrayOfNulls<Toast>(1) }
+    LaunchedEffect(hits) {
+        if (hits != seen) {
+            seen = hits
+            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+            toast[0]?.cancel()
+            val t = Toast.makeText(ctx, ctx.getString(R.string.google_max_chars, GOOGLE_MAX_CHARS), Toast.LENGTH_SHORT)
+            toast[0] = t
+            t.show()
+        }
+    }
+}

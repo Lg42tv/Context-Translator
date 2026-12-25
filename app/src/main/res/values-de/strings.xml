@@ -78,7 +78,7 @@
     <string name="save_history_on">An: Suchen werden auf diesem Gerät gespeichert</string>
     <string name="save_history_off">Aus: Suchen werden nicht gespeichert</string>
     <string name="save_state_title">Zuletzt geöffneten Tab merken</string>
-    <string name="save_state_on">An: öffnet Kontext oder Wikipedia, wie du es verlassen hast</string>
+    <string name="save_state_on">An: öffnet Kontext, Wikipedia oder Google, wie du es verlassen hast</string>
     <string name="opens_wikipedia">Aus: öffnet immer Wikipedia</string>
     <string name="opens_context">Aus: öffnet immer Kontext</string>
     <string name="menu_entries">Menüeinträge in anderen Apps</string>
@@ -135,7 +135,7 @@
     <string name="credit_cambridge">IPA-Lautschrift englischer Wörter. Der Inhalt gehört Cambridge University Press &amp; Assessment.</string>
     <string name="credit_mcu">Die Farbpaletten nutzen Googles Open-Source-Farbalgorithmus (Kotlin-Version).</string>
     <string name="credit_compose">Das Designsystem und das UI-Toolkit.</string>
-    <string name="unofficial_notice">Context Translator ist eine inoffizielle App. Sie steht in keiner Verbindung zu Reverso, Merriam-Webster, Cambridge University Press &amp; Assessment, Wikipedia oder der Wikimedia Foundation und wird von diesen weder unterstützt noch gesponsert. Alle Namen und Marken gehören ihren jeweiligen Inhabern.</string>
+    <string name="unofficial_notice">Context Translator ist eine inoffizielle App. Sie steht in keiner Verbindung zu Reverso, Merriam-Webster, Cambridge University Press &amp; Assessment, Google, Wikipedia oder der Wikimedia Foundation und wird von diesen weder unterstützt noch gesponsert. Alle Namen und Marken gehören ihren jeweiligen Inhabern.</string>
     <string name="credit_wikipedia_title">Wikipedia und Wikidata</string>
     <string name="voice_online_unavailable">Online-Stimme nicht verfügbar, Telefonstimme wird verwendet</string>
     <string name="voice_not_ready">Die Sprachausgabe ist noch nicht bereit</string>
@@ -156,4 +156,10 @@
     <string name="webview_blocked">%1$s: blockiert, oder das Seitenlayout hat sich geändert</string>
     <string name="app_language">App-Sprache</string>
     <string name="language_system">Systemstandard</string>
+    <string name="google">Google</string>
+    <string name="google_hint">Text zum Übersetzen eingeben</string>
+    <string name="google_max_chars">Es können höchstens %1$d Zeichen übersetzt werden.</string>
+    <string name="opens_google">Aus: öffnet immer Google</string>
+    <string name="open_in_google">In Google Übersetzer öffnen</string>
+    <string name="credit_google">Übersetzungen im Google-Tab. Der Inhalt gehört Google LLC. Google und Google Translate sind Marken von Google LLC.</string>
 </resources>
