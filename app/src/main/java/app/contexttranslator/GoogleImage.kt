@@ -222,12 +222,13 @@ class GoogleImageTranslator(private val appContext: Context) {
 (function(){
 if (window.__ctStarted) return; window.__ctStarted = true;
 var B = window.CTBridge;
-var net=[], netImgs=[], injectedAt=0, reacted=0;
+var net=[], netImgs=[], rpcImgs=[], rpcStructs={}, rpcSeen=false, injectedAt=0, reacted=0, evalMap={}, evalList=[];
 function log(m){ try{ B.log(String(m)); }catch(e){} }
 function sleep(ms){ return new Promise(function(r){ setTimeout(r, ms); }); }
 function size(e){ return (e.naturalWidth||e.width||0) * (e.naturalHeight||e.height||0); }
 function toUrl(b){ return new Promise(function(res,rej){ var fr=new FileReader(); fr.onload=function(){res(fr.result);}; fr.onerror=rej; fr.readAsDataURL(b); }); }
 function noisy(u){ return /play\.google\.com\/log|gen_204|\/csi\b|doubleclick|\/log\?/.test(u); }
+function collapse(b){ try { return String(b).replace(/(?:[A-Za-z0-9+\/=_-]|%2B|%2F|%3D){200,}/g,function(m){ return '<long '+m.length+'>'; }).slice(0,1500); } catch(e){ return ''; } }
 function cands(){
   var out=[], all=document.querySelectorAll('img,canvas');
   for (var i=0;i<all.length;i++){
@@ -252,7 +253,6 @@ async function dataUrl(e){
   if (s.indexOf('data:')===0) return s;
   var r=await fetch(s); return await toUrl(await r.blob());
 }
-var rpcImg=null, rpcSeen=false, rpcStruct=null;
 function findImg(v){
   if(typeof v==='string'){
     var m=/^(\/9j\/|iVBORw0KGgo|UklGR)/.exec(v);
@@ -269,31 +269,48 @@ function summ(v,d){
   if(d>7) return '<deep>';
   return v.map(function(x){ return summ(x,d+1); });
 }
-/* The page's own image translation call: batchexecute rpc WqWDPb, whose answer holds the finished picture as base64. */
-function parseRpc(t){
+/* An answer of the page's batchexecute calls: any picture in it (a base64 jpeg / png / webp string) is kept. */
+function gotRpc(url,t){
+  var id=(/rpcids=([^&]+)/.exec(url)||[])[1]||'?';
+  var found=0;
   try {
-    var lines=t.replace(/^\)\]\}'\s*/,'').split('\n');
-    var outer=JSON.parse(lines[1]);
-    for (var i=0;i<outer.length;i++){
-      var row=outer[i];
-      if(row && row[0]==='wrb.fr' && row[1]==='WqWDPb' && typeof row[2]==='string'){
-        var inner=JSON.parse(row[2]);
-        return {img:findImg(inner), struct:summ(inner,0)};
+    t.replace(/^\)\]\}'\s*/,'').split('\n').forEach(function(ln){
+      if(ln.charAt(0)!=='[') return;
+      var outer=JSON.parse(ln);
+      for (var i=0;i<outer.length;i++){
+        var row=outer[i];
+        if(row && row[0]==='wrb.fr' && typeof row[2]==='string'){
+          var inner=JSON.parse(row[2]);
+          rpcStructs[row[1]]=summ(inner,0);
+          var img=findImg(inner);
+          if(img){ rpcImgs.push(img); found++; }
+          if(img || row[1]==='WqWDPb') rpcSeen=true;
+        }
       }
-    }
-  } catch(e){ log('rpc parse failed: '+e); }
-  var m=/(\/9j\/[A-Za-z0-9+\/\\=]{1000,})/.exec(t);
-  if(m) return {img:'data:image/jpeg;base64,'+m[1].replace(/\\/g,''), struct:'(found by pattern)'};
-  return null;
+    });
+  } catch(e){
+    log('rpc '+id+' parse failed: '+e);
+    var m=/(\/9j\/[A-Za-z0-9+\/\\=]{1000,})/.exec(t);
+    if(m){ rpcImgs.push('data:image/jpeg;base64,'+m[1].replace(/\\/g,'')); rpcSeen=true; found++; }
+  }
+  log('rpc '+id+' answered, '+found+' picture(s), '+rpcImgs.length+' in all');
 }
-function gotRpc(t){
-  rpcSeen=true;
-  var r=parseRpc(t);
-  if(r){ rpcImg=r.img; rpcStruct=r.struct; log('rpc WqWDPb parsed, image '+(r.img?r.img.length:'none')); }
-  else log('rpc WqWDPb could not be parsed');
+function loadImg(u){ return new Promise(function(res,rej){ var im=new Image(); im.onload=function(){res(im);}; im.onerror=function(){ rej('cannot decode'); }; im.src=u; }); }
+async function pixels(u){
+  var im=await loadImg(u), c=document.createElement('canvas'); c.width=48; c.height=48;
+  var x=c.getContext('2d'); x.drawImage(im,0,0,48,48);
+  return {d:x.getImageData(0,0,48,48).data, w:im.naturalWidth, h:im.naturalHeight};
+}
+/* How different two pictures look (0 = the same, 255 = opposite), on a 48x48 copy of each. */
+async function compare(a,b){
+  try {
+    var A=await pixels(a), Bp=await pixels(b), sum=0;
+    for (var i=0;i<A.d.length;i++){ if(i%4!==3) sum+=Math.abs(A.d[i]-Bp.d[i]); }
+    return {diff:sum/(A.d.length*0.75), dims:A.w+'x'+A.h+' vs '+Bp.w+'x'+Bp.h};
+  } catch(e){ return {diff:-1, dims:'compare failed: '+e}; }
 }
 function dumpText(reason, withHtml){
-  var s='REASON: '+reason+'\n\nURL: '+location.href+'\n\nNETLOG ('+net.length+'):\n'+JSON.stringify(net,null,1)+'\n\nIMAGES RECEIVED FROM NETWORK: '+netImgs.length+'\nPICTURES IN PAGE: '+cands().map(function(e){ return e.tagName+' '+size(e)+' '+String(e.currentSrc||e.src||'').slice(0,80); }).join(' ; ')+'\n\nRPC WqWDPb: seen='+rpcSeen+' image='+(rpcImg?rpcImg.length:'none')+'\nRPC STRUCTURE: '+JSON.stringify(rpcStruct)+'\n\nBUTTONS: '+buttons().map(function(b){return b.label;}).join(' | ');
+  var s='REASON: '+reason+'\n\nURL: '+location.href+'\n\nNETLOG ('+net.length+'):\n'+JSON.stringify(net,null,1)+'\n\nRPC STRUCTURES: '+JSON.stringify(rpcStructs)+'\nPICTURES FROM RPC ANSWERS: '+rpcImgs.length+'\nEVALUATED PICTURES (difference to the uploaded photo, 0 = same): '+JSON.stringify(evalList)+'\nPICTURES IN PAGE: '+cands().map(function(e){ return e.tagName+' '+size(e)+' '+String(e.currentSrc||e.src||'').slice(0,80); }).join(' ; ')+'\nIMG ELEMENTS: '+Array.prototype.map.call(document.querySelectorAll('img'),function(e){ var s=e.currentSrc||e.src||''; if(s.indexOf('gstatic')>=0) return null; var cs=getComputedStyle(e); return (e.className||'')+' loading='+e.loading+' complete='+e.complete+' '+e.naturalWidth+'x'+e.naturalHeight+' display='+cs.display+' vis='+cs.visibility+' '+s.slice(0,50); }).filter(Boolean).join(' ; ')+'\n\nBUTTONS: '+buttons().map(function(b){return b.label;}).join(' | ');
   if(withHtml){
     var html=document.documentElement.outerHTML.replace(/<script[\s\S]*?<\/script>/g,'').replace(/<style[\s\S]*?<\/style>/g,'').replace(/<svg[\s\S]*?<\/svg>/g,'<svg/>');
     s+='\n\nRESOURCES LOADED BY THE PAGE (all kinds, incl. frames): '+performance.getEntriesByType('resource').slice(-250).map(function(r){ return r.initiatorType+' '+Math.round(r.transferSize||r.encodedBodySize||0)+' '+String(r.name).slice(0,160); }).join('\n')+'\n\nFRAMES: '+Array.prototype.map.call(document.querySelectorAll('iframe,form'),function(f){ return f.tagName+' '+String(f.src||f.action||'').slice(0,160); }).join(' ; ')+'\n\nHTML:\n'+html.slice(0,2500000);
@@ -309,13 +326,15 @@ try {
     var url=(typeof input==='string')?input:((input&&input.url)||'');
     var rec={t:Date.now(), kind:'fetch', method:(init&&init.method)||(input&&input.method)||'GET', url:String(url).slice(0,300)};
     var own=String(url).indexOf('__ct_image')>=0;
+    var body=init&&init.body;
+    if(typeof body==='string') rec.req=collapse(body); else if(body && typeof body==='object' && body.constructor && body.constructor.name==='URLSearchParams') rec.req=collapse(body.toString());
     if(!own){ net.push(rec); if(injectedAt && !noisy(rec.url)) reacted++; }
     return of.apply(this, arguments).then(function(resp){
       try {
         var ct=resp.headers.get('content-type')||''; rec.status=resp.status; rec.ct=ct.slice(0,60);
         if(!own){
           if(ct.indexOf('image/')===0){ resp.clone().blob().then(toUrl).then(function(u){ netImgs.push(u); rec.img=true; }).catch(function(){}); }
-          else if(/json|text|protobuf|x-www/.test(ct)){ resp.clone().text().then(function(t){ rec.len=t.length; rec.head=t.slice(0,300); if(rec.url.indexOf('rpcids=WqWDPb')>=0) gotRpc(t); }).catch(function(){}); }
+          else if(/json|text|protobuf|x-www/.test(ct)){ resp.clone().text().then(function(t){ rec.len=t.length; rec.head=t.slice(0,300); if(rec.url.indexOf('batchexecute')>=0) gotRpc(rec.url,t); }).catch(function(){}); }
         }
       } catch(e){}
       return resp;
@@ -329,6 +348,7 @@ try {
     var rec=this.__ct, self=this;
     if(rec){
       rec.t=Date.now(); rec.body=(typeof body==='string')?body.length:((body&&body.size)||0);
+      if(typeof body==='string') rec.req=collapse(body);
       net.push(rec); if(injectedAt && !noisy(rec.url)) reacted++;
       this.addEventListener('loadend', function(){
         try {
@@ -338,7 +358,7 @@ try {
             if(b instanceof Blob) toUrl(b).then(function(u){ netImgs.push(u); rec.img=true; });
             else if(b instanceof ArrayBuffer) toUrl(new Blob([b],{type:ct})).then(function(u){ netImgs.push(u); rec.img=true; });
           } else if(/json|text|protobuf|x-www/.test(ct) && (self.responseType===''||self.responseType==='text')){
-            var t=self.responseText||''; rec.len=t.length; rec.head=t.slice(0,300); if(rec.url.indexOf('rpcids=WqWDPb')>=0) gotRpc(t);
+            var t=self.responseText||''; rec.len=t.length; rec.head=t.slice(0,300); if(rec.url.indexOf('batchexecute')>=0) gotRpc(rec.url,t);
           }
         } catch(e){}
       });
@@ -356,6 +376,11 @@ try {
   try {
     for (var w=0; w<50 && document.readyState!=='complete'; w++) await sleep(200);
     await sleep(2500); // let the page's own script start listening
+    log('page at '+location.search);
+    if(!/op=images/.test(location.search)){
+      var tab=buttons().filter(function(b){ return /^image translation/i.test(b.label); })[0];
+      if(tab){ tab.el.click(); log('opened the image translation tab'); await sleep(1500); }
+    }
     var inp=null;
     for (var k=0;k<40 && !inp;k++){
       var ins=document.querySelectorAll('input[type=file]');
@@ -363,7 +388,7 @@ try {
       if(!inp) await sleep(500);
     }
     if(!inp){ dump('no image upload field'); B.fail('no image upload field'); return; }
-    var base=new Set(cands()), baseLabels=labelSet();
+    var base=new Set(cands());
     var blob=await (await fetch('/__ct_image')).blob();
     var orig=await toUrl(blob);
     var ext=blob.type==='image/png'?'png':(blob.type==='image/webp'?'webp':'jpg');
@@ -382,47 +407,57 @@ try {
       }
       log('photo handed over ('+kind+')');
     }
+    /* All pictures the page has produced so far, each compared with the uploaded photo. */
+    var cache=new Map();
+    async function evaluate(){
+      var list=[];
+      rpcImgs.forEach(function(u,i){ list.push({k:'rpc'+i,u:u}); });
+      netImgs.forEach(function(u,i){ list.push({k:'net'+i,u:u}); });
+      var fresh=cands().filter(function(e){ return !base.has(e); });
+      for (var i=0;i<fresh.length;i++){
+        var e=fresh[i];
+        if(!cache.has(e)){ try { cache.set(e, await dataUrl(e)); } catch(x){ cache.set(e,null); } }
+        if(cache.get(e)) list.push({k:'dom'+i,u:cache.get(e)});
+      }
+      for (var j=0;j<list.length;j++){
+        var key=list[j].u.length+':'+list[j].u.slice(-48);
+        if(!evalMap[key]){
+          var r=await compare(orig, list[j].u);
+          evalMap[key]={k:list[j].k,u:list[j].u,diff:r.diff,dims:r.dims};
+          evalList.push({k:list[j].k,len:list[j].u.length,diff:Math.round(r.diff*100)/100,dims:r.dims});
+        }
+      }
+      var best=null;
+      Object.keys(evalMap).forEach(function(k){ var c=evalMap[k]; if(!best || c.diff>=best.diff) best=c; });
+      return best;
+    }
+    async function finish(best, why){
+      await sleep(1200); // let the page show its result buttons
+      var text='';
+      var cb=buttons().filter(function(b){ return /^copy text/i.test(b.label); })[0];
+      if(cb){ try{ cb.el.click(); await sleep(700); text=copied; }catch(x){ log('copy failed: '+x); } } else log('no copy button');
+      var note='';
+      if(why || !text) note=dumpText(why||'picture found, but no text', false);
+      B.result(best.u, text||'', note);
+    }
     var plan=[['change',0],['drop',9000],['change',20000],['drop',30000],['change',42000]];
-    var t0=Date.now(), stable=0, last='', cache=new Map(), step=0;
+    var t0=Date.now(), step=0, firstRpc=0;
     while (Date.now()-t0<60000){
       while (step<plan.length && Date.now()-t0>=plan[step][1]){
         if(step===0 || reacted===0) give(plan[step][0]);
         step++;
       }
       await sleep(700);
-      if (rpcSeen && Date.now()-t0>1500){
-        if(!rpcImg){ dump('the image call answered without a picture'); B.fail('no picture in the answer'); return; }
-        await sleep(1500); // let the page show its result buttons
-        var text2='';
-        var cb2=buttons().filter(function(b){ return /^copy text/i.test(b.label); })[0];
-        if(cb2){ try{ cb2.el.click(); await sleep(700); text2=copied; }catch(x){ log('copy failed: '+x); } }
-        else log('no copy button');
-        var note='';
-        if(!text2){ log('no text from the copy button'); note=dumpText('picture found, but no text', false); }
-        B.result(rpcImg, text2||'', note);
-        return;
-      }
-      var fresh=cands().filter(function(e){ return !base.has(e); });
-      var results=[];
-      for (var i=0;i<fresh.length;i++){
-        var e=fresh[i];
-        if(!cache.has(e)){ try { cache.set(e, await dataUrl(e)); } catch(x){ cache.set(e, null); log('cannot read a picture: '+x); } }
-        var u=cache.get(e);
-        if(u && u!==orig) results.push(u);
-      }
-      var net2=netImgs.filter(function(u){ return u!==orig; });
-      var pick=net2.length?net2[net2.length-1]:(results.length?results[results.length-1]:null);
-      var key=net2.length+':'+results.length+':'+(pick?pick.length:0);
-      stable=(key===last && pick)?stable+1:0; last=key;
-      var newBtns=buttons().filter(function(b){ return !baseLabels[b.label]; });
-      var hasNew=newBtns.some(function(b){ return /download|copy|share/i.test(b.label); });
-      if (pick && ((hasNew && stable>=2) || stable>=(net2.length?3:15))){
-        var text='';
-        var cb=newBtns.filter(function(b){ return /copy/i.test(b.label); })[0];
-        if(cb){ try{ cb.el.click(); await sleep(500); text=copied; }catch(x){ log('copy failed: '+x); } }
-        else log('no copy button; new buttons: '+newBtns.map(function(b){return b.label;}).join('|'));
-        B.result(pick, text||'', '');
-        return;
+      // pictures marked lazy are never loaded by a page that is not on screen: load them
+      Array.prototype.forEach.call(document.querySelectorAll('img[loading=lazy]'),function(i){ i.loading='eager'; });
+      if(rpcSeen && !firstRpc) firstRpc=Date.now();
+      var best=await evaluate();
+      if(best){
+        if(best.diff<0){ await finish(best,'could not compare the picture with the photo'); return; }
+        if(best.diff>=1.5){ await finish(best,''); return; }
+        if(firstRpc && Date.now()-firstRpc>15000){ await finish(best,'the picture looks unchanged (difference '+best.diff.toFixed(2)+')'); return; }
+      } else if(firstRpc && Date.now()-firstRpc>8000){
+        dump('the page answered without a picture'); B.fail('no picture in the answer'); return;
       }
     }
     dump('timeout'); B.fail('timeout');
