@@ -13,11 +13,13 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
+import android.webkit.CookieManager
 import android.webkit.JavascriptInterface
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
+import android.webkit.WebStorage
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.annotation.RequiresApi
@@ -56,7 +58,54 @@ class GoogleImageTranslator(private val appContext: Context) {
      */
     suspend fun translate(uri: Uri, src: String, trg: String, hl: String, host: ViewGroup? = null): ImageTranslation {
         val (bytes, mime) = withContext(Dispatchers.IO) { readImage(uri) }
-        return withContext(Dispatchers.Main) { runPage(bytes, mime, src, trg, hl, host) }
+        return withContext(Dispatchers.Main) {
+            // Every run starts from a clean page state (see [resetWebState]). The first picture of a session worked and
+            // the next ones came back unchanged, so a run that ends that way is repeated once at once with a deeper
+            // reset (Google's own cookies too), which is the same as closing the app by hand.
+            resetWebState(deep = false)
+            try {
+                runPage(bytes, mime, src, trg, hl, host)
+            } catch (e: ImageFailure) {
+                val m = e.message.orEmpty()
+                if (!m.startsWith("unchanged") && !m.startsWith("no picture")) throw e
+                resetWebState(deep = true)
+                try {
+                    runPage(bytes, mime, src, trg, hl, host)
+                } catch (e2: ImageFailure) {
+                    throw ImageFailure(e2.message.orEmpty(), "first try: $m\n\n${e2.diagnostic.orEmpty()}")
+                }
+            }
+        }
+    }
+
+    /**
+     * The hidden page is a real Google page: it keeps things between visits (storage, cache, cookies) and a second
+     * picture in the same app run behaved differently from the first. Before a run the page's storage and the
+     * WebView cache are emptied; with [deep] Google's cookies are removed as well, except the consent ones, so the
+     * user is not asked for consent again.
+     */
+    private fun resetWebState(deep: Boolean) {
+        try {
+            WebStorage.getInstance().deleteAllData()
+        } catch (e: Exception) {
+        }
+        if (deep) {
+            try {
+                val cm = CookieManager.getInstance()
+                val keep = setOf("SOCS", "CONSENT")
+                for (url in listOf("https://translate.google.com", "https://www.google.com")) {
+                    val names = cm.getCookie(url).orEmpty().split(';').map { it.substringBefore('=').trim() }
+                        .filter { it.isNotEmpty() && it !in keep }
+                    for (n in names) {
+                        for (d in listOf("", "; Domain=.google.com", "; Domain=translate.google.com", "; Domain=.translate.google.com")) {
+                            cm.setCookie(url, "$n=; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT; Path=/$d")
+                        }
+                    }
+                }
+                cm.flush()
+            } catch (e: Exception) {
+            }
+        }
     }
 
     /** A WebView that shows nothing to the user and takes no touches. */
@@ -78,7 +127,7 @@ class GoogleImageTranslator(private val appContext: Context) {
             wv.settings.javaScriptEnabled = true
             wv.settings.domStorageEnabled = true
             wv.settings.allowFileAccess = false
-            wv.settings.cacheMode = WebSettings.LOAD_DEFAULT
+            wv.settings.cacheMode = WebSettings.LOAD_NO_CACHE
             wv.settings.userAgentString = REVERSO_UA // the same agent as the other Google requests and the verify dialog
             wv.isFocusable = false
             wv.isFocusableInTouchMode = false
@@ -159,6 +208,8 @@ class GoogleImageTranslator(private val appContext: Context) {
             throw ImageFailure("timeout", "driver started=$started, last url=$lastUrl, bridge log:\n${bridge.logText()}")
         } finally {
             wv.stopLoading()
+            wv.clearCache(true)
+            wv.clearHistory()
             wv.removeJavascriptInterface("CTBridge")
             host?.removeView(wv)
             wv.destroy()
@@ -180,7 +231,13 @@ class GoogleImageTranslator(private val appContext: Context) {
 
         @JavascriptInterface
         fun dump(text: String) {
-            diagnostic = text + "\n\nBRIDGE LOG:\n" + lines
+            val cookieNames = try {
+                CookieManager.getInstance().getCookie("https://translate.google.com").orEmpty()
+                    .split(';').joinToString(", ") { it.substringBefore('=').trim() }
+            } catch (e: Exception) {
+                "?"
+            }
+            diagnostic = text + "\n\nCOOKIE NAMES: " + cookieNames + "\n\nBRIDGE LOG:\n" + lines
         }
 
         @JavascriptInterface
