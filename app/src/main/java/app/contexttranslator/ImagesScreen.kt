@@ -1,5 +1,3 @@
-@file:OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
-
 package app.contexttranslator
 
 import android.app.Activity
@@ -11,9 +9,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -25,6 +21,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -56,12 +53,13 @@ import androidx.compose.ui.unit.dp
 /**
  * The Images tab, like Google's image translation but in the app's own screen: the two language buttons of the
  * Translation tab, a button that opens Android's photo picker, and under it the translated picture with a download
- * button (saves in Download/); under it a second card with the text Google found in it (speaker and copy, like the
+ * button (saves in Download/) and a copy button (all text); under it a second card with the text Google found in it (speaker and copy, like the
  * Translation tab). The work is done by [GoogleImageTranslator] (a hidden Google page); changing a language translates the same picture again.
  */
 @Composable
 fun ImagesContent(vm: MainViewModel) {
     val ctx = LocalContext.current
+    val copy = rememberCopier()
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) vm.translateImage(uri)
     }
@@ -163,6 +161,10 @@ fun ImagesContent(vm: MainViewModel) {
                             }) {
                                 Icon(painterResource(R.drawable.ic_download), stringResource(R.string.download_image))
                             }
+                            val text = img.text
+                            IconButton(onClick = { if (text != null) copy(text) }, enabled = text != null) {
+                                Icon(painterResource(R.drawable.ic_copy), stringResource(R.string.copy_text))
+                            }
                         }
                         if (img.text == null && vm.imageDiagnostic != null) {
                             OutlinedButton(onClick = { saveDiagnostic.launch("translate-images-diagnostic.txt") }) {
@@ -211,7 +213,7 @@ fun ImagesContent(vm: MainViewModel) {
     }
 }
 
-/** The translated text of the picture: target language name, the text (long press copies), speaker and copy buttons. */
+/** The translated text of the picture: target language name, the text (selectable), speaker and copy buttons. */
 @Composable
 private fun ImageTextCard(vm: MainViewModel, text: String) {
     val copy = rememberCopier()
@@ -225,7 +227,8 @@ private fun ImageTextCard(vm: MainViewModel, text: String) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Spacer(Modifier.height(4.dp))
-            Box(Modifier.combinedClickable(onClick = {}, onLongClick = { copy(text) })) {
+            // Long press selects words (the system selection handles); the copy button copies everything.
+            SelectionContainer {
                 Text(text, style = MaterialTheme.typography.titleLarge)
             }
             Spacer(Modifier.height(4.dp))

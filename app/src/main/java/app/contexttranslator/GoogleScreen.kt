@@ -19,6 +19,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
@@ -224,8 +225,8 @@ private fun GoogleResultCard(vm: MainViewModel, text: String) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Spacer(Modifier.height(4.dp))
-            // Tap = nothing, long press = copy the translation (like the other tabs).
-            Box(Modifier.combinedClickable(onClick = {}, onLongClick = { copy(text) })) {
+            // Long press selects words (the system selection handles); the copy button copies everything.
+            SelectionContainer {
                 Text(text, style = MaterialTheme.typography.titleLarge)
             }
             // Google's transcription of the translation (only for languages not written in Latin letters).
