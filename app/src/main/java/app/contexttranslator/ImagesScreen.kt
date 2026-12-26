@@ -1,121 +1,172 @@
 package app.contexttranslator
 
-import android.annotation.SuppressLint
-import android.content.Intent
-import android.net.Uri
-import android.webkit.CookieManager
-import android.webkit.ValueCallback
-import android.webkit.WebChromeClient
-import android.webkit.WebResourceRequest
-import android.webkit.WebView
-import android.webkit.WebViewClient
-import androidx.activity.compose.BackHandler
+import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 
 /**
- * The Images tab: Google Translate's own image-translation page (`?op=images`) in a WebView, so the photo is sent to
- * Google exactly as on the site. The page's "Browse your files" button opens the system picker through
- * [WebChromeClient.onShowFileChooser]. The page starts with the languages of the Translation tab. Links that leave
- * Google open in the browser. The page is loaded again each time the tab is opened.
+ * The Images tab, like Google's image translation but in the app's own screen: the two language buttons of the
+ * Translation tab, a button that opens Android's photo picker, and under it the translated picture with a download
+ * button (saves in Download/) and a copy button for the text Google found in it. The work is done by
+ * [GoogleImageTranslator] (a hidden Google page); changing a language translates the same picture again.
  */
-@SuppressLint("SetJavaScriptEnabled")
 @Composable
 fun ImagesContent(vm: MainViewModel) {
     val ctx = LocalContext.current
-    // The callback of the file chooser the page asked for; it must be answered exactly once.
-    val chooser = remember { arrayOfNulls<ValueCallback<Array<Uri>>>(1) }
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
-        chooser[0]?.onReceiveValue(if (uri != null) arrayOf(uri) else null)
-        chooser[0] = null
+    val copy = rememberCopier()
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) vm.translateImage(uri)
     }
-    var loadPercent by remember { mutableIntStateOf(0) }
-    var pageCanGoBack by remember { mutableStateOf(false) }
-    var pageView by remember { mutableStateOf<WebView?>(null) }
-    // Back goes back inside the page first (for example from the translated image to the picker).
-    BackHandler(enabled = pageCanGoBack) { pageView?.goBack() }
-
-    val startUrl = remember {
-        "https://translate.google.com/?sl=${Uri.encode(vm.googleSrcCode)}&tl=${Uri.encode(vm.googleTrgCode)}" +
-            "&hl=${Uri.encode(ctx.uiCode())}&op=images"
+    // Android 9 and older cannot write to Download/ without a permission: the system "save as" screen is used there.
+    val saveAs = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("image/*")) { uri ->
+        val img = vm.imageResult
+        if (uri != null && img != null) {
+            val ok = try {
+                ctx.contentResolver.openOutputStream(uri)?.use { it.write(img.bytes) } != null
+            } catch (e: Exception) {
+                false
+            }
+            if (ok) CopyNotice.show(R.string.image_saved)
+        }
     }
+    var verifyOpen by remember { mutableStateOf(false) }
+    LaunchedEffect(vm.googleSrcCode, vm.googleTrgCode) { vm.retranslateImageIfLanguagesChanged() }
 
-    Box(Modifier.fillMaxSize()) {
-        AndroidView(
-            modifier = Modifier.fillMaxSize(),
-            factory = { c ->
-                WebView(c).apply {
-                    settings.javaScriptEnabled = true
-                    settings.domStorageEnabled = true
-                    settings.allowFileAccess = false
-                    CookieManager.getInstance().setAcceptCookie(true)
-                    webViewClient = object : WebViewClient() {
-                        override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
-                            val u = request.url
-                            val web = u.scheme == "http" || u.scheme == "https"
-                            val host = u.host.orEmpty()
-                            if (!web || host.contains("google.") || host.endsWith("gstatic.com")) return false
-                            try {
-                                c.startActivity(Intent(Intent.ACTION_VIEW, u).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                            } catch (e: Exception) {
-                                // no browser: the link does nothing
-                            }
-                            return true
-                        }
-
-                        override fun doUpdateVisitedHistory(view: WebView, url: String?, isReload: Boolean) {
-                            pageCanGoBack = view.canGoBack()
-                        }
-                    }
-                    webChromeClient = object : WebChromeClient() {
-                        override fun onProgressChanged(view: WebView, newProgress: Int) {
-                            loadPercent = newProgress
-                        }
-
-                        override fun onShowFileChooser(
-                            webView: WebView?,
-                            filePathCallback: ValueCallback<Array<Uri>>,
-                            fileChooserParams: FileChooserParams?,
-                        ): Boolean {
-                            chooser[0]?.onReceiveValue(null) // an older request is cancelled
-                            chooser[0] = filePathCallback
-                            return try {
-                                picker.launch("image/*")
-                                true
-                            } catch (e: Exception) {
-                                chooser[0] = null
-                                filePathCallback.onReceiveValue(null)
-                                false
-                            }
-                        }
-                    }
-                    loadUrl(startUrl)
-                    pageView = this
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp)) {
+        Surface(
+            shape = RoundedCornerShape(28.dp),
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Row(Modifier.padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                WikiLangButton(vm.googleSrc, GOOGLE_SRC_LANGS, null, { vm.updateGoogleSrc(it) }, Modifier.weight(1f))
+                IconButton(onClick = vm::swapGoogle, enabled = vm.canSwapGoogle, modifier = Modifier.size(48.dp)) {
+                    Icon(painterResource(R.drawable.ic_swap), stringResource(R.string.swap_languages))
                 }
-            },
-            onRelease = { wv ->
-                chooser[0]?.onReceiveValue(null)
-                chooser[0] = null
-                wv.stopLoading()
-                wv.destroy()
-            },
-        )
-        if (loadPercent in 1..99) {
-            LinearProgressIndicator(Modifier.fillMaxWidth().align(Alignment.TopCenter))
+                WikiLangButton(vm.googleTrg, GOOGLE_LANGS, vm.googleSrc, { vm.updateGoogleTrg(it) }, Modifier.weight(1f))
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+        FilledTonalButton(
+            onClick = { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+            modifier = Modifier.fillMaxWidth().height(56.dp),
+        ) {
+            Icon(painterResource(R.drawable.ic_image), contentDescription = null, modifier = Modifier.size(20.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(stringResource(R.string.choose_image))
+        }
+        Spacer(Modifier.height(16.dp))
+
+        val img = vm.imageResult
+        when {
+            vm.imageLoading -> {
+                LinearProgressIndicator(Modifier.fillMaxWidth())
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    stringResource(R.string.image_translating),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            img != null -> {
+                val bitmap = remember(img) { decodeForScreen(img.bytes) }
+                Surface(
+                    shape = RoundedCornerShape(24.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(Modifier.padding(12.dp)) {
+                        if (bitmap != null) {
+                            Image(
+                                bitmap = bitmap.asImageBitmap(),
+                                contentDescription = null,
+                                contentScale = ContentScale.FillWidth,
+                                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)),
+                            )
+                        }
+                        Row(
+                            Modifier.fillMaxWidth().padding(top = 4.dp),
+                            horizontalArrangement = Arrangement.End,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            IconButton(onClick = {
+                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                                    if (saveToDownloads(ctx, img)) CopyNotice.show(R.string.saved_to_downloads)
+                                } else {
+                                    saveAs.launch(img.fileName())
+                                }
+                            }) {
+                                Icon(painterResource(R.drawable.ic_download), stringResource(R.string.download_image))
+                            }
+                            val text = img.text
+                            IconButton(onClick = { if (text != null) copy(text) }, enabled = text != null) {
+                                Icon(painterResource(R.drawable.ic_copy), stringResource(R.string.copy_text))
+                            }
+                        }
+                    }
+                }
+            }
+            vm.imageFailed -> {
+                Text(
+                    stringResource(R.string.image_failed),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.error,
+                )
+                val verifyUrl = vm.imageVerifyUrl
+                if (verifyUrl != null) {
+                    Spacer(Modifier.height(8.dp))
+                    Button(onClick = { verifyOpen = true }) { Text(stringResource(R.string.verify_button)) }
+                    if (verifyOpen) {
+                        VerifyDialog(verifyUrl) {
+                            verifyOpen = false
+                            vm.retryImage()
+                        }
+                    }
+                }
+            }
+            else -> Text(
+                stringResource(R.string.image_hint),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }

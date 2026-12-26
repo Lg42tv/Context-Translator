@@ -167,5 +167,12 @@
     <string name="char_count">%1$d / %2$d</string>
     <string name="copy_text">Копировать</string>
     <string name="tab_images">Изображения</string>
+    <string name="choose_image">Выбрать изображение</string>
+    <string name="image_hint">Выберите фото с текстом для перевода</string>
+    <string name="image_translating">Перевод изображения…</string>
+    <string name="image_failed">Google не вернул переведённое изображение. Попробуйте другое изображение или повторите попытку.</string>
+    <string name="download_image">Скачать изображение</string>
+    <string name="saved_to_downloads">Сохранено в «Загрузки»</string>
+    <string name="image_saved">Изображение сохранено</string>
     <string name="credit_google">Переводы на вкладке «Перевод». Содержимое принадлежит Google LLC. Google и Google Translate — товарные знаки Google LLC.</string>
 </resources>

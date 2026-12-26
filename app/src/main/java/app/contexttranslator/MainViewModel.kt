@@ -1,5 +1,7 @@
 package app.contexttranslator
 
+import kotlinx.coroutines.isActive
+import android.net.Uri
 import android.app.Application
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
@@ -992,7 +994,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         get() = when (mode) {
             MODE_WIKI -> wikiResult != null || wikiCandidates != null || wikiError != null
             MODE_GOOGLE -> googleResult != null || googleError != null
-            MODE_IMAGES -> false
+            MODE_IMAGES -> imageUri != null
             else -> result != null || error != null
         }
 
@@ -1001,7 +1003,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         when (mode) {
             MODE_WIKI -> wikiClear()
             MODE_GOOGLE -> googleClear()
-            MODE_IMAGES -> {}
+            MODE_IMAGES -> clearImage()
             else -> clear()
         }
     }
@@ -1263,6 +1265,73 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val a = accent ?: englishAccent
         speakJob?.cancel()
         speakJob = viewModelScope.launch { speaker.speak(text, lang, onlineVoice, a) }
+    }
+
+    // ---------- Images tab ----------
+
+    /** The picked image (kept so the languages can be changed and the image translated again). */
+    var imageUri by mutableStateOf<Uri?>(null)
+        private set
+    var imageResult by mutableStateOf<ImageTranslation?>(null)
+        private set
+    var imageLoading by mutableStateOf(false)
+        private set
+    var imageFailed by mutableStateOf(false)
+        private set
+
+    /** Set with [imageFailed] when Google asked for its consent page: the page to open in the verify dialog. */
+    var imageVerifyUrl by mutableStateOf<String?>(null)
+        private set
+    private var imageJob: Job? = null
+    private var imageUsedSrc = ""
+    private var imageUsedTrg = ""
+
+    /** Sends [uri] to Google (see [GoogleImageTranslator]) with the languages of the Translation tab. */
+    fun translateImage(uri: Uri) {
+        imageJob?.cancel()
+        imageUri = uri
+        imageResult = null
+        imageFailed = false
+        imageVerifyUrl = null
+        imageLoading = true
+        val s = googleSrcCode
+        val t = googleTrgCode
+        imageUsedSrc = s
+        imageUsedTrg = t
+        val app = getApplication<Application>()
+        imageJob = viewModelScope.launch {
+            try {
+                imageResult = GoogleImageTranslator(app).translate(uri, s, t, app.uiCode())
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                SiteCheck.log(GoogleTranslate.SITE, "image failed: ${e.message}", "")
+                imageFailed = true
+                imageVerifyUrl = (e as? ChallengeException)?.url
+            } finally {
+                if (isActive) imageLoading = false // a cancelled job leaves the flag to the job that replaced it
+            }
+        }
+    }
+
+    /** Called when the languages may have changed: the image on screen is translated again. */
+    fun retranslateImageIfLanguagesChanged() {
+        val u = imageUri ?: return
+        if (imageUsedSrc == googleSrcCode && imageUsedTrg == googleTrgCode) return
+        translateImage(u)
+    }
+
+    fun retryImage() {
+        imageUri?.let { translateImage(it) }
+    }
+
+    fun clearImage() {
+        imageJob?.cancel()
+        imageUri = null
+        imageResult = null
+        imageLoading = false
+        imageFailed = false
+        imageVerifyUrl = null
     }
 
     /** Plays Google's voice for [text] in the Google language [code] (never [GOOGLE_AUTO]). */

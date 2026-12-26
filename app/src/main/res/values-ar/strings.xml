@@ -167,5 +167,12 @@
     <string name="char_count">%1$d / %2$d</string>
     <string name="copy_text">نسخ</string>
     <string name="tab_images">الصور</string>
+    <string name="choose_image">اختيار صورة</string>
+    <string name="image_hint">اختر صورة تحتوي على نص لترجمتها</string>
+    <string name="image_translating">جارٍ ترجمة الصورة…</string>
+    <string name="image_failed">لم تُرجع Google صورة مترجمة. جرّب صورة أخرى أو أعد المحاولة.</string>
+    <string name="download_image">تنزيل الصورة</string>
+    <string name="saved_to_downloads">تم الحفظ في التنزيلات</string>
+    <string name="image_saved">تم حفظ الصورة</string>
     <string name="credit_google">الترجمات في تبويب الترجمة. المحتوى ملك لشركة Google LLC. Google وGoogle Translate علامتان تجاريتان لشركة Google LLC.</string>
 </resources>

@@ -170,5 +170,12 @@
     <string name="char_count">%1$d / %2$d</string>
     <string name="copy_text">Copy</string>
     <string name="tab_images">Images</string>
+    <string name="choose_image">Choose image</string>
+    <string name="image_hint">Pick a photo with text to translate</string>
+    <string name="image_translating">Translating the image…</string>
+    <string name="image_failed">Google did not return a translated image. Try another image or try again.</string>
+    <string name="download_image">Download image</string>
+    <string name="saved_to_downloads">Saved to Downloads</string>
+    <string name="image_saved">Image saved</string>
     <string name="credit_google">Translations in the Translation tab. Content belongs to Google LLC. Google and Google Translate are trademarks of Google LLC.</string>
 </resources>

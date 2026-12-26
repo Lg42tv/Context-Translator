@@ -1,5 +1,6 @@
 package app.contexttranslator
 
+import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -36,7 +37,12 @@ object CopyNotice {
     var count by mutableIntStateOf(0)
         private set
 
-    fun show() {
+    /** The text of the message that is showing (or showed last). */
+    var messageRes by mutableIntStateOf(R.string.copied)
+        private set
+
+    fun show(@StringRes message: Int = R.string.copied) {
+        messageRes = message
         count++
     }
 }
@@ -75,7 +81,7 @@ fun CopyNoticeHost(bottomPadding: Dp = 96.dp) {
                 shadowElevation = 6.dp,
             ) {
                 Text(
-                    stringResource(R.string.copied),
+                    stringResource(CopyNotice.messageRes),
                     modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
                     style = MaterialTheme.typography.bodyMedium,
                 )

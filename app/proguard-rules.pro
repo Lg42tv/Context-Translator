@@ -7,3 +7,8 @@
 -dontwarn org.jspecify.annotations.**
 -dontwarn com.google.errorprone.annotations.**
 -dontwarn com.google.re2j.**
+
+# The hidden Google page calls these (GoogleImage.kt); R8 must not rename or remove them.
+-keepclassmembers class app.contexttranslator.GoogleImageTranslator$Bridge {
+    @android.webkit.JavascriptInterface <methods>;
+}

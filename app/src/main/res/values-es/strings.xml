@@ -167,5 +167,12 @@
     <string name="char_count">%1$d / %2$d</string>
     <string name="copy_text">Copiar</string>
     <string name="tab_images">Imágenes</string>
+    <string name="choose_image">Elegir imagen</string>
+    <string name="image_hint">Elige una foto con texto para traducir</string>
+    <string name="image_translating">Traduciendo la imagen…</string>
+    <string name="image_failed">Google no devolvió una imagen traducida. Prueba con otra imagen o inténtalo de nuevo.</string>
+    <string name="download_image">Descargar imagen</string>
+    <string name="saved_to_downloads">Guardado en Descargas</string>
+    <string name="image_saved">Imagen guardada</string>
     <string name="credit_google">Traducciones de la pestaña Traducción. El contenido pertenece a Google LLC. Google y Google Translate son marcas de Google LLC.</string>
 </resources>

@@ -167,5 +167,12 @@
     <string name="char_count">%1$d / %2$d</string>
     <string name="copy_text">Kopieren</string>
     <string name="tab_images">Bilder</string>
+    <string name="choose_image">Bild auswählen</string>
+    <string name="image_hint">Wähle ein Foto mit Text zum Übersetzen</string>
+    <string name="image_translating">Bild wird übersetzt…</string>
+    <string name="image_failed">Google hat kein übersetztes Bild geliefert. Versuche ein anderes Bild oder es später noch einmal.</string>
+    <string name="download_image">Bild herunterladen</string>
+    <string name="saved_to_downloads">In Downloads gespeichert</string>
+    <string name="image_saved">Bild gespeichert</string>
     <string name="credit_google">Übersetzungen im Tab Übersetzung. Der Inhalt gehört Google LLC. Google und Google Translate sind Marken von Google LLC.</string>
 </resources>
