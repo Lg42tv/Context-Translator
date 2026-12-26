@@ -29,8 +29,10 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.FormBody
+import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.ByteArrayInputStream
@@ -38,6 +40,7 @@ import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.text.SimpleDateFormat
 import java.util.Date
+import java.net.URLEncoder
 import java.util.Locale
 import java.util.concurrent.TimeUnit
 
@@ -68,8 +71,6 @@ class GoogleImageTranslator(private val appContext: Context) {
         val log = StringBuilder()
         val echo = BooleanArray(1)
         direct(bytes, mime, src, trg, hl, log, echo)?.let { return it }
-        // Google answered properly but gave the picture back untranslated (the hidden page gets the very same answer).
-        if (echo[0]) throw ImageFailure("unchanged: Google returned the picture untranslated", "DIRECT REQUEST:\n$log")
         return withContext(Dispatchers.Main) {
             resetWebState(deep = false)
             try {
@@ -143,14 +144,21 @@ class GoogleImageTranslator(private val appContext: Context) {
             for (source in if (src == "auto") listOf(src) else listOf(src, "auto")) {
                 val inner = "[[\"" + b64 + "\",\"$mime\"],\"$source\",\"$trg\"]"
                 val outer = "[[[\"WqWDPb\"," + JSONObject.quote(inner) + ",null,\"generic\"]]]"
-                for (attempt in 1..2) {
+                for (attempt in 1..1) {
                     val req = Request.Builder().url(url)
                         .header("User-Agent", imageUa)
+                        .header("Accept", "*/*")
+                        .header("Accept-Language", "en-US,en;q=0.9")
                         .header("Origin", "https://translate.google.com")
                         .header("Referer", "https://translate.google.com/")
                         .header("X-Same-Domain", "1")
+                        // seen on the real page's request (owner's capture); names the service the call is for
+                        .header("x-goog-ext-387202953-jspb", "[\"/DataService.GetImageTranslation\"]")
+                        .header("Sec-Fetch-Dest", "empty")
+                        .header("Sec-Fetch-Mode", "cors")
+                        .header("Sec-Fetch-Site", "same-origin")
                         .apply { if (cookies.isNotEmpty()) header("Cookie", cookies) }
-                        .post(FormBody.Builder().add("f.req", outer).build())
+                        .post(("f.req=" + URLEncoder.encode(outer, "UTF-8") + "&").toRequestBody("application/x-www-form-urlencoded;charset=utf-8".toMediaType()))
                         .build()
                     val body = client.newCall(req).execute().use { resp ->
                         if (!resp.isSuccessful) {
@@ -170,7 +178,6 @@ class GoogleImageTranslator(private val appContext: Context) {
                     }
                     if (inn != null) echoes++
                     log.append("source $source attempt $attempt: no translation (answer ${body.length} chars, ${inn?.length() ?: -1} elements)\n")
-                    if (attempt < 2) delay(1500)
                 }
             }
             echo[0] = echoes > 0
@@ -448,6 +455,17 @@ function log(m){ try{ B.log(String(m)); }catch(e){} }
 function sleep(ms){ return new Promise(function(r){ setTimeout(r, ms); }); }
 function size(e){ return (e.naturalWidth||e.width||0) * (e.naturalHeight||e.height||0); }
 function toUrl(b){ return new Promise(function(res,rej){ var fr=new FileReader(); fr.onload=function(){res(fr.result);}; fr.onerror=rej; fr.readAsDataURL(b); }); }
+function hdrText(h){
+  var o=[];
+  try {
+    var add=function(k,v){ k=String(k); v=String(v); o.push(/bgr/i.test(k) ? (k+': <len '+v.length+'> '+v.slice(0,70)) : (k+': '+v.slice(0,160))); };
+    if(!h) return '';
+    if(typeof Headers!=='undefined' && h instanceof Headers) h.forEach(function(v,k){ add(k,v); });
+    else if(Array.isArray(h)) h.forEach(function(p){ add(p[0],p[1]); });
+    else Object.keys(h).forEach(function(k){ add(k,h[k]); });
+  } catch(e){}
+  return o.join(' | ');
+}
 function noisy(u){ return /play\.google\.com\/log|gen_204|\/csi\b|doubleclick|\/log\?/.test(u); }
 function collapse(b){ try { return String(b).replace(/(?:[A-Za-z0-9+\/=_-]|%2B|%2F|%3D){200,}/g,function(m){ return '<long '+m.length+'>'; }).slice(0,1500); } catch(e){ return ''; } }
 function bodyText(b){
@@ -560,6 +578,7 @@ try {
     var rec={t:Date.now(), kind:'fetch', method:(init&&init.method)||(input&&input.method)||'GET', url:String(url).slice(0,300)};
     var own=String(url).indexOf('__ct_image')>=0;
     var body=init&&init.body;
+    try { rec.hdr=hdrText((init&&init.headers)||(input&&typeof input==='object'&&input.headers)); } catch(e){}
     if(body!=null) bodyText(body).then(function(t){ rec.req=collapse(t); }).catch(function(){});
     else if(input && typeof input==='object' && typeof input.clone==='function') { try { input.clone().text().then(function(t){ rec.req=collapse(t); }).catch(function(){}); } catch(e){} }
     if(!own){ net.push(rec); if(injectedAt && !noisy(rec.url)) reacted++; }
@@ -577,10 +596,13 @@ try {
 } catch(e){ log('fetch hook failed: '+e); }
 try {
   var oo=XMLHttpRequest.prototype.open, os=XMLHttpRequest.prototype.send;
-  XMLHttpRequest.prototype.open=function(m,u){ this.__ct={t:0,kind:'xhr',method:m,url:String(u).slice(0,300)}; return oo.apply(this, arguments); };
+  XMLHttpRequest.prototype.open=function(m,u){ this.__ct={t:0,kind:'xhr',method:m,url:String(u).slice(0,300),hdrs:{}}; return oo.apply(this, arguments); };
+  var osh=XMLHttpRequest.prototype.setRequestHeader;
+  XMLHttpRequest.prototype.setRequestHeader=function(k,v){ try { if(this.__ct) this.__ct.hdrs[k]=v; } catch(e){} return osh.apply(this, arguments); };
   XMLHttpRequest.prototype.send=function(body){
     var rec=this.__ct, self=this;
     if(rec){
+      try { rec.hdr=hdrText(rec.hdrs); delete rec.hdrs; } catch(e){}
       rec.t=Date.now(); rec.body=(typeof body==='string')?body.length:((body&&body.size)||0);
       if(typeof body==='string') rec.req=collapse(body);
       net.push(rec); if(injectedAt && !noisy(rec.url)) reacted++;
