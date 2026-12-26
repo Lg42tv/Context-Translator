@@ -166,5 +166,6 @@
     <string name="more_translations">ترجمات أخرى</string>
     <string name="char_count">%1$d / %2$d</string>
     <string name="copy_text">نسخ</string>
+    <string name="tab_images">الصور</string>
     <string name="credit_google">الترجمات في تبويب الترجمة. المحتوى ملك لشركة Google LLC. Google وGoogle Translate علامتان تجاريتان لشركة Google LLC.</string>
 </resources>

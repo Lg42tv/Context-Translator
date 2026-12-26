@@ -169,5 +169,6 @@
     <string name="more_translations">More translations</string>
     <string name="char_count">%1$d / %2$d</string>
     <string name="copy_text">Copy</string>
+    <string name="tab_images">Images</string>
     <string name="credit_google">Translations in the Translation tab. Content belongs to Google LLC. Google and Google Translate are trademarks of Google LLC.</string>
 </resources>

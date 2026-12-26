@@ -113,6 +113,12 @@ fun MainScreen(
                     icon = { Icon(painterResource(R.drawable.ic_wiki), contentDescription = null) },
                     label = { Text(stringResource(R.string.wikipedia)) },
                 )
+                NavigationBarItem(
+                    selected = vm.mode == MODE_IMAGES,
+                    onClick = { vm.updateMode(MODE_IMAGES) },
+                    icon = { Icon(painterResource(R.drawable.ic_image), contentDescription = null) },
+                    label = { Text(stringResource(R.string.tab_images)) },
+                )
             }
         },
         topBar = {
@@ -162,6 +168,8 @@ fun MainScreen(
                 WikiContent(vm)
             } else if (vm.mode == MODE_GOOGLE) {
                 GoogleContent(vm)
+            } else if (vm.mode == MODE_IMAGES) {
+                ImagesContent(vm)
             } else {
             Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
                 // One rounded bar: [ language | swap | language ], both halves the same width.

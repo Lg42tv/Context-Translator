@@ -77,6 +77,9 @@ const val MODE_CONTEXT = "c"
 const val MODE_WIKI = "w"
 const val MODE_GOOGLE = "g"
 
+/** The Images tab (Google's own image-translation page in a WebView). Not a search mode: never in history, favourites or the saved start tab. */
+const val MODE_IMAGES = "i"
+
 /** The Google tab sends its text in the page address, so it holds at most this many characters. */
 const val GOOGLE_MAX_CHARS = 5000
 

@@ -166,5 +166,6 @@
     <string name="more_translations">Weitere Übersetzungen</string>
     <string name="char_count">%1$d / %2$d</string>
     <string name="copy_text">Kopieren</string>
+    <string name="tab_images">Bilder</string>
     <string name="credit_google">Übersetzungen im Tab Übersetzung. Der Inhalt gehört Google LLC. Google und Google Translate sind Marken von Google LLC.</string>
 </resources>

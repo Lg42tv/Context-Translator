@@ -923,6 +923,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         get() = when (mode) {
             MODE_WIKI -> wikiResult != null && wikiError == null
             MODE_GOOGLE -> !googleResult.isNullOrEmpty() && googleError == null
+            MODE_IMAGES -> false
             else -> error == null && result?.isEmpty == false
         }
 
@@ -991,6 +992,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         get() = when (mode) {
             MODE_WIKI -> wikiResult != null || wikiCandidates != null || wikiError != null
             MODE_GOOGLE -> googleResult != null || googleError != null
+            MODE_IMAGES -> false
             else -> result != null || error != null
         }
 
@@ -999,6 +1001,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         when (mode) {
             MODE_WIKI -> wikiClear()
             MODE_GOOGLE -> googleClear()
+            MODE_IMAGES -> {}
             else -> clear()
         }
     }
