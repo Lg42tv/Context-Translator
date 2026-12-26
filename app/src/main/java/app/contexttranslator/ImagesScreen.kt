@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+
 package app.contexttranslator
 
 import android.app.Activity
@@ -9,7 +11,9 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -23,6 +27,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.Card
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -51,13 +56,12 @@ import androidx.compose.ui.unit.dp
 /**
  * The Images tab, like Google's image translation but in the app's own screen: the two language buttons of the
  * Translation tab, a button that opens Android's photo picker, and under it the translated picture with a download
- * button (saves in Download/) and a copy button for the text Google found in it. The work is done by
- * [GoogleImageTranslator] (a hidden Google page); changing a language translates the same picture again.
+ * button (saves in Download/); under it a second card with the text Google found in it (speaker and copy, like the
+ * Translation tab). The work is done by [GoogleImageTranslator] (a hidden Google page); changing a language translates the same picture again.
  */
 @Composable
 fun ImagesContent(vm: MainViewModel) {
     val ctx = LocalContext.current
-    val copy = rememberCopier()
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) vm.translateImage(uri)
     }
@@ -159,10 +163,6 @@ fun ImagesContent(vm: MainViewModel) {
                             }) {
                                 Icon(painterResource(R.drawable.ic_download), stringResource(R.string.download_image))
                             }
-                            val text = img.text
-                            IconButton(onClick = { if (text != null) copy(text) }, enabled = text != null) {
-                                Icon(painterResource(R.drawable.ic_copy), stringResource(R.string.copy_text))
-                            }
                         }
                         if (img.text == null && vm.imageDiagnostic != null) {
                             OutlinedButton(onClick = { saveDiagnostic.launch("translate-images-diagnostic.txt") }) {
@@ -170,6 +170,12 @@ fun ImagesContent(vm: MainViewModel) {
                             }
                         }
                     }
+                }
+                // The text Google found in the picture, in its own card like the Translation tab's result.
+                val found = img.text?.trim()
+                if (!found.isNullOrEmpty()) {
+                    Spacer(Modifier.height(10.dp))
+                    ImageTextCard(vm, found)
                 }
             }
             vm.imageFailed -> {
@@ -201,6 +207,34 @@ fun ImagesContent(vm: MainViewModel) {
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+        }
+    }
+}
+
+/** The translated text of the picture: target language name, the text (long press copies), speaker and copy buttons. */
+@Composable
+private fun ImageTextCard(vm: MainViewModel, text: String) {
+    val copy = rememberCopier()
+    val ctx = LocalContext.current
+    val trg = vm.googleTrg
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
+            Text(
+                ctx.langLabel(trg.code, trg.name),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.height(4.dp))
+            Box(Modifier.combinedClickable(onClick = {}, onLongClick = { copy(text) })) {
+                Text(text, style = MaterialTheme.typography.titleLarge)
+            }
+            Spacer(Modifier.height(4.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                SpeakButton(onClick = { vm.speakGoogle(text, vm.googleTrgCode) })
+                IconButton(onClick = { copy(text) }, modifier = Modifier.size(36.dp)) {
+                    Icon(painterResource(R.drawable.ic_copy), stringResource(R.string.copy_text), Modifier.size(20.dp))
+                }
+            }
         }
     }
 }
