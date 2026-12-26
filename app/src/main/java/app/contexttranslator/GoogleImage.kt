@@ -66,7 +66,10 @@ class GoogleImageTranslator(private val appContext: Context) {
     suspend fun translate(uri: Uri, src: String, trg: String, hl: String, host: ViewGroup? = null): ImageTranslation {
         val (bytes, mime) = withContext(Dispatchers.IO) { readImage(uri) }
         val log = StringBuilder()
-        direct(bytes, mime, src, trg, hl, log)?.let { return it }
+        val echo = BooleanArray(1)
+        direct(bytes, mime, src, trg, hl, log, echo)?.let { return it }
+        // Google answered properly but gave the picture back untranslated (the hidden page gets the very same answer).
+        if (echo[0]) throw ImageFailure("unchanged: Google returned the picture untranslated", "DIRECT REQUEST:\n$log")
         return withContext(Dispatchers.Main) {
             resetWebState(deep = false)
             try {
@@ -75,6 +78,20 @@ class GoogleImageTranslator(private val appContext: Context) {
                 throw ImageFailure(e.message.orEmpty(), "DIRECT REQUEST:\n$log\n\n${e.diagnostic.orEmpty()}")
             }
         }
+    }
+
+    /**
+     * Google's image translation depends on the browser: the same picture translates in a current Chrome and answers
+     * "cannot detect text" in older Chromium browsers. The app's usual agent says Chrome 124, which is old; this one
+     * carries the version of the phone's own WebView (the page's client hints already say so).
+     */
+    private val imageUa: String by lazy {
+        val v = try {
+            Regex("Chrome/([\\d.]+)").find(WebSettings.getDefaultUserAgent(appContext))?.groupValues?.get(1)
+        } catch (e: Exception) {
+            null
+        }
+        "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${v ?: "139.0.0.0"} Mobile Safari/537.36"
     }
 
     private val client = OkHttpClient.Builder()
@@ -98,13 +115,13 @@ class GoogleImageTranslator(private val appContext: Context) {
      * page is then the fallback. What happened is written to [log].
      */
     private suspend fun direct(
-        bytes: ByteArray, mime: String, src: String, trg: String, hl: String, log: StringBuilder,
+        bytes: ByteArray, mime: String, src: String, trg: String, hl: String, log: StringBuilder, echo: BooleanArray,
     ): ImageTranslation? = withContext(Dispatchers.IO) {
         try {
             val pageUrl = "https://translate.google.com/?sl=${Uri.encode(src)}&tl=${Uri.encode(trg)}&hl=${Uri.encode(hl)}&op=images"
             var cookies = cookiesFor("https://translate.google.com")
             val html = client.newCall(
-                Request.Builder().url(pageUrl).header("User-Agent", REVERSO_UA)
+                Request.Builder().url(pageUrl).header("User-Agent", imageUa)
                     .apply { if (cookies.isNotEmpty()) header("Cookie", cookies) }.build(),
             ).execute().use { resp ->
                 log.append("page HTTP ${resp.code} ${resp.request.url.host}\n")
@@ -117,39 +134,46 @@ class GoogleImageTranslator(private val appContext: Context) {
             val bl = Regex("\"cfb2h\":\"([^\"]+)\"").find(html)?.groupValues?.get(1)
             log.append("f.sid=$sid bl=$bl\n")
             if (sid == null || bl == null) return@withContext null
-            val inner = "[[\"" + Base64.encodeToString(bytes, Base64.NO_WRAP) + "\",\"$mime\"],\"$src\",\"$trg\"]"
-            val outer = "[[[\"WqWDPb\"," + JSONObject.quote(inner) + ",null,\"generic\"]]]"
             val url = "https://translate.google.com/_/TranslateWebserverUi/data/batchexecute?rpcids=WqWDPb&source-path=%2F" +
                 "&f.sid=${Uri.encode(sid)}&bl=${Uri.encode(bl)}&hl=${Uri.encode(hl)}&soc-app=1&soc-platform=1&soc-device=2" +
                 "&_reqid=${100000 + (System.nanoTime() % 800000).toInt().let { if (it < 0) -it else it }}&rt=c"
-            for (attempt in 1..3) {
-                val req = Request.Builder().url(url)
-                    .header("User-Agent", REVERSO_UA)
-                    .header("Origin", "https://translate.google.com")
-                    .header("Referer", "https://translate.google.com/")
-                    .header("X-Same-Domain", "1")
-                    .apply { if (cookies.isNotEmpty()) header("Cookie", cookies) }
-                    .post(FormBody.Builder().add("f.req", outer).build())
-                    .build()
-                val body = client.newCall(req).execute().use { resp ->
-                    if (!resp.isSuccessful) {
-                        log.append("attempt $attempt: HTTP ${resp.code}\n")
-                        return@withContext null
+            val b64 = Base64.encodeToString(bytes, Base64.NO_WRAP)
+            // An explicit source language that is not the one in the picture gives an untranslated picture: then "auto" is tried too.
+            var echoes = 0
+            for (source in if (src == "auto") listOf(src) else listOf(src, "auto")) {
+                val inner = "[[\"" + b64 + "\",\"$mime\"],\"$source\",\"$trg\"]"
+                val outer = "[[[\"WqWDPb\"," + JSONObject.quote(inner) + ",null,\"generic\"]]]"
+                for (attempt in 1..2) {
+                    val req = Request.Builder().url(url)
+                        .header("User-Agent", imageUa)
+                        .header("Origin", "https://translate.google.com")
+                        .header("Referer", "https://translate.google.com/")
+                        .header("X-Same-Domain", "1")
+                        .apply { if (cookies.isNotEmpty()) header("Cookie", cookies) }
+                        .post(FormBody.Builder().add("f.req", outer).build())
+                        .build()
+                    val body = client.newCall(req).execute().use { resp ->
+                        if (!resp.isSuccessful) {
+                            log.append("source $source attempt $attempt: HTTP ${resp.code}\n")
+                            return@withContext null
+                        }
+                        resp.body?.string().orEmpty()
                     }
-                    resp.body?.string().orEmpty()
+                    val inn = parseImageRpc(body)
+                    val first = inn?.optJSONArray(0)
+                    val pic = first?.optString(0).orEmpty()
+                    val translated = inn?.optString(2).orEmpty()
+                    if (inn != null && pic.length > 1000 && translated.isNotBlank()) {
+                        val out = Base64.decode(pic, Base64.DEFAULT)
+                        val note = "SUCCESS via the direct request (source $source, attempt $attempt)\nDetected: ${inn.optString(3)}\nSource text: ${inn.optString(1)}\n\n$log"
+                        return@withContext ImageTranslation(out, first?.optString(1)?.ifEmpty { null } ?: "image/jpeg", translated.trim(), note)
+                    }
+                    if (inn != null) echoes++
+                    log.append("source $source attempt $attempt: no translation (answer ${body.length} chars, ${inn?.length() ?: -1} elements)\n")
+                    if (attempt < 2) delay(1500)
                 }
-                val inn = parseImageRpc(body)
-                val first = inn?.optJSONArray(0)
-                val pic = first?.optString(0).orEmpty()
-                val translated = inn?.optString(2).orEmpty()
-                if (inn != null && pic.length > 1000 && translated.isNotBlank()) {
-                    val out = Base64.decode(pic, Base64.DEFAULT)
-                    val note = "SUCCESS via the direct request, attempt $attempt\nDetected: ${inn.optString(3)}\nSource text: ${inn.optString(1)}\n\n$log"
-                    return@withContext ImageTranslation(out, first?.optString(1)?.ifEmpty { null } ?: "image/jpeg", translated.trim(), note)
-                }
-                log.append("attempt $attempt: no translation (answer ${body.length} chars, ${inn?.length() ?: -1} elements)\n")
-                if (attempt < 3) delay(1500)
             }
+            echo[0] = echoes > 0
             null
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
@@ -224,7 +248,7 @@ class GoogleImageTranslator(private val appContext: Context) {
             wv.settings.domStorageEnabled = true
             wv.settings.allowFileAccess = false
             wv.settings.cacheMode = WebSettings.LOAD_NO_CACHE
-            wv.settings.userAgentString = REVERSO_UA // the same agent as the other Google requests and the verify dialog
+            wv.settings.userAgentString = imageUa // a current Chrome version: older ones make Google say it cannot detect text
             wv.isFocusable = false
             wv.isFocusableInTouchMode = false
             wv.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
