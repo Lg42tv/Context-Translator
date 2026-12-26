@@ -1,9 +1,9 @@
 <resources>
     <string name="app_name">Context Translator</string>
     <string name="tile_label">Перевести</string>
-    <string name="menu_context">Перевод через Контекст</string>
+    <string name="menu_context">Контекст</string>
     <string name="menu_translation">Перевод</string>
-    <string name="menu_wiki">Перевод через Википедию</string>
+    <string name="menu_wiki">Википедия</string>
     <string name="ui_language">ru</string>
     <string name="context">Контекст</string>
     <string name="wikipedia">Википедия</string>
@@ -161,6 +161,8 @@
     <string name="google_hint">Введите текст для перевода</string>
     <string name="google_max_chars">Можно перевести не более %1$d символов.</string>
     <string name="opens_google">Выкл.: всегда открывается Перевод</string>
+    <string name="opens_images">Выкл.: всегда открывается Изображения</string>
+    <string name="tab_order_hint">Перетаскивайте значки, чтобы изменить порядок вкладок в приложении и во всплывающем окне.</string>
     <string name="detect_language">Определить язык</string>
     <string name="detected_language">Определён язык: %1$s</string>
     <string name="more_translations">Другие переводы</string>

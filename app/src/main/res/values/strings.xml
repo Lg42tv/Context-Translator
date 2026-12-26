@@ -1,9 +1,9 @@
 <resources>
     <string name="app_name">Context Translator</string>
     <string name="tile_label">Translate</string>
-    <string name="menu_context">Context translate</string>
+    <string name="menu_context">Context</string>
     <string name="menu_translation">Translation</string>
-    <string name="menu_wiki">Wikipedia translate</string>
+    <string name="menu_wiki">Wikipedia</string>
 
     <!-- The language of this file, as a code (ar, fr...). Change it in each translation. -->
     <string name="ui_language">en</string>
@@ -164,6 +164,8 @@
     <string name="google_hint">Enter text to translate</string>
     <string name="google_max_chars">Only up to %1$d characters can be translated.</string>
     <string name="opens_google">Off: always opens on Translation</string>
+    <string name="opens_images">Off: always opens on Images</string>
+    <string name="tab_order_hint">Drag the handles to reorder the tabs in the app and in the quick popup.</string>
     <string name="detect_language">Detect language</string>
     <string name="detected_language">Detected language: %1$s</string>
     <string name="more_translations">More translations</string>

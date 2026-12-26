@@ -1,9 +1,9 @@
 <resources>
     <string name="app_name">Context Translator</string>
     <string name="tile_label">ترجمة</string>
-    <string name="menu_context">ترجمة عبر سياق</string>
+    <string name="menu_context">سياق</string>
     <string name="menu_translation">الترجمة</string>
-    <string name="menu_wiki">ترجمة عبر ويكيبيديا</string>
+    <string name="menu_wiki">ويكيبيديا</string>
     <string name="ui_language">ar</string>
     <string name="context">سياق</string>
     <string name="wikipedia">ويكيبيديا</string>
@@ -161,6 +161,8 @@
     <string name="google_hint">أدخل النص المراد ترجمته</string>
     <string name="google_max_chars">يمكن ترجمة %1$d حرفًا كحد أقصى.</string>
     <string name="opens_google">معطّل: يفتح دائمًا على الترجمة</string>
+    <string name="opens_images">معطّل: يفتح دائمًا على الصور</string>
+    <string name="tab_order_hint">اسحب المقابض لإعادة ترتيب علامات التبويب في التطبيق وفي النافذة السريعة.</string>
     <string name="detect_language">اكتشاف اللغة</string>
     <string name="detected_language">اللغة المكتشفة: %1$s</string>
     <string name="more_translations">ترجمات أخرى</string>

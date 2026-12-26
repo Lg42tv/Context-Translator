@@ -12,6 +12,8 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -22,6 +24,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -37,6 +40,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilterChip
@@ -58,7 +62,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -67,11 +74,20 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -190,6 +206,8 @@ fun AppRoot(
                 onSaveLastStateChange = { vm.updateSaveLastState(it) },
                 fixedMode = vm.fixedMode,
                 onFixedModeChange = { vm.updateFixedMode(it) },
+                tabOrder = vm.tabOrder,
+                onMoveTab = { id, to -> vm.moveTab(id, to) },
                 notificationEnabled = vm.notificationEnabled,
                 onNotificationChange = { on ->
                     if (on && !QuickNotification.allowed(appCtx)) {
@@ -520,6 +538,8 @@ fun SettingsScreen(
     onSaveLastStateChange: (Boolean) -> Unit,
     fixedMode: String,
     onFixedModeChange: (String) -> Unit,
+    tabOrder: List<String>,
+    onMoveTab: (String, Int) -> Unit,
     notificationEnabled: Boolean,
     onNotificationChange: (Boolean) -> Unit,
     autoLayout: Boolean,
@@ -578,8 +598,8 @@ fun SettingsScreen(
             AppLanguageBar(uiLanguage, onUiLanguageChange)
             Spacer(Modifier.height(24.dp))
 
-            // ---------- Transcription ----------
-            SectionTitle(stringResource(R.string.section_transcription))
+            // ---------- Context (transcription and online pronunciation only apply to the Context tab) ----------
+            SectionTitle(stringResource(R.string.context))
             var transcriptionOpen by rememberSaveable { mutableStateOf(false) }
             ExpandRow(
                 title = stringResource(R.string.section_transcription),
@@ -603,10 +623,7 @@ fun SettingsScreen(
                     }
                 }
             }
-            Spacer(Modifier.height(24.dp))
-
-            // ---------- Pronunciation ----------
-            SectionTitle(stringResource(R.string.pronunciation))
+            Spacer(Modifier.height(12.dp))
             Row(
                 Modifier
                     .fillMaxWidth()
@@ -699,6 +716,7 @@ fun SettingsScreen(
                             saveLastState -> stringResource(R.string.save_state_on)
                             fixedMode == MODE_WIKI -> stringResource(R.string.opens_wikipedia)
                             fixedMode == MODE_GOOGLE -> stringResource(R.string.opens_google)
+                            fixedMode == MODE_IMAGES -> stringResource(R.string.opens_images)
                             else -> stringResource(R.string.opens_context)
                         },
                         style = MaterialTheme.typography.bodyMedium,
@@ -707,12 +725,21 @@ fun SettingsScreen(
                 }
                 Switch(checked = saveLastState, onCheckedChange = onSaveLastStateChange)
             }
-            if (!saveLastState) {
-                Spacer(Modifier.height(8.dp))
-                OptionRow(stringResource(R.string.context), fixedMode == MODE_CONTEXT) { onFixedModeChange(MODE_CONTEXT) }
-                OptionRow(stringResource(R.string.google), fixedMode == MODE_GOOGLE) { onFixedModeChange(MODE_GOOGLE) }
-                OptionRow(stringResource(R.string.wikipedia), fixedMode == MODE_WIKI) { onFixedModeChange(MODE_WIKI) }
-            }
+            Spacer(Modifier.height(8.dp))
+            // The tabs in their order. The radio buttons (which tab to open on) only show while "Save last open
+            // state" is off; the handles on the right reorder the bottom bar and the quick popup.
+            TabOrderList(
+                order = tabOrder,
+                selected = if (saveLastState) null else fixedMode,
+                onSelect = onFixedModeChange,
+                onMove = onMoveTab,
+            )
+            Text(
+                stringResource(R.string.tab_order_hint),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+            )
             Spacer(Modifier.height(24.dp))
 
             // ---------- Notification ----------
@@ -1047,6 +1074,105 @@ private fun SectionTitle(text: String) {
         color = MaterialTheme.colorScheme.primary,
         modifier = Modifier.padding(bottom = 6.dp),
     )
+}
+
+/**
+ * The tabs in their saved order, one 48 dp row each: a radio button (only when [selected] is not null: the tab the app
+ * opens on) and a handle on the right. Pressing a handle and moving the finger drags the row; [onMove] is called each
+ * time it passes a neighbour. Gestures are read on the (non-moving) list on the Initial pass, so the Settings page
+ * does not scroll while a row is dragged and the row under the finger can move freely.
+ */
+@Composable
+private fun TabOrderList(
+    order: List<String>,
+    selected: String?,
+    onSelect: (String) -> Unit,
+    onMove: (String, Int) -> Unit,
+) {
+    val density = LocalDensity.current
+    val haptics = LocalHapticFeedback.current
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val rowPx = with(density) { 48.dp.toPx() }
+    val handlePx = with(density) { 56.dp.toPx() }
+    val orderState = rememberUpdatedState(order)
+    val moveState = rememberUpdatedState(onMove)
+    var dragId by remember { mutableStateOf<String?>(null) }
+    var fingerY by remember { mutableFloatStateOf(0f) } // finger position inside the list
+    var grab by remember { mutableFloatStateOf(0f) }    // finger offset from the top of the dragged row
+
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .pointerInput(rtl) {
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                    val onHandle = if (rtl) down.position.x <= handlePx else down.position.x >= size.width - handlePx
+                    if (!onHandle) return@awaitEachGesture
+                    val index = (down.position.y / rowPx).toInt()
+                    val id = orderState.value.getOrNull(index) ?: return@awaitEachGesture
+                    down.consume()
+                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                    fingerY = down.position.y
+                    grab = down.position.y - index * rowPx
+                    dragId = id
+                    try {
+                        while (true) {
+                            val event = awaitPointerEvent(PointerEventPass.Initial)
+                            val c = event.changes.firstOrNull { it.id == down.id } ?: break
+                            c.consume()
+                            if (!c.pressed) break
+                            fingerY = c.position.y
+                            val ids = orderState.value
+                            val target = ((fingerY - grab + rowPx / 2f) / rowPx).toInt().coerceIn(0, ids.lastIndex)
+                            val move = moveState.value
+                            if (target != ids.indexOf(id)) move(id, target)
+                        }
+                    } finally {
+                        dragId = null
+                    }
+                }
+            },
+    ) {
+        order.forEach { id ->
+            key(id) {
+                val dragged = dragId == id
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .height(48.dp)
+                        .zIndex(if (dragged) 1f else 0f)
+                        .graphicsLayer {
+                            // The dragged row stays under the finger while the others move aside.
+                            if (dragged) translationY = (fingerY - grab) - orderState.value.indexOf(id) * rowPx
+                        }
+                        .background(
+                            if (dragged) MaterialTheme.colorScheme.surfaceContainerHighest else Color.Transparent,
+                            RoundedCornerShape(12.dp),
+                        )
+                        .then(if (selected != null) Modifier.clickable { onSelect(id) } else Modifier),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (selected != null) {
+                        RadioButton(selected = selected == id, onClick = { onSelect(id) })
+                    } else {
+                        Spacer(Modifier.width(16.dp))
+                    }
+                    Text(
+                        stringResource(modeLabelRes(id)),
+                        style = MaterialTheme.typography.bodyLarge,
+                        modifier = Modifier.weight(1f),
+                    )
+                    // The "grip": press it and drag to move the tab.
+                    Icon(
+                        Icons.Default.Menu,
+                        contentDescription = stringResource(R.string.drag_to_reorder),
+                        modifier = Modifier.padding(horizontal = 16.dp).size(24.dp),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+    }
 }
 
 @Composable

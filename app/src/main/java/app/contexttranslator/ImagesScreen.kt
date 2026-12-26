@@ -3,6 +3,8 @@ package app.contexttranslator
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
+import android.net.Uri
+import android.provider.OpenableColumns
 import android.os.Build
 import android.view.ViewGroup
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -13,6 +15,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -20,7 +24,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
@@ -47,18 +54,18 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 
 /**
  * The Images tab, like Google's image translation but in the app's own screen: the two language buttons of the
  * Translation tab, a button that opens Android's photo picker, and under it the translated picture with a download
- * button (saves in Download/) and a copy button (all text); under it a second card with the text Google found in it (speaker and copy, like the
+ * button (saves in Download/); under it a second card with the text Google found in it (speaker and copy, like the
  * Translation tab). The work is done by [GoogleImageTranslator] (a hidden Google page); changing a language translates the same picture again.
  */
 @Composable
 fun ImagesContent(vm: MainViewModel) {
     val ctx = LocalContext.current
-    val copy = rememberCopier()
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) vm.translateImage(uri)
     }
@@ -98,13 +105,47 @@ fun ImagesContent(vm: MainViewModel) {
             }
         }
         Spacer(Modifier.height(12.dp))
-        FilledTonalButton(
-            onClick = { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
-            modifier = Modifier.fillMaxWidth().height(56.dp),
-        ) {
-            Icon(painterResource(R.drawable.ic_image), contentDescription = null, modifier = Modifier.size(20.dp))
-            Spacer(Modifier.width(8.dp))
-            Text(stringResource(R.string.choose_image))
+        val pickImage = { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
+        val pickedUri = vm.imageUri
+        if (pickedUri == null) {
+            FilledTonalButton(
+                onClick = pickImage,
+                modifier = Modifier.fillMaxWidth().height(56.dp),
+            ) {
+                Icon(painterResource(R.drawable.ic_image), contentDescription = null, modifier = Modifier.size(20.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(stringResource(R.string.choose_image))
+            }
+        } else {
+            // After picking: the button shows the picture's file name, an X on its right clears the picture.
+            val fallback = stringResource(R.string.choose_image)
+            val name = remember(pickedUri) { ctx.imageDisplayName(pickedUri) ?: fallback }
+            Surface(
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.secondaryContainer,
+                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                modifier = Modifier.fillMaxWidth().height(56.dp),
+            ) {
+                Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+                    // The name part still opens the picker, to choose a different picture.
+                    Row(
+                        Modifier.weight(1f).fillMaxHeight().clickable(onClick = pickImage).padding(start = 24.dp, end = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(painterResource(R.drawable.ic_image), contentDescription = null, modifier = Modifier.size(20.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            name,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            style = MaterialTheme.typography.labelLarge,
+                        )
+                    }
+                    IconButton(onClick = vm::clearImage, modifier = Modifier.padding(end = 4.dp).size(48.dp)) {
+                        Icon(Icons.Filled.Close, stringResource(R.string.clear))
+                    }
+                }
+            }
         }
         Spacer(Modifier.height(16.dp))
 
@@ -148,10 +189,6 @@ fun ImagesContent(vm: MainViewModel) {
                                 }
                             }) {
                                 Icon(painterResource(R.drawable.ic_download), stringResource(R.string.download_image))
-                            }
-                            val text = img.text
-                            IconButton(onClick = { if (text != null) copy(text) }, enabled = text != null) {
-                                Icon(painterResource(R.drawable.ic_copy), stringResource(R.string.copy_text))
                             }
                         }
                     }
@@ -229,4 +266,19 @@ private tailrec fun Context.findActivity(): Activity? = when (this) {
     is Activity -> this
     is ContextWrapper -> baseContext.findActivity()
     else -> null
+}
+
+/** The file name of a picked picture (from the content resolver), or null when it cannot be read. */
+private fun Context.imageDisplayName(uri: Uri): String? {
+    try {
+        contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+            if (c.moveToFirst()) {
+                val i = c.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                if (i >= 0) c.getString(i)?.takeIf { it.isNotBlank() }?.let { return it }
+            }
+        }
+    } catch (e: Exception) {
+        // fall through to the path
+    }
+    return uri.lastPathSegment?.substringAfterLast('/')?.takeIf { it.isNotBlank() }
 }

@@ -46,12 +46,12 @@ Context Translator is a small Android app that shows how words and phrases are r
 
 **Fast to use**
 - Automatic translation: results appear when you stop typing, without pressing Search. It can be switched off, and its delay set from 200 to 2500 ms, in Settings
-- Select text in any app and choose **Context translate** in the selection menu: a small popup shows the translations
+- Select text in any app and choose **Context** in the selection menu: a small popup shows the translations
 - Or choose **Translation**: a small popup translates the selected text with Google Translate (the language is detected, unless you chose one in the tab) and lists more translations of a word
-- Or choose **Wikipedia translate**: pick the matching Wikipedia article and see its title in the other language, with the first sentences of both articles and an icon to open each in the browser. Wikidata matches are listed below the Wikipedia ones. Both entries can be switched off in Settings
+- Or choose **Wikipedia**: pick the matching Wikipedia article and see its title in the other language, with the first sentences of both articles and an icon to open each in the browser. Wikidata matches are listed below the Wikipedia ones. Both entries can be switched off in Settings
 - A **Quick Settings tile** ("Translate"): add it from the tile editor and a popup opens with a text box. It has the same Context / Translation / Wikipedia switch as the app.
 - A persistent **notification** (Settings, off by default) opens the same popup when pressed, and comes back if you dismiss it. The notification permission is asked only when you switch it on
-- **Save last open state** (Settings, off by default): the app and the Quick Settings popup reopen on the tab you used last (Context, Translation or Wikipedia). When off, you choose which of the three they always open on (Context by default).
+- **Save last open state** (Settings, off by default): the app and the Quick Settings popup reopen on the tab you used last (Context, Translation, Wikipedia or, in the app only, Images). When off, you choose which tab they always open on (Context by default; the popup has no Images tab and opens on Context if you choose it). The same list in Settings has a handle on each tab: drag it to reorder the bottom bar and the popup's switch.
 - Long press a word, transcription, translation, synonym, example or expression to copy it
 - Search history stored only on your device, with remove-one and **Clear all**. Each saved search keeps its result, so opening it from the history needs no internet.
 - **Favourites**: tap the heart on a result to save it with all its data. Favourites (menu, above About) open without internet and stay when the history is cleared

@@ -86,7 +86,7 @@ const val EXTRA_GOOGLE = "app.contexttranslator.extra.GOOGLE"
 const val EXTRA_QUICK = "app.contexttranslator.extra.QUICK"
 
 /**
- * Small popup that appears when you select text in another app and choose "Context translate"
+ * Small popup that appears when you select text in another app and choose "Context"
  * from the selection menu (Android's PROCESS_TEXT action).
  */
 class PopupActivity : ComponentActivity() {
@@ -193,8 +193,10 @@ class PopupViewModel(app: Application) : AndroidViewModel(app) {
     var quick by mutableStateOf(false)
         private set
     /** MODE_CONTEXT, MODE_GOOGLE or MODE_WIKI: which search the quick popup shows (the saved tab when "Save last open state" is on). */
-    var popupMode by mutableStateOf(prefs.startMode())
+    var popupMode by mutableStateOf(prefs.startMode().takeIf { it != MODE_IMAGES } ?: MODE_CONTEXT) // the popup has no Images tab
         private set
+    /** The popup's tabs in the order chosen in Settings (without Images). */
+    val popupTabs: List<String> = sanitizeTabs(prefs.tabOrder.split(",")).filter { it != MODE_IMAGES }
     var src by mutableStateOf(pair.first)
         private set
     var trg by mutableStateOf(pair.second)
@@ -401,7 +403,7 @@ private fun PopupContent(
         ) {
             Column(Modifier.padding(20.dp)) {
                 if (vm.quick) {
-                    ModeSwitch(vm.popupMode, vm::updateMode)
+                    ModeSwitch(vm.popupTabs, vm.popupMode, vm::updateMode)
                     Spacer(Modifier.height(12.dp))
                 }
                 if (vm.quick && vm.popupMode == MODE_WIKI) {
@@ -416,28 +418,18 @@ private fun PopupContent(
     }
 }
 
-/** Context | Translation | Wikipedia switch at the top of the quick popup (same choices and order as the app's bottom bar). */
+/** Context | Translation | Wikipedia switch at the top of the quick popup (same order as the app's bottom bar, without Images). */
 @Composable
-private fun ModeSwitch(mode: String, onChange: (String) -> Unit) {
+private fun ModeSwitch(tabs: List<String>, mode: String, onChange: (String) -> Unit) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        FilterChip(
-            selected = mode == MODE_CONTEXT,
-            onClick = { onChange(MODE_CONTEXT) },
-            label = { Text(stringResource(R.string.context), Modifier.fillMaxWidth(), textAlign = TextAlign.Center) },
-            modifier = Modifier.weight(1f),
-        )
-        FilterChip(
-            selected = mode == MODE_GOOGLE,
-            onClick = { onChange(MODE_GOOGLE) },
-            label = { Text(stringResource(R.string.google), Modifier.fillMaxWidth(), textAlign = TextAlign.Center) },
-            modifier = Modifier.weight(1f),
-        )
-        FilterChip(
-            selected = mode == MODE_WIKI,
-            onClick = { onChange(MODE_WIKI) },
-            label = { Text(stringResource(R.string.wikipedia), Modifier.fillMaxWidth(), textAlign = TextAlign.Center) },
-            modifier = Modifier.weight(1f),
-        )
+        tabs.forEach { id ->
+            FilterChip(
+                selected = mode == id,
+                onClick = { onChange(id) },
+                label = { Text(stringResource(modeLabelRes(id)), Modifier.fillMaxWidth(), textAlign = TextAlign.Center) },
+                modifier = Modifier.weight(1f),
+            )
+        }
     }
 }
 

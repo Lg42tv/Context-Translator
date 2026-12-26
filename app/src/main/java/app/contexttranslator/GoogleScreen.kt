@@ -83,8 +83,8 @@ fun GoogleContent(vm: MainViewModel) {
             Spacer(Modifier.height(12.dp))
             GoogleLimitFeedback(vm.googleLimitHits)
             var focused by remember { mutableStateOf(false) }
-            // One rounded box holds the text, and under the text: the transcription (left), the character count and the
-            // speaker (right), like Google's page.
+            // One rounded box holds the text; the character count and the speaker sit under the buttons (right), and
+            // under the text the transcription (left).
             Surface(
                 shape = RoundedCornerShape(24.dp),
                 color = Color.Transparent,
@@ -115,56 +115,54 @@ fun GoogleContent(vm: MainViewModel) {
                             vm.googleSearch()
                         }),
                         trailingIcon = {
-                            Row(
-                                Modifier.padding(end = 6.dp),
-                                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                if (vm.googleQuery.isNotEmpty()) {
-                                    IconButton(onClick = vm::googleClear, modifier = Modifier.size(48.dp)) {
-                                        Icon(Icons.Default.Close, stringResource(R.string.clear))
+                            // Right side: the buttons, and right under them the character count and the speaker.
+                            Column(Modifier.padding(end = 6.dp), horizontalAlignment = Alignment.End) {
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    if (vm.googleQuery.isNotEmpty()) {
+                                        IconButton(onClick = vm::googleClear, modifier = Modifier.size(48.dp)) {
+                                            Icon(Icons.Default.Close, stringResource(R.string.clear))
+                                        }
+                                    }
+                                    FilledIconButton(
+                                        onClick = {
+                                            focus.clearFocus()
+                                            vm.googleSearch()
+                                        },
+                                        modifier = Modifier.size(48.dp),
+                                    ) { Icon(Icons.Default.Search, stringResource(R.string.search)) }
+                                }
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    val over = vm.googleQuery.length >= GOOGLE_MAX_CHARS
+                                    Text(
+                                        stringResource(R.string.char_count, vm.googleQuery.length, GOOGLE_MAX_CHARS),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = if (over) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                    // The language of the typed text: the chosen one, or the one Google found.
+                                    val inCode = if (vm.googleSrcCode == GOOGLE_AUTO) vm.googleDetected else vm.googleSrcCode
+                                    // 6 dp at the end centres the 36 dp speaker under the 48 dp search button.
+                                    Box(Modifier.padding(end = 6.dp)) {
+                                        SpeakButton(onClick = { inCode?.let { vm.speakGoogle(vm.googleQuery.trim(), it) } })
                                     }
                                 }
-                                FilledIconButton(
-                                    onClick = {
-                                        focus.clearFocus()
-                                        vm.googleSearch()
-                                    },
-                                    modifier = Modifier.size(48.dp),
-                                ) { Icon(Icons.Default.Search, stringResource(R.string.search)) }
                             }
                         },
                     )
-                    Row(
-                        Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, bottom = 4.dp),
-                        verticalAlignment = Alignment.Bottom,
-                    ) {
-                        // Down left: Google's transcription of the typed text (only for languages not written in Latin letters).
-                        val srcTranslit = vm.googleExtra?.srcTranslit
-                        Box(Modifier.weight(1f).padding(bottom = 10.dp, end = 8.dp)) {
-                            if (vm.googleResult != null && !srcTranslit.isNullOrEmpty()) {
-                                Text(
-                                    srcTranslit,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    fontStyle = FontStyle.Italic,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 3,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
-                        }
-                        // Down right: character count, then the speaker.
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            val over = vm.googleQuery.length >= GOOGLE_MAX_CHARS
-                            Text(
-                                stringResource(R.string.char_count, vm.googleQuery.length, GOOGLE_MAX_CHARS),
-                                style = MaterialTheme.typography.labelMedium,
-                                color = if (over) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                            // The language of the typed text: the chosen one, or the one Google found.
-                            val inCode = if (vm.googleSrcCode == GOOGLE_AUTO) vm.googleDetected else vm.googleSrcCode
-                            SpeakButton(onClick = { inCode?.let { vm.speakGoogle(vm.googleQuery.trim(), it) } })
-                        }
+                    // Down left: Google's transcription of the typed text (only for languages not written in Latin letters).
+                    val srcTranslit = vm.googleExtra?.srcTranslit
+                    if (vm.googleResult != null && !srcTranslit.isNullOrEmpty()) {
+                        Text(
+                            srcTranslit,
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontStyle = FontStyle.Italic,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 3,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
+                        )
                     }
                 }
             }

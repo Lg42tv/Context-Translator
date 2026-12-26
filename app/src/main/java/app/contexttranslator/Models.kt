@@ -77,8 +77,33 @@ const val MODE_CONTEXT = "c"
 const val MODE_WIKI = "w"
 const val MODE_GOOGLE = "g"
 
-/** The Images tab (Google's own image-translation page in a WebView). Not a search mode: never in history, favourites or the saved start tab. */
+/** The Images tab (Google's own image-translation page in a WebView). Not a search mode: never in history or favourites (it can be the start tab of the app, not of the quick popup). */
 const val MODE_IMAGES = "i"
+
+/** The four tabs in their default order; the user can reorder them in Settings (the quick popup leaves out [MODE_IMAGES]). */
+val DEFAULT_TABS = listOf(MODE_CONTEXT, MODE_GOOGLE, MODE_WIKI, MODE_IMAGES)
+
+/** Keeps a saved tab order valid: known ids only, no duplicates, nothing missing. */
+fun sanitizeTabs(saved: List<String>): List<String> {
+    val known = saved.filter { it in DEFAULT_TABS }.distinct()
+    return known + DEFAULT_TABS.filter { it !in known }
+}
+
+/** The string resource with a tab's name (Context, Translation, Wikipedia, Images). */
+fun modeLabelRes(id: String): Int = when (id) {
+    MODE_GOOGLE -> R.string.google
+    MODE_WIKI -> R.string.wikipedia
+    MODE_IMAGES -> R.string.tab_images
+    else -> R.string.context
+}
+
+/** The drawable with a tab's icon. */
+fun modeIconRes(id: String): Int = when (id) {
+    MODE_GOOGLE -> R.drawable.ic_translate
+    MODE_WIKI -> R.drawable.ic_wiki
+    MODE_IMAGES -> R.drawable.ic_image
+    else -> R.drawable.ic_tile
+}
 
 /** The Google tab sends its text in the page address, so it holds at most this many characters. */
 const val GOOGLE_MAX_CHARS = 5000

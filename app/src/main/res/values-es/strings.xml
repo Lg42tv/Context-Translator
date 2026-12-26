@@ -1,9 +1,9 @@
 <resources>
     <string name="app_name">Context Translator</string>
     <string name="tile_label">Traducir</string>
-    <string name="menu_context">Traducir con Contexto</string>
+    <string name="menu_context">Contexto</string>
     <string name="menu_translation">Traducción</string>
-    <string name="menu_wiki">Traducir con Wikipedia</string>
+    <string name="menu_wiki">Wikipedia</string>
     <string name="ui_language">es</string>
     <string name="context">Contexto</string>
     <string name="wikipedia">Wikipedia</string>
@@ -161,6 +161,8 @@
     <string name="google_hint">Escribe el texto que quieres traducir</string>
     <string name="google_max_chars">Solo se pueden traducir hasta %1$d caracteres.</string>
     <string name="opens_google">Desactivado: siempre se abre en Traducción</string>
+    <string name="opens_images">Desactivado: siempre se abre en Imágenes</string>
+    <string name="tab_order_hint">Arrastra los controles para reordenar las pestañas en la app y en la ventana rápida.</string>
     <string name="detect_language">Detectar idioma</string>
     <string name="detected_language">Idioma detectado: %1$s</string>
     <string name="more_translations">Más traducciones</string>

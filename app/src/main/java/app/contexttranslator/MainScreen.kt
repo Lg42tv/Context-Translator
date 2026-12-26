@@ -95,30 +95,14 @@ fun MainScreen(
     Scaffold(
         bottomBar = {
             NavigationBar {
-                NavigationBarItem(
-                    selected = vm.mode == MODE_CONTEXT,
-                    onClick = { vm.updateMode(MODE_CONTEXT) },
-                    icon = { Icon(painterResource(R.drawable.ic_tile), contentDescription = null) },
-                    label = { Text(stringResource(R.string.context)) },
-                )
-                NavigationBarItem(
-                    selected = vm.mode == MODE_GOOGLE,
-                    onClick = { vm.updateMode(MODE_GOOGLE) },
-                    icon = { Icon(painterResource(R.drawable.ic_translate), contentDescription = null) },
-                    label = { Text(stringResource(R.string.google)) },
-                )
-                NavigationBarItem(
-                    selected = vm.mode == MODE_WIKI,
-                    onClick = { vm.updateMode(MODE_WIKI) },
-                    icon = { Icon(painterResource(R.drawable.ic_wiki), contentDescription = null) },
-                    label = { Text(stringResource(R.string.wikipedia)) },
-                )
-                NavigationBarItem(
-                    selected = vm.mode == MODE_IMAGES,
-                    onClick = { vm.updateMode(MODE_IMAGES) },
-                    icon = { Icon(painterResource(R.drawable.ic_image), contentDescription = null) },
-                    label = { Text(stringResource(R.string.tab_images)) },
-                )
+                vm.tabOrder.forEach { id ->
+                    NavigationBarItem(
+                        selected = vm.mode == id,
+                        onClick = { vm.updateMode(id) },
+                        icon = { Icon(painterResource(modeIconRes(id)), contentDescription = null) },
+                        label = { Text(stringResource(modeLabelRes(id))) },
+                    )
+                }
             }
         },
         topBar = {

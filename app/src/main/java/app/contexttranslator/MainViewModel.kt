@@ -206,6 +206,21 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         prefs.lastMode = m
     }
 
+    /** The order of the tabs in the bottom bar (and the quick popup); changed by dragging in Settings. */
+    var tabOrder by mutableStateOf(sanitizeTabs(prefs.tabOrder.split(",")))
+        private set
+
+    /** Moves tab [id] to position [toIndex] and saves the new order. */
+    fun moveTab(id: String, toIndex: Int) {
+        val list = tabOrder.toMutableList()
+        val from = list.indexOf(id)
+        if (from < 0) return
+        list.removeAt(from)
+        list.add(toIndex.coerceIn(0, list.size), id)
+        tabOrder = list
+        prefs.tabOrder = list.joinToString(",")
+    }
+
     fun updateFixedMode(m: String) {
         fixedMode = m
         prefs.fixedMode = m

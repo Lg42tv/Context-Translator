@@ -111,18 +111,25 @@ class Prefs(context: Context) {
             sp.edit().putBoolean("save_last_state", v).apply()
         }
 
-    /** MODE_CONTEXT, MODE_WIKI or MODE_GOOGLE: the tab used last. Always stored; only read when [saveLastState] is on. */
+    /** MODE_CONTEXT, MODE_WIKI, MODE_GOOGLE or MODE_IMAGES: the tab used last. Always stored; only read when [saveLastState] is on. */
     var lastMode: String
-        get() = sp.getString("last_mode", MODE_CONTEXT)?.takeIf { it == MODE_WIKI || it == MODE_GOOGLE } ?: MODE_CONTEXT
+        get() = sp.getString("last_mode", MODE_CONTEXT)?.takeIf { it == MODE_WIKI || it == MODE_GOOGLE || it == MODE_IMAGES } ?: MODE_CONTEXT
         set(v) {
             sp.edit().putString("last_mode", v).apply()
         }
 
-    /** MODE_CONTEXT (default), MODE_WIKI or MODE_GOOGLE: the tab to open on when [saveLastState] is off. */
+    /** MODE_CONTEXT (default), MODE_WIKI, MODE_GOOGLE or MODE_IMAGES: the tab to open on when [saveLastState] is off. */
     var fixedMode: String
-        get() = sp.getString("fixed_mode", MODE_CONTEXT)?.takeIf { it == MODE_WIKI || it == MODE_GOOGLE } ?: MODE_CONTEXT
+        get() = sp.getString("fixed_mode", MODE_CONTEXT)?.takeIf { it == MODE_WIKI || it == MODE_GOOGLE || it == MODE_IMAGES } ?: MODE_CONTEXT
         set(v) {
             sp.edit().putString("fixed_mode", v).apply()
+        }
+
+    /** The order of the tabs (comma separated mode ids): bottom bar, quick popup switch and the list in Settings. */
+    var tabOrder: String
+        get() = sp.getString("tab_order", null) ?: DEFAULT_TABS.joinToString(",")
+        set(v) {
+            sp.edit().putString("tab_order", v).apply()
         }
 
     /** The tab to start on. */
