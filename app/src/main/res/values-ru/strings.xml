@@ -175,6 +175,21 @@
     <string name="download_image">Скачать изображение</string>
     <string name="saved_to_downloads">Сохранено в «Загрузки»</string>
     <string name="image_saved">Изображение сохранено</string>
-    <string name="save_diagnostic">Сохранить файл диагностики</string>
     <string name="credit_google">Переводы на вкладке «Перевод». Содержимое принадлежит Google LLC. Google и Google Translate — товарные знаки Google LLC.</string>
+    <string name="log_title">Журнал</string>
+    <string name="log_keep">Вести журнал</string>
+    <string name="log_keep_on">События всех вкладок хранятся в памяти, пока приложение не закрыто. При выключении журнал очищается.</string>
+    <string name="log_keep_off">Выключено. Ничего не записывается.</string>
+    <string name="log_detailed">Подробный журнал</string>
+    <string name="log_detailed_on">Также записывает искомый текст и все технические подробности.</string>
+    <string name="log_detailed_off">Искомый текст и текст, найденный на изображениях, не записываются.</string>
+    <string name="log_view">Открыть журнал</string>
+    <string name="log_empty">Пока ничего не записано.</string>
+    <string name="log_off_hint">Журнал выключен. Включите его в настройках, чтобы записывать события.</string>
+    <string name="log_errors_only">Только ошибки</string>
+    <string name="log_save">Сохранить в файл</string>
+    <string name="log_saved">Журнал сохранён</string>
+    <string name="log_entries">Записей: %1$d</string>
+    <string name="log_tab_app">Приложение</string>
+    <string name="log_tab_popup">Всплывающее окно</string>
 </resources>

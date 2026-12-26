@@ -273,6 +273,7 @@ class WikiPopupViewModel(app: Application) : AndroidViewModel(app) {
         trgExtract = null
         job = viewModelScope.launch {
             try {
+                AppLog.add(AppLog.POPUP, 'I', "Wikipedia search ${s.code}>${t.code}, text ${AppLog.quote(q)}")
                 val found = repo.searchAll(s, t, q)
                 if (id == counter) {
                     candidates = found.articles
@@ -281,6 +282,7 @@ class WikiPopupViewModel(app: Application) : AndroidViewModel(app) {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
+                AppLog.add(AppLog.POPUP, 'E', "Wikipedia error: ${AppLog.describe(e)}")
                 if (id == counter) error = getApplication<Application>().errorText(e)
             } finally {
                 if (id == counter) loading = false
@@ -330,6 +332,7 @@ class WikiPopupViewModel(app: Application) : AndroidViewModel(app) {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
+                AppLog.add(AppLog.POPUP, 'E', "Wikipedia error: ${AppLog.describe(e)}")
                 if (id == counter) error = getApplication<Application>().errorText(e)
             } finally {
                 if (id == counter) loading = false

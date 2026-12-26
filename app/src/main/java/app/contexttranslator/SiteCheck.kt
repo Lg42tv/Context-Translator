@@ -51,8 +51,10 @@ object SiteCheck {
         }
     }
 
-    fun log(site: String, what: String, html: String) {
+    fun log(site: String, what: String, html: String, tab: String? = null) {
         val title = html.substringAfter("<title>", "").substringBefore("</title>").take(80)
-        Log.w(TAG, "$site: $what, title=\"$title\", ${html.length} chars")
+        val line = "$site: $what, title=\"$title\", ${html.length} chars"
+        Log.w(TAG, line)
+        AppLog.add(tab ?: AppLog.tabForSite(site), 'W', line)
     }
 }

@@ -46,6 +46,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** When off, searches are not added to the history and their results are not saved with it. */
     var historyEnabled by mutableStateOf(prefs.historyEnabled)
         private set
+    /** Settings > Log: whether the in-app log records, and whether it also records searched text and technical details. */
+    var logEnabled by mutableStateOf(prefs.logEnabled)
+        private set
+    var logDetailed by mutableStateOf(prefs.logDetailed)
+        private set
     /** When on, the app and the Quick Settings popup reopen on the tab used last. */
     var saveLastState by mutableStateOf(prefs.saveLastState)
         private set
@@ -308,6 +313,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         wikiSearchedKey = "${s.code}|${wikiTrgCode}|$q"
         wikiJob?.cancel()
         val id = ++wikiCounter
+        AppLog.add(AppLog.WIKI, 'I', "search ${s.code}>${wikiTrgCode}, text ${AppLog.quote(q)}")
         wikiLoading = true
         wikiError = null
         wikiResult = null
@@ -317,6 +323,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         wikiJob = viewModelScope.launch {
             try {
                 val found = wikiRepo.searchAll(s, wikiTrg, q)
+                AppLog.add(AppLog.WIKI, 'I', "found ${found.articles.size} articles")
                 if (id == wikiCounter) {
                     wikiCandidates = found.articles
                     wikiDataCandidates = found.wikidata
@@ -324,6 +331,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
+                AppLog.add(AppLog.WIKI, 'E', "error: ${AppLog.describe(e)}")
                 if (id == wikiCounter) wikiError = getApplication<Application>().errorText(e)
             } finally {
                 if (id == wikiCounter) wikiLoading = false
@@ -339,6 +347,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         wikiJob?.cancel()
         clearWikiExtracts()
         val id = ++wikiCounter
+        AppLog.add(AppLog.WIKI, 'I', "open article ${s.code}>${t.code}")
         wikiLoading = true
         wikiError = null
         wikiJob = viewModelScope.launch {
@@ -359,6 +368,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
+                AppLog.add(AppLog.WIKI, 'E', "error: ${AppLog.describe(e)}")
                 if (id == wikiCounter) wikiError = getApplication<Application>().errorText(e)
             } finally {
                 if (id == wikiCounter) wikiLoading = false
@@ -558,12 +568,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val t = googleTrgCode
         googleJob?.cancel()
         val id = ++googleCounter
+        AppLog.add(AppLog.TRANSLATION, 'I', "translate $s>$t ${if (auto) "auto" else "manual"}, text ${AppLog.quote(q)}")
         googleLoading = true
         googleError = null
         googleVerifyUrl = null
         googleJob = viewModelScope.launch {
             try {
                 val r = googleRepo.translate(s, t, q, getApplication<Application>().uiCode())
+                AppLog.add(AppLog.TRANSLATION, 'I', "result: ${if (r.text.isEmpty()) "empty" else "ok"}")
                 if (id == googleCounter) {
                     val text = r.text
                     val extra = r.extra
@@ -591,6 +603,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
+                AppLog.add(AppLog.TRANSLATION, 'E', "error: ${AppLog.describe(e)}")
                 if (id == googleCounter) {
                     googleError = getApplication<Application>().errorText(e)
                     googleVerifyUrl = (e as? ChallengeException)?.url
@@ -859,6 +872,24 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         prefs.historyEnabled = on
     }
 
+    fun updateLogEnabled(on: Boolean) {
+        if (!on) {
+            // Turning the log off also empties it (it only lives in memory).
+            AppLog.clear()
+        }
+        logEnabled = on
+        prefs.logEnabled = on
+        AppLog.enabled = on
+        if (on) AppLog.add(AppLog.APP, 'I', "log turned on")
+    }
+
+    fun updateLogDetailed(on: Boolean) {
+        logDetailed = on
+        prefs.logDetailed = on
+        AppLog.detailed = on
+        AppLog.add(AppLog.APP, 'I', "detailed log turned ${if (on) "on" else "off"}")
+    }
+
     fun updateMenuContext(on: Boolean) {
         menuContext = on
         prefs.menuContext = on
@@ -1031,6 +1062,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val t = trg
         job?.cancel()
         val id = ++counter
+        AppLog.add(AppLog.CONTEXT, 'I', "search ${s.code}>${t.code} ${if (auto) "auto" else "manual"}, text ${AppLog.quote(q)}")
         loading = true
         error = null
         verifyUrl = null
@@ -1047,6 +1079,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             kids += launchSynonyms(this, id, s, q)
             try {
                 val r = repo.search(s, t, q)
+                AppLog.add(AppLog.CONTEXT, 'I', "result: ${if (r.isEmpty) "empty" else "ok"}")
                 if (id == counter) {
                     result = r
                     resultQuery = q
@@ -1067,6 +1100,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
+                AppLog.add(AppLog.CONTEXT, 'E', "error: ${AppLog.describe(e)}")
                 if (id == counter) {
                     error = getApplication<Application>().errorText(e)
                     verifyUrl = (e as? ChallengeException)?.url
@@ -1095,6 +1129,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             throw e
         } catch (e: Exception) {
             // Never breaks the result; the reason is shown on the Merriam-Webster card instead.
+            AppLog.add(AppLog.CONTEXT, 'W', "Merriam-Webster: ${AppLog.describe(e)}")
             if (id == counter) mwError = getApplication<Application>().errorText(e, e.javaClass.simpleName)
         }
     }
@@ -1106,6 +1141,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
+            AppLog.add(AppLog.CONTEXT, 'W', "Cambridge: ${AppLog.describe(e)}")
             if (id == counter) cambridgeError = getApplication<Application>().errorText(e, e.javaClass.simpleName)
         }
     }
@@ -1283,11 +1319,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     var imageUnchanged by mutableStateOf(false)
         private set
 
-    /** A view of the screen the hidden Google page is attached to (set by the Images tab while it is shown). */
-    var imageHost: android.view.ViewGroup? = null
-
-    /** What the Google page did when it gave no picture (see [ImageFailure]); the tab can save it to a file. */
-    var imageDiagnostic by mutableStateOf<String?>(null)
+    /** Set with [imageFailed] when Google asked for a check (consent / unusual traffic) or refused: the text to show. */
+    var imageError by mutableStateOf<String?>(null)
         private set
 
     /** Set with [imageFailed] when Google asked for its consent page: the page to open in the verify dialog. */
@@ -1304,7 +1337,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         imageResult = null
         imageFailed = false
         imageUnchanged = false
-        imageDiagnostic = null
+        imageError = null
         imageVerifyUrl = null
         imageLoading = true
         val s = googleSrcCode
@@ -1314,16 +1347,28 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val app = getApplication<Application>()
         imageJob = viewModelScope.launch {
             try {
-                val r = GoogleImageTranslator(app).translate(uri, s, t, app.uiCode(), imageHost)
+                val r = GoogleImageTranslator(app).translate(uri, s, t, app.uiCode())
                 imageResult = r
-                imageDiagnostic = r.note // only set when Google gave a picture but no text to copy
+                val found = r.text
+                AppLog.add(
+                    AppLog.IMAGES, 'I',
+                    "result: picture ${r.bytes.size} bytes, text " + if (found.isNullOrEmpty()) "none" else "${found.length} chars",
+                )
+                // The full dump (page network log, answers, text found) only with the detailed log.
+                r.note?.let { if (AppLog.detailed) AppLog.add(AppLog.IMAGES, 'D', "DIAGNOSTIC\n$it") }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                SiteCheck.log(GoogleTranslate.SITE, "image failed: ${e.message}", "")
+                AppLog.add(AppLog.IMAGES, 'E', "failed: ${AppLog.describe(e)}")
+                (e as? ImageFailure)?.diagnostic?.takeIf { it.isNotEmpty() }?.let {
+                    AppLog.add(
+                        AppLog.IMAGES, 'D',
+                        if (AppLog.detailed) "DIAGNOSTIC\n$it" else "diagnostic not recorded (turn on the detailed log in Settings > Log to record it)",
+                    )
+                }
                 imageFailed = true
                 imageUnchanged = e is ImageFailure && e.message.orEmpty().startsWith("unchanged")
-                imageDiagnostic = (e as? ImageFailure)?.let { "FAILED: ${it.message}\n\n${it.diagnostic.orEmpty()}" }
+                imageError = if (e is AppException) getApplication<Application>().errorText(e) else null
                 imageVerifyUrl = (e as? ChallengeException)?.url
             } finally {
                 if (isActive) imageLoading = false // a cancelled job leaves the flag to the job that replaced it
@@ -1349,7 +1394,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         imageLoading = false
         imageFailed = false
         imageUnchanged = false
-        imageDiagnostic = null
+        imageError = null
         imageVerifyUrl = null
     }
 
@@ -1361,7 +1406,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     override fun onCleared() {
-        imageHost = null
         flushHistory()
         speaker.shutdown()
         super.onCleared()

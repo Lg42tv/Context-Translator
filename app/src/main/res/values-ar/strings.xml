@@ -175,6 +175,21 @@
     <string name="download_image">تنزيل الصورة</string>
     <string name="saved_to_downloads">تم الحفظ في التنزيلات</string>
     <string name="image_saved">تم حفظ الصورة</string>
-    <string name="save_diagnostic">حفظ ملف التشخيص</string>
     <string name="credit_google">الترجمات في تبويب الترجمة. المحتوى ملك لشركة Google LLC. Google وGoogle Translate علامتان تجاريتان لشركة Google LLC.</string>
+    <string name="log_title">السجل</string>
+    <string name="log_keep">الاحتفاظ بسجل</string>
+    <string name="log_keep_on">تُحفظ أحداث جميع علامات التبويب في الذاكرة حتى يُغلق التطبيق. يؤدي الإيقاف إلى مسح السجل.</string>
+    <string name="log_keep_off">متوقف. لا يتم تسجيل أي شيء.</string>
+    <string name="log_detailed">سجل مفصّل</string>
+    <string name="log_detailed_on">يسجّل أيضًا النص المبحوث عنه وكل التفاصيل التقنية.</string>
+    <string name="log_detailed_off">لا يتم تسجيل النص المبحوث عنه ولا النص الموجود في الصور.</string>
+    <string name="log_view">عرض السجل</string>
+    <string name="log_empty">لم يتم تسجيل شيء بعد.</string>
+    <string name="log_off_hint">السجل متوقف. شغّله من الإعدادات لتسجيل الأحداث.</string>
+    <string name="log_errors_only">الأخطاء فقط</string>
+    <string name="log_save">حفظ كملف</string>
+    <string name="log_saved">تم حفظ السجل</string>
+    <string name="log_entries">%1$d إدخالات</string>
+    <string name="log_tab_app">التطبيق</string>
+    <string name="log_tab_popup">نافذة منبثقة</string>
 </resources>

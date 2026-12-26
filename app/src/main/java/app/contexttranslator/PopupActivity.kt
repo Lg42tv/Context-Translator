@@ -323,6 +323,7 @@ class PopupViewModel(app: Application) : AndroidViewModel(app) {
         result = null
         job = viewModelScope.launch {
             try {
+                AppLog.add(AppLog.POPUP, 'I', "Context search ${s.code}>${t.code} ${if (auto) "auto" else "manual"}, text ${AppLog.quote(q)}")
                 val r = repo.search(s, t, q)
                 if (id == counter) {
                     result = r
@@ -347,6 +348,7 @@ class PopupViewModel(app: Application) : AndroidViewModel(app) {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
+                AppLog.add(AppLog.POPUP, 'E', "Context search error: ${AppLog.describe(e)}")
                 if (id == counter) {
                     if (e is ChallengeException) redirect = Triple(q, s, t)
                     else error = getApplication<Application>().errorText(e)

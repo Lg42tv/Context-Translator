@@ -44,6 +44,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.RadioButton
@@ -138,6 +139,7 @@ fun AppRoot(
         screen = when (screen) {
             "licenseText" -> "licenses"
             "licenses" -> "about"
+            "log" -> "settings"
             else -> "main"
         }
     }
@@ -217,8 +219,14 @@ fun AppRoot(
                 onThemeModeChange = { vm.updateThemeMode(it) },
                 paletteId = vm.paletteId,
                 onPaletteChange = { vm.updatePalette(it) },
+                logEnabled = vm.logEnabled,
+                onLogEnabledChange = { vm.updateLogEnabled(it) },
+                logDetailed = vm.logDetailed,
+                onLogDetailedChange = { vm.updateLogDetailed(it) },
+                onOpenLog = { screen = "log" },
                 onBack = { screen = "main" },
             )
+            "log" -> LogScreen(logEnabled = vm.logEnabled, onBack = { screen = "settings" })
             "history" -> HistoryScreen(
                 entries = vm.historyItems,
                 nameOf = vm::langName,
@@ -528,6 +536,11 @@ fun SettingsScreen(
     onThemeModeChange: (String) -> Unit,
     paletteId: String,
     onPaletteChange: (String) -> Unit,
+    logEnabled: Boolean,
+    onLogEnabledChange: (Boolean) -> Unit,
+    logDetailed: Boolean,
+    onLogDetailedChange: (Boolean) -> Unit,
+    onOpenLog: () -> Unit,
     onBack: () -> Unit,
 ) {
     val dark = isDarkTheme(themeMode)
@@ -859,6 +872,52 @@ fun SettingsScreen(
                     color = MaterialTheme.colorScheme.primary,
                 )
             }
+
+            // ---------- Log (very last) ----------
+            Spacer(Modifier.height(24.dp))
+            SectionTitle(stringResource(R.string.log_title))
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .clickable { onLogEnabledChange(!logEnabled) },
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(stringResource(R.string.log_keep), style = MaterialTheme.typography.bodyLarge)
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        if (logEnabled) stringResource(R.string.log_keep_on) else stringResource(R.string.log_keep_off),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                }
+                Switch(checked = logEnabled, onCheckedChange = onLogEnabledChange)
+            }
+            Spacer(Modifier.height(12.dp))
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .clickable { onLogDetailedChange(!logDetailed) },
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(stringResource(R.string.log_detailed), style = MaterialTheme.typography.bodyLarge)
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        if (logDetailed) stringResource(R.string.log_detailed_on) else stringResource(R.string.log_detailed_off),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                }
+                Switch(checked = logDetailed, onCheckedChange = onLogDetailedChange)
+            }
+            Spacer(Modifier.height(12.dp))
+            OutlinedButton(onClick = onOpenLog, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.log_view))
+            }
+            Spacer(Modifier.height(16.dp))
         }
     }
 }

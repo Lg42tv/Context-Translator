@@ -90,6 +90,20 @@ class Prefs(context: Context) {
             sp.edit().putBoolean("history_enabled", v).apply()
         }
 
+    /** false (default) = the in-app log (Settings > Log) records nothing */
+    var logEnabled: Boolean
+        get() = sp.getBoolean("log_enabled", false)
+        set(v) {
+            sp.edit().putBoolean("log_enabled", v).apply()
+        }
+
+    /** true = the log also records the searched text and full technical details */
+    var logDetailed: Boolean
+        get() = sp.getBoolean("log_detailed", false)
+        set(v) {
+            sp.edit().putBoolean("log_detailed", v).apply()
+        }
+
     /** true = the app and the Quick Settings popup reopen on the tab (Context / Translation / Wikipedia) used last; off by default */
     var saveLastState: Boolean
         get() = sp.getBoolean("save_last_state", false)

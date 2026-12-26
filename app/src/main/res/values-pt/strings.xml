@@ -175,6 +175,21 @@
     <string name="download_image">Baixar imagem</string>
     <string name="saved_to_downloads">Salvo em Downloads</string>
     <string name="image_saved">Imagem salva</string>
-    <string name="save_diagnostic">Salvar arquivo de diagnóstico</string>
     <string name="credit_google">Traduções da aba Tradução. O conteúdo pertence à Google LLC. Google e Google Translate são marcas da Google LLC.</string>
+    <string name="log_title">Registro</string>
+    <string name="log_keep">Manter um registro</string>
+    <string name="log_keep_on">Os eventos de todas as abas ficam na memória até o app ser fechado. Desativar apaga o registro.</string>
+    <string name="log_keep_off">Desativado. Nada é registrado.</string>
+    <string name="log_detailed">Registro detalhado</string>
+    <string name="log_detailed_on">Também registra o texto pesquisado e todos os detalhes técnicos.</string>
+    <string name="log_detailed_off">O texto pesquisado e o texto encontrado em imagens não são registrados.</string>
+    <string name="log_view">Ver registro</string>
+    <string name="log_empty">Nada registrado ainda.</string>
+    <string name="log_off_hint">O registro está desativado. Ative-o nas Configurações para registrar eventos.</string>
+    <string name="log_errors_only">Somente erros</string>
+    <string name="log_save">Salvar como arquivo</string>
+    <string name="log_saved">Registro salvo</string>
+    <string name="log_entries">%1$d entradas</string>
+    <string name="log_tab_app">App</string>
+    <string name="log_tab_popup">Pop-up</string>
 </resources>

@@ -175,6 +175,21 @@
     <string name="download_image">Descargar imagen</string>
     <string name="saved_to_downloads">Guardado en Descargas</string>
     <string name="image_saved">Imagen guardada</string>
-    <string name="save_diagnostic">Guardar archivo de diagnóstico</string>
     <string name="credit_google">Traducciones de la pestaña Traducción. El contenido pertenece a Google LLC. Google y Google Translate son marcas de Google LLC.</string>
+    <string name="log_title">Registro</string>
+    <string name="log_keep">Guardar un registro</string>
+    <string name="log_keep_on">Los eventos de todas las pestañas se guardan en la memoria hasta que se cierre la app. Al desactivarlo se borra el registro.</string>
+    <string name="log_keep_off">Desactivado. No se registra nada.</string>
+    <string name="log_detailed">Registro detallado</string>
+    <string name="log_detailed_on">También registra el texto buscado y todos los detalles técnicos.</string>
+    <string name="log_detailed_off">No se registran el texto buscado ni el texto encontrado en las imágenes.</string>
+    <string name="log_view">Ver registro</string>
+    <string name="log_empty">Aún no hay nada registrado.</string>
+    <string name="log_off_hint">El registro está desactivado. Actívalo en Ajustes para registrar eventos.</string>
+    <string name="log_errors_only">Solo errores</string>
+    <string name="log_save">Guardar como archivo</string>
+    <string name="log_saved">Registro guardado</string>
+    <string name="log_entries">%1$d entradas</string>
+    <string name="log_tab_app">App</string>
+    <string name="log_tab_popup">Ventana emergente</string>
 </resources>

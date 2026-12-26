@@ -178,6 +178,21 @@
     <string name="download_image">Download image</string>
     <string name="saved_to_downloads">Saved to Downloads</string>
     <string name="image_saved">Image saved</string>
-    <string name="save_diagnostic">Save diagnostic file</string>
     <string name="credit_google">Translations in the Translation tab. Content belongs to Google LLC. Google and Google Translate are trademarks of Google LLC.</string>
+    <string name="log_title">Log</string>
+    <string name="log_keep">Keep a log</string>
+    <string name="log_keep_on">Events from every tab are kept in memory until the app closes. Turning it off clears the log.</string>
+    <string name="log_keep_off">Off. Nothing is recorded.</string>
+    <string name="log_detailed">Detailed log</string>
+    <string name="log_detailed_on">Also records the searched text and full technical details.</string>
+    <string name="log_detailed_off">Searched text and text found in pictures are not recorded.</string>
+    <string name="log_view">View log</string>
+    <string name="log_empty">Nothing recorded yet.</string>
+    <string name="log_off_hint">The log is off. Turn it on in Settings to record events.</string>
+    <string name="log_errors_only">Errors only</string>
+    <string name="log_save">Save as file</string>
+    <string name="log_saved">Log saved</string>
+    <string name="log_entries">%1$d entries</string>
+    <string name="log_tab_app">App</string>
+    <string name="log_tab_popup">Popup</string>
 </resources>

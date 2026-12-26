@@ -175,6 +175,21 @@
     <string name="download_image">Télécharger l’image</string>
     <string name="saved_to_downloads">Enregistré dans Téléchargements</string>
     <string name="image_saved">Image enregistrée</string>
-    <string name="save_diagnostic">Enregistrer le fichier de diagnostic</string>
     <string name="credit_google">Traductions de l’onglet Traduction. Le contenu appartient à Google LLC. Google et Google Translate sont des marques de Google LLC.</string>
+    <string name="log_title">Journal</string>
+    <string name="log_keep">Tenir un journal</string>
+    <string name="log_keep_on">Les événements de tous les onglets sont gardés en mémoire jusqu’à la fermeture de l’application. Le désactiver efface le journal.</string>
+    <string name="log_keep_off">Désactivé. Rien n’est enregistré.</string>
+    <string name="log_detailed">Journal détaillé</string>
+    <string name="log_detailed_on">Enregistre aussi le texte recherché et tous les détails techniques.</string>
+    <string name="log_detailed_off">Le texte recherché et le texte trouvé dans les images ne sont pas enregistrés.</string>
+    <string name="log_view">Voir le journal</string>
+    <string name="log_empty">Rien d’enregistré pour le moment.</string>
+    <string name="log_off_hint">Le journal est désactivé. Activez-le dans les paramètres pour enregistrer les événements.</string>
+    <string name="log_errors_only">Erreurs seulement</string>
+    <string name="log_save">Enregistrer dans un fichier</string>
+    <string name="log_saved">Journal enregistré</string>
+    <string name="log_entries">%1$d entrées</string>
+    <string name="log_tab_app">App</string>
+    <string name="log_tab_popup">Fenêtre</string>
 </resources>

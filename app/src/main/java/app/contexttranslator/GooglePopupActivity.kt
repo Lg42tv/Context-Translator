@@ -283,6 +283,7 @@ class GooglePopupViewModel(app: Application) : AndroidViewModel(app) {
         extra = null
         job = viewModelScope.launch {
             try {
+                AppLog.add(AppLog.POPUP, 'I', "Translation $s>$t ${if (auto) "auto" else "manual"}, text ${AppLog.quote(q)}")
                 val r = repo.translate(s, t, q, getApplication<Application>().uiCode())
                 if (id == counter) {
                     val used = if (s == GOOGLE_AUTO) r.extra?.detected?.takeIf { it.isNotEmpty() } ?: s else s
@@ -313,6 +314,7 @@ class GooglePopupViewModel(app: Application) : AndroidViewModel(app) {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
+                AppLog.add(AppLog.POPUP, 'E', "Translation error: ${AppLog.describe(e)}")
                 if (id == counter) {
                     if (e is ChallengeException) redirect = Triple(q, s, t)
                     else error = getApplication<Application>().errorText(e)

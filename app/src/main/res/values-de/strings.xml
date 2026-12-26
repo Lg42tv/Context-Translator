@@ -175,6 +175,21 @@
     <string name="download_image">Bild herunterladen</string>
     <string name="saved_to_downloads">In Downloads gespeichert</string>
     <string name="image_saved">Bild gespeichert</string>
-    <string name="save_diagnostic">Diagnosedatei speichern</string>
     <string name="credit_google">Übersetzungen im Tab Übersetzung. Der Inhalt gehört Google LLC. Google und Google Translate sind Marken von Google LLC.</string>
+    <string name="log_title">Protokoll</string>
+    <string name="log_keep">Protokoll führen</string>
+    <string name="log_keep_on">Ereignisse aller Tabs werden im Speicher gehalten, bis die App geschlossen wird. Beim Ausschalten wird das Protokoll gelöscht.</string>
+    <string name="log_keep_off">Aus. Es wird nichts aufgezeichnet.</string>
+    <string name="log_detailed">Detailliertes Protokoll</string>
+    <string name="log_detailed_on">Zeichnet auch den gesuchten Text und alle technischen Details auf.</string>
+    <string name="log_detailed_off">Gesuchter Text und in Bildern gefundener Text werden nicht aufgezeichnet.</string>
+    <string name="log_view">Protokoll anzeigen</string>
+    <string name="log_empty">Noch nichts aufgezeichnet.</string>
+    <string name="log_off_hint">Das Protokoll ist aus. Schalte es in den Einstellungen ein, um Ereignisse aufzuzeichnen.</string>
+    <string name="log_errors_only">Nur Fehler</string>
+    <string name="log_save">Als Datei speichern</string>
+    <string name="log_saved">Protokoll gespeichert</string>
+    <string name="log_entries">%1$d Einträge</string>
+    <string name="log_tab_app">App</string>
+    <string name="log_tab_popup">Popup</string>
 </resources>
