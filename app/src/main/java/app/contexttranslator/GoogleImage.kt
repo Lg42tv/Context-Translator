@@ -25,14 +25,21 @@ import android.webkit.WebViewClient
 import androidx.annotation.RequiresApi
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import okhttp3.FormBody
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import org.json.JSONArray
+import org.json.JSONObject
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.concurrent.TimeUnit
 
 /** The translated picture Google made, and the text it found in it (null when the page gave none). */
 class ImageTranslation(val bytes: ByteArray, val mime: String, val text: String?, val note: String? = null)
@@ -58,24 +65,113 @@ class GoogleImageTranslator(private val appContext: Context) {
      */
     suspend fun translate(uri: Uri, src: String, trg: String, hl: String, host: ViewGroup? = null): ImageTranslation {
         val (bytes, mime) = withContext(Dispatchers.IO) { readImage(uri) }
+        val log = StringBuilder()
+        direct(bytes, mime, src, trg, hl, log)?.let { return it }
         return withContext(Dispatchers.Main) {
-            // Every run starts from a clean page state (see [resetWebState]). The first picture of a session worked and
-            // the next ones came back unchanged, so a run that ends that way is repeated once at once with a deeper
-            // reset (Google's own cookies too), which is the same as closing the app by hand.
             resetWebState(deep = false)
             try {
                 runPage(bytes, mime, src, trg, hl, host)
             } catch (e: ImageFailure) {
-                val m = e.message.orEmpty()
-                if (!m.startsWith("unchanged") && !m.startsWith("no picture")) throw e
-                resetWebState(deep = true)
-                try {
-                    runPage(bytes, mime, src, trg, hl, host)
-                } catch (e2: ImageFailure) {
-                    throw ImageFailure(e2.message.orEmpty(), "first try: $m\n\n${e2.diagnostic.orEmpty()}")
+                throw ImageFailure(e.message.orEmpty(), "DIRECT REQUEST:\n$log\n\n${e.diagnostic.orEmpty()}")
+            }
+        }
+    }
+
+    private val client = OkHttpClient.Builder()
+        .connectTimeout(15, TimeUnit.SECONDS)
+        .writeTimeout(60, TimeUnit.SECONDS)
+        .readTimeout(60, TimeUnit.SECONDS)
+        .build()
+
+    private fun cookiesFor(url: String): String = try {
+        CookieManager.getInstance().getCookie(url).orEmpty()
+    } catch (e: Exception) {
+        ""
+    }
+
+    /**
+     * The page's own image call (batchexecute rpc `WqWDPb`) sent directly, without a page: seen in real diagnostics, the
+     * request is `[["<base64>","<mime>"],"<source>","<target>"]` and a good answer is `[[<translated picture, mime>],
+     * <text found>, <translated text>, <detected language>]`; when Google did not translate, the answer is only the
+     * uploaded picture again (one element). That "echo" happens at random with the very same photo (it worked at one
+     * time and not at another), so it is asked again a few times. Returns null when it gave no translation; the hidden
+     * page is then the fallback. What happened is written to [log].
+     */
+    private suspend fun direct(
+        bytes: ByteArray, mime: String, src: String, trg: String, hl: String, log: StringBuilder,
+    ): ImageTranslation? = withContext(Dispatchers.IO) {
+        try {
+            val pageUrl = "https://translate.google.com/?sl=${Uri.encode(src)}&tl=${Uri.encode(trg)}&hl=${Uri.encode(hl)}&op=images"
+            var cookies = cookiesFor("https://translate.google.com")
+            val html = client.newCall(
+                Request.Builder().url(pageUrl).header("User-Agent", REVERSO_UA)
+                    .apply { if (cookies.isNotEmpty()) header("Cookie", cookies) }.build(),
+            ).execute().use { resp ->
+                log.append("page HTTP ${resp.code} ${resp.request.url.host}\n")
+                if (!resp.isSuccessful || resp.request.url.host.startsWith("consent")) return@withContext null
+                val fresh = resp.headers("Set-Cookie").map { it.substringBefore(';') }.filter { it.contains('=') }
+                if (fresh.isNotEmpty()) cookies = (listOf(cookies).filter { it.isNotEmpty() } + fresh).joinToString("; ")
+                resp.body?.string().orEmpty()
+            }
+            val sid = Regex("\"FdrFJe\":\"(-?\\d+)\"").find(html)?.groupValues?.get(1)
+            val bl = Regex("\"cfb2h\":\"([^\"]+)\"").find(html)?.groupValues?.get(1)
+            log.append("f.sid=$sid bl=$bl\n")
+            if (sid == null || bl == null) return@withContext null
+            val inner = "[[\"" + Base64.encodeToString(bytes, Base64.NO_WRAP) + "\",\"$mime\"],\"$src\",\"$trg\"]"
+            val outer = "[[[\"WqWDPb\"," + JSONObject.quote(inner) + ",null,\"generic\"]]]"
+            val url = "https://translate.google.com/_/TranslateWebserverUi/data/batchexecute?rpcids=WqWDPb&source-path=%2F" +
+                "&f.sid=${Uri.encode(sid)}&bl=${Uri.encode(bl)}&hl=${Uri.encode(hl)}&soc-app=1&soc-platform=1&soc-device=2" +
+                "&_reqid=${100000 + (System.nanoTime() % 800000).toInt().let { if (it < 0) -it else it }}&rt=c"
+            for (attempt in 1..3) {
+                val req = Request.Builder().url(url)
+                    .header("User-Agent", REVERSO_UA)
+                    .header("Origin", "https://translate.google.com")
+                    .header("Referer", "https://translate.google.com/")
+                    .header("X-Same-Domain", "1")
+                    .apply { if (cookies.isNotEmpty()) header("Cookie", cookies) }
+                    .post(FormBody.Builder().add("f.req", outer).build())
+                    .build()
+                val body = client.newCall(req).execute().use { resp ->
+                    if (!resp.isSuccessful) {
+                        log.append("attempt $attempt: HTTP ${resp.code}\n")
+                        return@withContext null
+                    }
+                    resp.body?.string().orEmpty()
+                }
+                val inn = parseImageRpc(body)
+                val first = inn?.optJSONArray(0)
+                val pic = first?.optString(0).orEmpty()
+                val translated = inn?.optString(2).orEmpty()
+                if (inn != null && pic.length > 1000 && translated.isNotBlank()) {
+                    val out = Base64.decode(pic, Base64.DEFAULT)
+                    val note = "SUCCESS via the direct request, attempt $attempt\nDetected: ${inn.optString(3)}\nSource text: ${inn.optString(1)}\n\n$log"
+                    return@withContext ImageTranslation(out, first?.optString(1)?.ifEmpty { null } ?: "image/jpeg", translated.trim(), note)
+                }
+                log.append("attempt $attempt: no translation (answer ${body.length} chars, ${inn?.length() ?: -1} elements)\n")
+                if (attempt < 3) delay(1500)
+            }
+            null
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            log.append("direct request failed: ${e.javaClass.simpleName} ${e.message}\n")
+            null
+        }
+    }
+
+    /** The inner JSON of the `WqWDPb` row of a batchexecute answer, or null. */
+    private fun parseImageRpc(body: String): JSONArray? {
+        for (line in body.removePrefix(")]}'").lineSequence()) {
+            if (!line.startsWith("[")) continue
+            val outer = try { JSONArray(line) } catch (e: Exception) { continue }
+            for (i in 0 until outer.length()) {
+                val row = outer.optJSONArray(i) ?: continue
+                if (row.optString(0) == "wrb.fr" && row.optString(1) == "WqWDPb") {
+                    return try { JSONArray(row.optString(2)) } catch (e: Exception) { null }
                 }
             }
         }
+        return null
     }
 
     /**
@@ -323,7 +419,7 @@ try {
     return id;
   };
 } catch(e){}
-var net=[], netImgs=[], rpcImgs=[], rpcStructs={}, rpcSeen=false, injectedAt=0, reacted=0, evalMap={}, evalList=[];
+var net=[], netImgs=[], rpcImgs=[], rpcStructs={}, rpcSeen=false, rpcText='', injectedAt=0, reacted=0, evalMap={}, evalList=[];
 function log(m){ try{ B.log(String(m)); }catch(e){} }
 function sleep(ms){ return new Promise(function(r){ setTimeout(r, ms); }); }
 function size(e){ return (e.naturalWidth||e.width||0) * (e.naturalHeight||e.height||0); }
@@ -395,6 +491,7 @@ function gotRpc(url,t){
           var inner=JSON.parse(row[2]);
           rpcStructs[row[1]]=summ(inner,0);
           var img=findImg(inner);
+          try { if(Array.isArray(inner) && typeof inner[2]==='string' && inner[2]) rpcText=inner[2]; } catch(e){}
           if(img){ rpcImgs.push(img); found++; }
           if(img || row[1]==='WqWDPb') rpcSeen=true;
         }
@@ -546,9 +643,11 @@ try {
     }
     async function finish(best, why){
       await sleep(1200); // let the page show its result buttons
-      var text='';
-      var cb=buttons().filter(function(b){ return /^copy text/i.test(b.label); })[0];
-      if(cb){ try{ cb.el.click(); await sleep(700); text=copied; }catch(x){ log('copy failed: '+x); } } else log('no copy button');
+      var text=rpcText; /* the page's own answer carries the translated text */
+      if(!text){
+        var cb=buttons().filter(function(b){ return /^copy text/i.test(b.label); })[0];
+        if(cb){ try{ cb.el.click(); await sleep(700); text=copied; }catch(x){ log('copy failed: '+x); } } else log('no copy button');
+      }
       var note='';
       note=dumpText(why||(text?'SUCCESS (kept for comparison)':'picture found, but no text'), false)+'\n\nCHOSEN PICTURE: '+best.k+' diff '+best.diff+'\nTEXT FOUND: '+JSON.stringify(text);
       B.result(best.u, text||'', note);
@@ -568,7 +667,7 @@ try {
       if(best){
         if(best.diff<0){ await finish(best,'could not compare the picture with the photo'); return; }
         if(best.diff>=1.5){ await finish(best,''); return; }
-        if(firstRpc && Date.now()-firstRpc>15000){ dump('the picture looks unchanged (difference '+best.diff.toFixed(2)+')'); B.fail('unchanged: difference '+best.diff.toFixed(2)); return; }
+        if(firstRpc && Date.now()-firstRpc>8000){ dump('the picture looks unchanged (difference '+best.diff.toFixed(2)+')'); B.fail('unchanged: difference '+best.diff.toFixed(2)); return; }
       } else if(firstRpc && Date.now()-firstRpc>8000){
         dump('the page answered without a picture'); B.fail('no picture in the answer'); return;
       }
