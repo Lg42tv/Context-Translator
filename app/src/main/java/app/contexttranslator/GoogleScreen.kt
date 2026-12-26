@@ -3,6 +3,7 @@
 package app.contexttranslator
 
 import android.widget.Toast
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -20,22 +21,19 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -44,6 +42,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
@@ -52,6 +52,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 
 /**
@@ -78,67 +79,93 @@ fun GoogleContent(vm: MainViewModel) {
                     WikiLangButton(vm.googleTrg, GOOGLE_LANGS, vm.googleSrc, { vm.updateGoogleTrg(it) }, Modifier.weight(1f))
                 }
             }
-            GoogleModelPicker(vm)
+            Spacer(Modifier.height(12.dp))
             GoogleLimitFeedback(vm.googleLimitHits)
-            OutlinedTextField(
-                value = vm.googleQuery,
-                onValueChange = { vm.typeGoogleQuery(it) },
-                modifier = Modifier.fillMaxWidth(),
+            var focused by remember { mutableStateOf(false) }
+            // One rounded box holds the text, and under the text: the transcription (left), the character count and the
+            // speaker (right), like Google's page.
+            Surface(
                 shape = RoundedCornerShape(24.dp),
-                minLines = 3,
-                maxLines = 6,
-                placeholder = { Text(stringResource(R.string.google_hint)) },
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                keyboardActions = KeyboardActions(onSearch = {
-                    focus.clearFocus()
-                    vm.googleSearch()
-                }),
-                trailingIcon = {
+                color = Color.Transparent,
+                border = BorderStroke(
+                    if (focused) 2.dp else 1.dp,
+                    if (focused) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
+                ),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column {
+                    OutlinedTextField(
+                        value = vm.googleQuery,
+                        onValueChange = { vm.typeGoogleQuery(it) },
+                        modifier = Modifier.fillMaxWidth().onFocusChanged { focused = it.isFocused },
+                        shape = RoundedCornerShape(24.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = Color.Transparent,
+                            unfocusedBorderColor = Color.Transparent,
+                            disabledBorderColor = Color.Transparent,
+                            errorBorderColor = Color.Transparent,
+                        ),
+                        minLines = 3,
+                        maxLines = 6,
+                        placeholder = { Text(stringResource(R.string.google_hint)) },
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                        keyboardActions = KeyboardActions(onSearch = {
+                            focus.clearFocus()
+                            vm.googleSearch()
+                        }),
+                        trailingIcon = {
+                            Row(
+                                Modifier.padding(end = 6.dp),
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                if (vm.googleQuery.isNotEmpty()) {
+                                    IconButton(onClick = vm::googleClear, modifier = Modifier.size(48.dp)) {
+                                        Icon(Icons.Default.Close, stringResource(R.string.clear))
+                                    }
+                                }
+                                FilledIconButton(
+                                    onClick = {
+                                        focus.clearFocus()
+                                        vm.googleSearch()
+                                    },
+                                    modifier = Modifier.size(48.dp),
+                                ) { Icon(Icons.Default.Search, stringResource(R.string.search)) }
+                            }
+                        },
+                    )
                     Row(
-                        Modifier.padding(end = 6.dp),
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
+                        Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, bottom = 4.dp),
+                        verticalAlignment = Alignment.Bottom,
                     ) {
-                        if (vm.googleQuery.isNotEmpty()) {
-                            IconButton(onClick = vm::googleClear, modifier = Modifier.size(48.dp)) {
-                                Icon(Icons.Default.Close, stringResource(R.string.clear))
+                        // Down left: Google's transcription of the typed text (only for languages not written in Latin letters).
+                        val srcTranslit = vm.googleExtra?.srcTranslit
+                        Box(Modifier.weight(1f).padding(bottom = 10.dp, end = 8.dp)) {
+                            if (vm.googleResult != null && !srcTranslit.isNullOrEmpty()) {
+                                Text(
+                                    srcTranslit,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontStyle = FontStyle.Italic,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 3,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
                             }
                         }
-                        FilledIconButton(
-                            onClick = {
-                                focus.clearFocus()
-                                vm.googleSearch()
-                            },
-                            modifier = Modifier.size(48.dp),
-                        ) { Icon(Icons.Default.Search, stringResource(R.string.search)) }
+                        // Down right: character count, then the speaker.
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            val over = vm.googleQuery.length >= GOOGLE_MAX_CHARS
+                            Text(
+                                stringResource(R.string.char_count, vm.googleQuery.length, GOOGLE_MAX_CHARS),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = if (over) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            // The language of the typed text: the chosen one, or the one Google found.
+                            val inCode = if (vm.googleSrcCode == GOOGLE_AUTO) vm.googleDetected else vm.googleSrcCode
+                            SpeakButton(onClick = { inCode?.let { vm.speakGoogle(vm.googleQuery.trim(), it) } })
+                        }
                     }
-                },
-            )
-            // Google's transcription of the typed text (only for languages not written in Latin letters).
-            val srcTranslit = vm.googleExtra?.srcTranslit
-            if (vm.googleResult != null && !srcTranslit.isNullOrEmpty()) {
-                Text(
-                    srcTranslit,
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontStyle = FontStyle.Italic,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 6.dp),
-                )
-            }
-            Row(
-                Modifier.fillMaxWidth().padding(start = 4.dp, end = 16.dp, top = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                // The language of the typed text: the chosen one, or the one Google found.
-                val inCode = if (vm.googleSrcCode == GOOGLE_AUTO) vm.googleDetected else vm.googleSrcCode
-                SpeakButton(onClick = { inCode?.let { vm.speakGoogle(vm.googleQuery.trim(), it) } })
-                Spacer(Modifier.weight(1f))
-                val over = vm.googleQuery.length >= GOOGLE_MAX_CHARS
-                Text(
-                    stringResource(R.string.char_count, vm.googleQuery.length, GOOGLE_MAX_CHARS),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = if (over) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                }
             }
         }
 
@@ -224,35 +251,6 @@ private fun GoogleResultCard(vm: MainViewModel, text: String) {
     val more = vm.googleExtra?.dictionary.orEmpty()
     if (more.isNotEmpty()) GoogleMoreCard(more)
 }
-
-/** The model choice: a small drop-down under the language bar ("Model: Web page"). */
-@Composable
-private fun GoogleModelPicker(vm: MainViewModel) {
-    var open by remember { mutableStateOf(false) }
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Start) {
-        Box {
-            TextButton(onClick = { open = true }) {
-                Text(stringResource(R.string.google_model_label, googleModelName(vm.googleModel)))
-                Icon(Icons.Default.ArrowDropDown, contentDescription = null)
-            }
-            DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-                GOOGLE_MODELS.forEach { m ->
-                    DropdownMenuItem(
-                        text = { Text(googleModelName(m)) },
-                        onClick = {
-                            open = false
-                            vm.updateGoogleModel(m)
-                        },
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun googleModelName(model: String): String =
-    stringResource(if (model == GOOGLE_MODEL_API) R.string.google_model_api else R.string.google_model_page)
 
 /** "More translations": the words Google's dictionary gives for the text, grouped by part of speech (long press copies a word). */
 @Composable

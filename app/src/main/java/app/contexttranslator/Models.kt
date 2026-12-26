@@ -78,7 +78,7 @@ const val MODE_WIKI = "w"
 const val MODE_GOOGLE = "g"
 
 /** The Google tab sends its text in the page address, so it holds at most this many characters. */
-const val GOOGLE_MAX_CHARS = 1000
+const val GOOGLE_MAX_CHARS = 5000
 
 /** [text] cut to [max] characters (never in the middle of a surrogate pair). */
 fun limitChars(text: String, max: Int = GOOGLE_MAX_CHARS): String {

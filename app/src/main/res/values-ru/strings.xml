@@ -164,9 +164,6 @@
     <string name="detect_language">Определить язык</string>
     <string name="detected_language">Определён язык: %1$s</string>
     <string name="more_translations">Другие переводы</string>
-    <string name="google_model_label">Модель: %1$s</string>
-    <string name="google_model_page">Веб-страница</string>
-    <string name="google_model_api">Напрямую (API)</string>
     <string name="char_count">%1$d / %2$d</string>
     <string name="copy_text">Копировать</string>
     <string name="credit_google">Переводы на вкладке «Перевод». Содержимое принадлежит Google LLC. Google и Google Translate — товарные знаки Google LLC.</string>

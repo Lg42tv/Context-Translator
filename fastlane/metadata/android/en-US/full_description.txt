@@ -9,7 +9,7 @@ WHAT YOU GET
 - Synonyms and antonyms for 13 languages (Arabic, German, English, Spanish, French, Hebrew, Italian, Japanese, Dutch, Polish, Portuguese, Romanian and Russian)
 - Pictures for words that have them, loaded only when you open the Images section
 - A Wikipedia tab: find an article in one language and get its title in any other Wikipedia language
-- A Translation tab: translate a word, a phrase or a text of up to 1000 characters with Google Translate, in about 250 languages, with language detection and more translations for words
+- A Translation tab: translate a word, a phrase or a text of up to 5000 characters with Google Translate, in about 250 languages, with language detection and more translations for words
 - Pronunciation with Reverso's own voices, including separate US and UK English, or your phone's built-in voice offline
 
 MADE FOR QUICK LOOKUPS

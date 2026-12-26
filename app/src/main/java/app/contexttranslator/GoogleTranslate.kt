@@ -6,6 +6,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
+import okhttp3.FormBody
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONObject
@@ -33,10 +34,6 @@ data class GoogleExtra(
     val trgTranslit: String? = null,
 )
 
-/** Where the translation text comes from: the basic web page (default) or Google's JSON endpoint directly. */
-const val GOOGLE_MODEL_PAGE = "page"
-const val GOOGLE_MODEL_API = "api"
-val GOOGLE_MODELS = listOf(GOOGLE_MODEL_PAGE, GOOGLE_MODEL_API)
 
 /** The translation plus the optional extras (null when that request failed or was not made). */
 data class GoogleResult(val text: String, val extra: GoogleExtra?)
@@ -56,6 +53,12 @@ object GoogleTranslate {
     private const val MAX_WORDS_PER_ENTRY = 8
     private const val MAX_BACK = 4
 
+    /**
+     * Above this many characters the text no longer travels in a page address (a long address can be refused): the
+     * translation then comes from the JSON endpoint, which is asked by POST.
+     */
+    const val LONG_TEXT = 800
+
     /** Text found on a real result page. */
     const val MARKER = "result-container"
 
@@ -71,7 +74,11 @@ object GoogleTranslate {
      * languages that are not written in Latin letters.
      */
     fun extrasUrl(src: String, trg: String, text: String, hl: String): String =
-        "$API?client=gtx&sl=${enc(src)}&tl=${enc(trg)}&hl=${enc(hl)}&dt=t&dt=bd&dt=rm&dj=1&q=${enc(text)}"
+        apiUrl(src, trg, hl) + "&q=${enc(text)}"
+
+    /** The same request without the text (it is sent as a form field in a POST for long texts). */
+    fun apiUrl(src: String, trg: String, hl: String): String =
+        "$API?client=gtx&sl=${enc(src)}&tl=${enc(trg)}&hl=${enc(hl)}&dt=t&dt=bd&dt=rm&dj=1"
 
     /** The translation read from the JSON answer itself (sentences[].trans), for the direct model. "" when there is none. */
     fun parseApiText(json: String): String {
@@ -192,9 +199,8 @@ class GoogleRepository {
         trg: String,
         text: String,
         hl: String,
-        model: String = GOOGLE_MODEL_PAGE,
     ): GoogleResult = coroutineScope {
-        if (model == GOOGLE_MODEL_API) return@coroutineScope translateApi(src, trg, text, hl)
+        if (text.length > GoogleTranslate.LONG_TEXT) return@coroutineScope translateApi(src, trg, text, hl)
         val extra = async {
             try {
                 fetchExtra(src, trg, text, hl)
@@ -211,8 +217,13 @@ class GoogleRepository {
     /** The JSON endpoint's status code and body. */
     private suspend fun apiBody(src: String, trg: String, text: String, hl: String): Pair<Int, String> =
         withContext(Dispatchers.IO) {
-            val req = Request.Builder()
-                .url(GoogleTranslate.extrasUrl(src, trg, text, hl))
+            val b = Request.Builder()
+            if (text.length > GoogleTranslate.LONG_TEXT) {
+                b.url(GoogleTranslate.apiUrl(src, trg, hl)).post(FormBody.Builder().add("q", text).build())
+            } else {
+                b.url(GoogleTranslate.extrasUrl(src, trg, text, hl))
+            }
+            val req = b
                 .header("User-Agent", REVERSO_UA)
                 .header("Accept", "application/json,text/plain,*/*")
                 .build()
@@ -224,7 +235,7 @@ class GoogleRepository {
         return if (code in 200..299) GoogleTranslate.parseExtra(body) else null
     }
 
-    /** The direct model: translation, detected language, more translations and transcriptions all from the one JSON answer. */
+    /** Long texts: translation, detected language, more translations and transcriptions all from the one JSON answer. */
     private suspend fun translateApi(src: String, trg: String, text: String, hl: String): GoogleResult {
         val (code, body) = apiBody(src, trg, text, hl)
         if (code !in 200..299) {

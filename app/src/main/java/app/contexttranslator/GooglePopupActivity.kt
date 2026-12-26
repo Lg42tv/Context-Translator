@@ -283,7 +283,7 @@ class GooglePopupViewModel(app: Application) : AndroidViewModel(app) {
         extra = null
         job = viewModelScope.launch {
             try {
-                val r = repo.translate(s, t, q, getApplication<Application>().uiCode(), prefs.googleModel)
+                val r = repo.translate(s, t, q, getApplication<Application>().uiCode())
                 if (id == counter) {
                     val used = if (s == GOOGLE_AUTO) r.extra?.detected?.takeIf { it.isNotEmpty() } ?: s else s
                     resultSel = s
