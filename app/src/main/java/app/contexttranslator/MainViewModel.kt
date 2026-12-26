@@ -1279,6 +1279,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     var imageFailed by mutableStateOf(false)
         private set
 
+    /** What the Google page did when it gave no picture (see [ImageFailure]); the tab can save it to a file. */
+    var imageDiagnostic by mutableStateOf<String?>(null)
+        private set
+
     /** Set with [imageFailed] when Google asked for its consent page: the page to open in the verify dialog. */
     var imageVerifyUrl by mutableStateOf<String?>(null)
         private set
@@ -1292,6 +1296,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         imageUri = uri
         imageResult = null
         imageFailed = false
+        imageDiagnostic = null
         imageVerifyUrl = null
         imageLoading = true
         val s = googleSrcCode
@@ -1307,6 +1312,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             } catch (e: Exception) {
                 SiteCheck.log(GoogleTranslate.SITE, "image failed: ${e.message}", "")
                 imageFailed = true
+                imageDiagnostic = (e as? ImageFailure)?.let { "FAILED: ${it.message}\n\n${it.diagnostic.orEmpty()}" }
                 imageVerifyUrl = (e as? ChallengeException)?.url
             } finally {
                 if (isActive) imageLoading = false // a cancelled job leaves the flag to the job that replaced it
@@ -1331,6 +1337,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         imageResult = null
         imageLoading = false
         imageFailed = false
+        imageDiagnostic = null
         imageVerifyUrl = null
     }
 

@@ -174,5 +174,6 @@
     <string name="download_image">Скачать изображение</string>
     <string name="saved_to_downloads">Сохранено в «Загрузки»</string>
     <string name="image_saved">Изображение сохранено</string>
+    <string name="save_diagnostic">Сохранить файл диагностики</string>
     <string name="credit_google">Переводы на вкладке «Перевод». Содержимое принадлежит Google LLC. Google и Google Translate — товарные знаки Google LLC.</string>
 </resources>

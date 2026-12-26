@@ -24,6 +24,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -61,6 +62,17 @@ fun ImagesContent(vm: MainViewModel) {
         if (uri != null && img != null) {
             val ok = try {
                 ctx.contentResolver.openOutputStream(uri)?.use { it.write(img.bytes) } != null
+            } catch (e: Exception) {
+                false
+            }
+            if (ok) CopyNotice.show(R.string.image_saved)
+        }
+    }
+    val saveDiagnostic = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
+        val text = vm.imageDiagnostic
+        if (uri != null && text != null) {
+            val ok = try {
+                ctx.contentResolver.openOutputStream(uri)?.use { it.write(text.toByteArray(Charsets.UTF_8)) } != null
             } catch (e: Exception) {
                 false
             }
@@ -150,6 +162,12 @@ fun ImagesContent(vm: MainViewModel) {
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.error,
                 )
+                if (vm.imageDiagnostic != null) {
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedButton(onClick = { saveDiagnostic.launch("translate-images-diagnostic.txt") }) {
+                        Text(stringResource(R.string.save_diagnostic))
+                    }
+                }
                 val verifyUrl = vm.imageVerifyUrl
                 if (verifyUrl != null) {
                     Spacer(Modifier.height(8.dp))

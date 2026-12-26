@@ -174,5 +174,6 @@
     <string name="download_image">Baixar imagem</string>
     <string name="saved_to_downloads">Salvo em Downloads</string>
     <string name="image_saved">Imagem salva</string>
+    <string name="save_diagnostic">Salvar arquivo de diagnóstico</string>
     <string name="credit_google">Traduções da aba Tradução. O conteúdo pertence à Google LLC. Google e Google Translate são marcas da Google LLC.</string>
 </resources>

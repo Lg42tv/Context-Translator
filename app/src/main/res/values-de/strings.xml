@@ -174,5 +174,6 @@
     <string name="download_image">Bild herunterladen</string>
     <string name="saved_to_downloads">In Downloads gespeichert</string>
     <string name="image_saved">Bild gespeichert</string>
+    <string name="save_diagnostic">Diagnosedatei speichern</string>
     <string name="credit_google">Übersetzungen im Tab Übersetzung. Der Inhalt gehört Google LLC. Google und Google Translate sind Marken von Google LLC.</string>
 </resources>

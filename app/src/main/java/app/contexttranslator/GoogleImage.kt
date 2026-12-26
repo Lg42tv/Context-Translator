@@ -11,6 +11,7 @@ import android.provider.MediaStore
 import android.util.Base64
 import android.view.View
 import android.webkit.JavascriptInterface
+import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
@@ -19,9 +20,8 @@ import android.webkit.WebViewClient
 import androidx.annotation.RequiresApi
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.IOException
@@ -32,31 +32,32 @@ import java.util.Locale
 /** The translated picture Google made, and the text it found in it (null when the page gave none). */
 class ImageTranslation(val bytes: ByteArray, val mime: String, val text: String?)
 
+/** The page gave no translated picture. [diagnostic] is what the page did (network calls, buttons, its HTML), if known. */
+class ImageFailure(message: String, val diagnostic: String?) : IOException(message)
+
 /**
  * The backend of the Images tab. Google's image translation has no public API, so the page itself does the work in a
  * hidden WebView: the picked photo is handed to the page's own upload field, then the translated picture (and, through
  * the page's own copy button, its text) is read back. Nothing here talks to Google except that page.
  *
  * **Written without ever seeing a result page** (only the empty page was available): the way the result is found
- * (see [DRIVER_JS]) is a set of guesses and every step writes to Logcat (tag SiteCheck) so it can be corrected.
+ * (see [DRIVER_JS]) is a set of guesses. When it fails, the page's network calls, buttons and HTML are kept in
+ * [ImageFailure.diagnostic] (the Images tab can save them to a file) so the script can be corrected.
  */
 class GoogleImageTranslator(private val appContext: Context) {
 
     suspend fun translate(uri: Uri, src: String, trg: String, hl: String): ImageTranslation {
         val (bytes, mime) = withContext(Dispatchers.IO) { readImage(uri) }
-        return withContext(Dispatchers.Main) {
-            try {
-                withTimeout(TIMEOUT_MS) { runPage(bytes, mime, src, trg, hl) }
-            } catch (e: TimeoutCancellationException) {
-                throw IOException("Google Translate: no translated image in time")
-            }
-        }
+        return withContext(Dispatchers.Main) { runPage(bytes, mime, src, trg, hl) }
     }
 
     @SuppressLint("SetJavaScriptEnabled")
     private suspend fun runPage(bytes: ByteArray, mime: String, src: String, trg: String, hl: String): ImageTranslation {
         val done = CompletableDeferred<ImageTranslation>()
+        val bridge = Bridge(done)
         val wv = WebView(appContext)
+        var started = false
+        var lastUrl = ""
         try {
             wv.settings.javaScriptEnabled = true
             wv.settings.domStorageEnabled = true
@@ -71,13 +72,12 @@ class GoogleImageTranslator(private val appContext: Context) {
             wv.layout(0, 0, 1280, 1600)
             wv.onResume()
             wv.resumeTimers()
-            wv.addJavascriptInterface(Bridge(done), "CTBridge")
-            var started = false
+            wv.addJavascriptInterface(bridge, "CTBridge")
             wv.webViewClient = object : WebViewClient() {
                 /** The photo is served to the page from here (same origin, so the page can fetch it). */
                 override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
                     val u = request.url
-                    if (u.host == "translate.google.com" && u.path == IMAGE_PATH) {
+                    if (u.host.orEmpty().startsWith("translate.google.") && u.path == IMAGE_PATH) {
                         return WebResourceResponse(
                             mime, null, 200, "OK", mapOf("Cache-Control" to "no-store"), ByteArrayInputStream(bytes),
                         )
@@ -92,6 +92,7 @@ class GoogleImageTranslator(private val appContext: Context) {
                 }
 
                 override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
+                    lastUrl = url.orEmpty()
                     if (url != null && Uri.parse(url).host == "consent.google.com") {
                         // Google's consent page: the user passes it once in the verify dialog (shared cookies).
                         done.completeExceptionally(
@@ -104,16 +105,33 @@ class GoogleImageTranslator(private val appContext: Context) {
                 }
 
                 override fun onPageFinished(view: WebView, url: String?) {
-                    if (!started && url != null && Uri.parse(url).host == "translate.google.com") {
+                    lastUrl = url.orEmpty()
+                    if (!started && url != null && Uri.parse(url).host.orEmpty().startsWith("translate.google.")) {
                         started = true
                         view.evaluateJavascript(DRIVER_JS, null)
+                    }
+                }
+
+                override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
+                    if (request.isForMainFrame) {
+                        done.completeExceptionally(ImageFailure("page error: ${error.description}", "url=${request.url}"))
+                    }
+                }
+
+                override fun onReceivedHttpError(view: WebView, request: WebResourceRequest, response: WebResourceResponse) {
+                    if (request.isForMainFrame) {
+                        done.completeExceptionally(
+                            ImageFailure("page HTTP ${response.statusCode}", "url=${request.url}"),
+                        )
                     }
                 }
             }
             wv.loadUrl(
                 "https://translate.google.com/?sl=${Uri.encode(src)}&tl=${Uri.encode(trg)}&hl=${Uri.encode(hl)}&op=images",
             )
-            return done.await()
+            val result = withTimeoutOrNull(TIMEOUT_MS) { done.await() }
+            if (result != null) return result
+            throw ImageFailure("timeout", "driver started=$started, last url=$lastUrl, bridge log:\n${bridge.logText()}")
         } finally {
             wv.stopLoading()
             wv.removeJavascriptInterface("CTBridge")
@@ -123,9 +141,20 @@ class GoogleImageTranslator(private val appContext: Context) {
 
     /** What the page's script reports back (called on a background thread). */
     internal class Bridge(private val done: CompletableDeferred<ImageTranslation>) {
+        @Volatile private var diagnostic: String? = null
+        private val lines = StringBuffer()
+
+        fun logText(): String = lines.toString()
+
         @JavascriptInterface
         fun log(message: String) {
+            lines.append(message).append('\n')
             SiteCheck.log(GoogleTranslate.SITE, "image: $message", "")
+        }
+
+        @JavascriptInterface
+        fun dump(text: String) {
+            diagnostic = text + "\n\nBRIDGE LOG:\n" + lines
         }
 
         @JavascriptInterface
@@ -143,7 +172,7 @@ class GoogleImageTranslator(private val appContext: Context) {
         @JavascriptInterface
         fun fail(reason: String) {
             SiteCheck.log(GoogleTranslate.SITE, "image failed: $reason", "")
-            done.completeExceptionally(IOException(reason))
+            done.completeExceptionally(ImageFailure(reason, diagnostic ?: lines.toString()))
         }
     }
 
@@ -173,25 +202,32 @@ class GoogleImageTranslator(private val appContext: Context) {
     }
 
     companion object {
-        private const val TIMEOUT_MS = 90_000L
+        private const val TIMEOUT_MS = 75_000L // the page's own script gives up after 60 s and reports why
         private const val MAX_BYTES = 10_000_000 // Google's limit is 10 485 760
         private const val IMAGE_PATH = "/__ct_image"
 
         /**
-         * Runs inside Google's page. 1) waits for the image upload field and hands it the photo (fetched from
-         * [IMAGE_PATH]) with a change event, then a drop event as a second try; 2) watches for new pictures, ignores the
-         * one that is the uploaded photo itself, and waits until the others stop changing (or a new Download / Copy
-         * button shows up); 3) clicks the page's own copy button with the clipboard hooked, to get the text; 4) sends
-         * the picture as a data URL. On any trouble it reports the buttons it saw, to correct this script.
+         * Runs inside Google's page.
+         * 1) Hooks fetch and XMLHttpRequest to log every call the page makes (and to keep every image the page
+         *    receives), waits for the page to finish loading, then hands the page's image upload field the photo
+         *    (fetched from [IMAGE_PATH]): a change event, and while the page has made no request of its own, a drop
+         *    event and the change event again at intervals.
+         * 2) Watches for the result: a picture the page received from the network, or a new picture / canvas in the
+         *    page that is not the uploaded photo itself; waits until it stops changing (or a new Download / Copy
+         *    button appears).
+         * 3) Clicks the page's own copy button with the clipboard hooked, to get the text.
+         * 4) Sends the picture as a data URL. On any trouble it sends [fail] with a dump of what it saw.
          */
         private val DRIVER_JS = """
 (function(){
 if (window.__ctStarted) return; window.__ctStarted = true;
 var B = window.CTBridge;
+var net=[], netImgs=[], injectedAt=0, reacted=0;
 function log(m){ try{ B.log(String(m)); }catch(e){} }
 function sleep(ms){ return new Promise(function(r){ setTimeout(r, ms); }); }
 function size(e){ return (e.naturalWidth||e.width||0) * (e.naturalHeight||e.height||0); }
 function toUrl(b){ return new Promise(function(res,rej){ var fr=new FileReader(); fr.onload=function(){res(fr.result);}; fr.onerror=rej; fr.readAsDataURL(b); }); }
+function noisy(u){ return /play\.google\.com\/log|gen_204|\/csi\b|doubleclick|\/log\?/.test(u); }
 function cands(){
   var out=[], all=document.querySelectorAll('img,canvas');
   for (var i=0;i<all.length;i++){
@@ -216,6 +252,56 @@ async function dataUrl(e){
   if (s.indexOf('data:')===0) return s;
   var r=await fetch(s); return await toUrl(await r.blob());
 }
+function dump(reason){
+  try {
+    var html=document.documentElement.outerHTML.replace(/<script[\s\S]*?<\/script>/g,'').replace(/<style[\s\S]*?<\/style>/g,'').replace(/<svg[\s\S]*?<\/svg>/g,'<svg/>');
+    var s='REASON: '+reason+'\n\nURL: '+location.href+'\n\nNETLOG ('+net.length+'):\n'+JSON.stringify(net,null,1)+'\n\nIMAGES RECEIVED FROM NETWORK: '+netImgs.length+'\nPICTURES IN PAGE: '+cands().map(function(e){ return e.tagName+' '+size(e)+' '+String(e.currentSrc||e.src||'').slice(0,80); }).join(' ; ')+'\n\nBUTTONS: '+buttons().map(function(b){return b.label;}).join(' | ')+'\n\nHTML:\n'+html.slice(0,2500000);
+    B.dump(s);
+  } catch(e){ log('dump failed: '+e); }
+}
+try {
+  var of=window.fetch;
+  window.fetch=function(input, init){
+    var url=(typeof input==='string')?input:((input&&input.url)||'');
+    var rec={t:Date.now(), kind:'fetch', method:(init&&init.method)||(input&&input.method)||'GET', url:String(url).slice(0,300)};
+    var own=String(url).indexOf('__ct_image')>=0;
+    if(!own){ net.push(rec); if(injectedAt && !noisy(rec.url)) reacted++; }
+    return of.apply(this, arguments).then(function(resp){
+      try {
+        var ct=resp.headers.get('content-type')||''; rec.status=resp.status; rec.ct=ct.slice(0,60);
+        if(!own){
+          if(ct.indexOf('image/')===0){ resp.clone().blob().then(toUrl).then(function(u){ netImgs.push(u); rec.img=true; }).catch(function(){}); }
+          else if(/json|text|protobuf|x-www/.test(ct)){ resp.clone().text().then(function(t){ rec.len=t.length; rec.head=t.slice(0,300); }).catch(function(){}); }
+        }
+      } catch(e){}
+      return resp;
+    });
+  };
+} catch(e){ log('fetch hook failed: '+e); }
+try {
+  var oo=XMLHttpRequest.prototype.open, os=XMLHttpRequest.prototype.send;
+  XMLHttpRequest.prototype.open=function(m,u){ this.__ct={t:0,kind:'xhr',method:m,url:String(u).slice(0,300)}; return oo.apply(this, arguments); };
+  XMLHttpRequest.prototype.send=function(body){
+    var rec=this.__ct, self=this;
+    if(rec){
+      rec.t=Date.now(); rec.body=(typeof body==='string')?body.length:((body&&body.size)||0);
+      net.push(rec); if(injectedAt && !noisy(rec.url)) reacted++;
+      this.addEventListener('loadend', function(){
+        try {
+          var ct=self.getResponseHeader('content-type')||''; rec.status=self.status; rec.ct=ct.slice(0,60);
+          if(ct.indexOf('image/')===0 && self.response){
+            var b=self.response;
+            if(b instanceof Blob) toUrl(b).then(function(u){ netImgs.push(u); rec.img=true; });
+            else if(b instanceof ArrayBuffer) toUrl(new Blob([b],{type:ct})).then(function(u){ netImgs.push(u); rec.img=true; });
+          } else if(/json|text|protobuf|x-www/.test(ct) && (self.responseType===''||self.responseType==='text')){
+            var t=self.responseText||''; rec.len=t.length; rec.head=t.slice(0,300);
+          }
+        } catch(e){}
+      });
+    }
+    return os.apply(this, arguments);
+  };
+} catch(e){ log('xhr hook failed: '+e); }
 var copied='';
 try { navigator.clipboard.writeText=function(t){ copied=String(t); return Promise.resolve(); }; } catch(e){}
 try {
@@ -224,54 +310,67 @@ try {
 } catch(e){}
 (async function main(){
   try {
+    for (var w=0; w<50 && document.readyState!=='complete'; w++) await sleep(200);
+    await sleep(2500); // let the page's own script start listening
     var inp=null;
     for (var k=0;k<40 && !inp;k++){
       var ins=document.querySelectorAll('input[type=file]');
       for (var i=0;i<ins.length;i++){ if((ins[i].accept||'').indexOf('image')>=0){ inp=ins[i]; break; } }
       if(!inp) await sleep(500);
     }
-    if(!inp){ B.fail('no image upload field, buttons: '+buttons().map(function(b){return b.label;}).join('|')); return; }
+    if(!inp){ dump('no image upload field'); B.fail('no image upload field'); return; }
     var base=new Set(cands()), baseLabels=labelSet();
     var blob=await (await fetch('/__ct_image')).blob();
     var orig=await toUrl(blob);
     var ext=blob.type==='image/png'?'png':(blob.type==='image/webp'?'webp':'jpg');
-    var f=new File([blob],'photo.'+ext,{type:blob.type});
-    var dt=new DataTransfer(); dt.items.add(f);
-    inp.files=dt.files;
-    inp.dispatchEvent(new Event('input',{bubbles:true}));
-    inp.dispatchEvent(new Event('change',{bubbles:true}));
-    log('photo handed to the upload field');
-    var t0=Date.now(), stable=0, last='', dropped=false, cache=new Map();
-    while (Date.now()-t0<80000){
+    function give(kind){
+      var f=new File([blob],'photo.'+ext,{type:blob.type});
+      var dt=new DataTransfer(); dt.items.add(f);
+      if(!injectedAt) injectedAt=Date.now();
+      if(kind==='change'){
+        inp.files=dt.files;
+        inp.dispatchEvent(new Event('input',{bubbles:true}));
+        inp.dispatchEvent(new Event('change',{bubbles:true}));
+      } else {
+        var z=inp; while(z && !((z.getAttribute&&z.getAttribute('jsaction')||'').indexOf('dragover')>=0)) z=z.parentElement;
+        if(!z) z=document.body;
+        z.dispatchEvent(new DragEvent('drop',{bubbles:true,cancelable:true,dataTransfer:dt}));
+      }
+      log('photo handed over ('+kind+')');
+    }
+    var plan=[['change',0],['drop',9000],['change',20000],['drop',30000],['change',42000]];
+    var t0=Date.now(), stable=0, last='', cache=new Map(), step=0;
+    while (Date.now()-t0<60000){
+      while (step<plan.length && Date.now()-t0>=plan[step][1]){
+        if(step===0 || reacted===0) give(plan[step][0]);
+        step++;
+      }
       await sleep(700);
       var fresh=cands().filter(function(e){ return !base.has(e); });
-      if (!dropped && fresh.length===0 && Date.now()-t0>9000){
-        dropped=true;
-        var z=inp; while(z && !((z.getAttribute&&z.getAttribute('jsaction')||'').indexOf('dragover')>=0)) z=z.parentElement;
-        if(z){ var d2=new DataTransfer(); d2.items.add(f); z.dispatchEvent(new DragEvent('drop',{bubbles:true,cancelable:true,dataTransfer:d2})); log('tried a drop event'); }
-      }
       var results=[];
       for (var i=0;i<fresh.length;i++){
         var e=fresh[i];
         if(!cache.has(e)){ try { cache.set(e, await dataUrl(e)); } catch(x){ cache.set(e, null); log('cannot read a picture: '+x); } }
         var u=cache.get(e);
-        if(u && u!==orig) results.push({el:e, url:u});
+        if(u && u!==orig) results.push(u);
       }
-      var key=fresh.length+':'+results.length+':'+(results.length?size(results[results.length-1].el):0);
-      stable = (key===last && results.length>0) ? stable+1 : 0; last=key;
+      var net2=netImgs.filter(function(u){ return u!==orig; });
+      var pick=net2.length?net2[net2.length-1]:(results.length?results[results.length-1]:null);
+      var key=net2.length+':'+results.length+':'+(pick?pick.length:0);
+      stable=(key===last && pick)?stable+1:0; last=key;
       var newBtns=buttons().filter(function(b){ return !baseLabels[b.label]; });
       var hasNew=newBtns.some(function(b){ return /download|copy|share/i.test(b.label); });
-      if (results.length>0 && ((hasNew && stable>=2) || stable>=15)){
+      if (pick && ((hasNew && stable>=2) || stable>=(net2.length?3:15))){
         var text='';
         var cb=newBtns.filter(function(b){ return /copy/i.test(b.label); })[0];
         if(cb){ try{ cb.el.click(); await sleep(500); text=copied; }catch(x){ log('copy failed: '+x); } }
         else log('no copy button; new buttons: '+newBtns.map(function(b){return b.label;}).join('|'));
-        B.result(results[results.length-1].url, text||'');
+        B.result(pick, text||'');
         return;
       }
     }
-    B.fail('timeout; pictures='+cands().length+', buttons: '+buttons().map(function(b){return b.label;}).join('|'));
-  } catch(e){ B.fail('script error: '+e); }
+    dump('timeout'); B.fail('timeout');
+  } catch(e){ dump('script error: '+e); B.fail('script error: '+e); }
 })();
 })();
 """

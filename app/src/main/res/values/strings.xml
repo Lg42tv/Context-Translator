@@ -177,5 +177,6 @@
     <string name="download_image">Download image</string>
     <string name="saved_to_downloads">Saved to Downloads</string>
     <string name="image_saved">Image saved</string>
+    <string name="save_diagnostic">Save diagnostic file</string>
     <string name="credit_google">Translations in the Translation tab. Content belongs to Google LLC. Google and Google Translate are trademarks of Google LLC.</string>
 </resources>
