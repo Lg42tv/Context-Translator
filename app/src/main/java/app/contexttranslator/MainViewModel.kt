@@ -1306,7 +1306,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val app = getApplication<Application>()
         imageJob = viewModelScope.launch {
             try {
-                imageResult = GoogleImageTranslator(app).translate(uri, s, t, app.uiCode())
+                val r = GoogleImageTranslator(app).translate(uri, s, t, app.uiCode())
+                imageResult = r
+                imageDiagnostic = r.note // only set when Google gave a picture but no text to copy
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {

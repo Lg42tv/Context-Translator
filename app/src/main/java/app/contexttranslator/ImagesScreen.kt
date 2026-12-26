@@ -153,6 +153,11 @@ fun ImagesContent(vm: MainViewModel) {
                                 Icon(painterResource(R.drawable.ic_copy), stringResource(R.string.copy_text))
                             }
                         }
+                        if (img.text == null && vm.imageDiagnostic != null) {
+                            OutlinedButton(onClick = { saveDiagnostic.launch("translate-images-diagnostic.txt") }) {
+                                Text(stringResource(R.string.save_diagnostic))
+                            }
+                        }
                     }
                 }
             }

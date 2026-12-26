@@ -30,7 +30,7 @@ import java.util.Date
 import java.util.Locale
 
 /** The translated picture Google made, and the text it found in it (null when the page gave none). */
-class ImageTranslation(val bytes: ByteArray, val mime: String, val text: String?)
+class ImageTranslation(val bytes: ByteArray, val mime: String, val text: String?, val note: String? = null)
 
 /** The page gave no translated picture. [diagnostic] is what the page did (network calls, buttons, its HTML), if known. */
 class ImageFailure(message: String, val diagnostic: String?) : IOException(message)
@@ -158,12 +158,12 @@ class GoogleImageTranslator(private val appContext: Context) {
         }
 
         @JavascriptInterface
-        fun result(dataUrl: String, text: String) {
+        fun result(dataUrl: String, text: String, note: String) {
             try {
                 val mime = dataUrl.substringAfter("data:").substringBefore(";").ifEmpty { "image/png" }
                 val bytes = Base64.decode(dataUrl.substringAfter("base64,"), Base64.DEFAULT)
                 if (bytes.isEmpty()) throw IOException("empty image")
-                done.complete(ImageTranslation(bytes, mime, text.trim().ifEmpty { null }))
+                done.complete(ImageTranslation(bytes, mime, text.trim().ifEmpty { null }, note.ifEmpty { null }))
             } catch (e: Exception) {
                 done.completeExceptionally(e)
             }
@@ -252,12 +252,56 @@ async function dataUrl(e){
   if (s.indexOf('data:')===0) return s;
   var r=await fetch(s); return await toUrl(await r.blob());
 }
-function dump(reason){
+var rpcImg=null, rpcSeen=false, rpcStruct=null;
+function findImg(v){
+  if(typeof v==='string'){
+    var m=/^(\/9j\/|iVBORw0KGgo|UklGR)/.exec(v);
+    if(m && v.length>1000){ return 'data:'+(m[1]==='/9j/'?'image/jpeg':(m[1]==='iVBORw0KGgo'?'image/png':'image/webp'))+';base64,'+v; }
+    return null;
+  }
+  if(Array.isArray(v)){ for(var i=0;i<v.length;i++){ var r=findImg(v[i]); if(r) return r; } }
+  return null;
+}
+function summ(v,d){
+  if(typeof v==='string') return v.length>80?('<str '+v.length+'>'):v;
+  if(v===null||typeof v!=='object') return v;
+  if(!Array.isArray(v)) return '<obj>';
+  if(d>7) return '<deep>';
+  return v.map(function(x){ return summ(x,d+1); });
+}
+/* The page's own image translation call: batchexecute rpc WqWDPb, whose answer holds the finished picture as base64. */
+function parseRpc(t){
   try {
+    var lines=t.replace(/^\)\]\}'\s*/,'').split('\n');
+    var outer=JSON.parse(lines[1]);
+    for (var i=0;i<outer.length;i++){
+      var row=outer[i];
+      if(row && row[0]==='wrb.fr' && row[1]==='WqWDPb' && typeof row[2]==='string'){
+        var inner=JSON.parse(row[2]);
+        return {img:findImg(inner), struct:summ(inner,0)};
+      }
+    }
+  } catch(e){ log('rpc parse failed: '+e); }
+  var m=/(\/9j\/[A-Za-z0-9+\/\\=]{1000,})/.exec(t);
+  if(m) return {img:'data:image/jpeg;base64,'+m[1].replace(/\\/g,''), struct:'(found by pattern)'};
+  return null;
+}
+function gotRpc(t){
+  rpcSeen=true;
+  var r=parseRpc(t);
+  if(r){ rpcImg=r.img; rpcStruct=r.struct; log('rpc WqWDPb parsed, image '+(r.img?r.img.length:'none')); }
+  else log('rpc WqWDPb could not be parsed');
+}
+function dumpText(reason, withHtml){
+  var s='REASON: '+reason+'\n\nURL: '+location.href+'\n\nNETLOG ('+net.length+'):\n'+JSON.stringify(net,null,1)+'\n\nIMAGES RECEIVED FROM NETWORK: '+netImgs.length+'\nPICTURES IN PAGE: '+cands().map(function(e){ return e.tagName+' '+size(e)+' '+String(e.currentSrc||e.src||'').slice(0,80); }).join(' ; ')+'\n\nRPC WqWDPb: seen='+rpcSeen+' image='+(rpcImg?rpcImg.length:'none')+'\nRPC STRUCTURE: '+JSON.stringify(rpcStruct)+'\n\nBUTTONS: '+buttons().map(function(b){return b.label;}).join(' | ');
+  if(withHtml){
     var html=document.documentElement.outerHTML.replace(/<script[\s\S]*?<\/script>/g,'').replace(/<style[\s\S]*?<\/style>/g,'').replace(/<svg[\s\S]*?<\/svg>/g,'<svg/>');
-    var s='REASON: '+reason+'\n\nURL: '+location.href+'\n\nNETLOG ('+net.length+'):\n'+JSON.stringify(net,null,1)+'\n\nIMAGES RECEIVED FROM NETWORK: '+netImgs.length+'\nPICTURES IN PAGE: '+cands().map(function(e){ return e.tagName+' '+size(e)+' '+String(e.currentSrc||e.src||'').slice(0,80); }).join(' ; ')+'\n\nBUTTONS: '+buttons().map(function(b){return b.label;}).join(' | ')+'\n\nHTML:\n'+html.slice(0,2500000);
-    B.dump(s);
-  } catch(e){ log('dump failed: '+e); }
+    s+='\n\nRESOURCES LOADED BY THE PAGE (all kinds, incl. frames): '+performance.getEntriesByType('resource').slice(-250).map(function(r){ return r.initiatorType+' '+Math.round(r.transferSize||r.encodedBodySize||0)+' '+String(r.name).slice(0,160); }).join('\n')+'\n\nFRAMES: '+Array.prototype.map.call(document.querySelectorAll('iframe,form'),function(f){ return f.tagName+' '+String(f.src||f.action||'').slice(0,160); }).join(' ; ')+'\n\nHTML:\n'+html.slice(0,2500000);
+  }
+  return s;
+}
+function dump(reason){
+  try { B.dump(dumpText(reason, true)); } catch(e){ log('dump failed: '+e); }
 }
 try {
   var of=window.fetch;
@@ -271,7 +315,7 @@ try {
         var ct=resp.headers.get('content-type')||''; rec.status=resp.status; rec.ct=ct.slice(0,60);
         if(!own){
           if(ct.indexOf('image/')===0){ resp.clone().blob().then(toUrl).then(function(u){ netImgs.push(u); rec.img=true; }).catch(function(){}); }
-          else if(/json|text|protobuf|x-www/.test(ct)){ resp.clone().text().then(function(t){ rec.len=t.length; rec.head=t.slice(0,300); }).catch(function(){}); }
+          else if(/json|text|protobuf|x-www/.test(ct)){ resp.clone().text().then(function(t){ rec.len=t.length; rec.head=t.slice(0,300); if(rec.url.indexOf('rpcids=WqWDPb')>=0) gotRpc(t); }).catch(function(){}); }
         }
       } catch(e){}
       return resp;
@@ -294,7 +338,7 @@ try {
             if(b instanceof Blob) toUrl(b).then(function(u){ netImgs.push(u); rec.img=true; });
             else if(b instanceof ArrayBuffer) toUrl(new Blob([b],{type:ct})).then(function(u){ netImgs.push(u); rec.img=true; });
           } else if(/json|text|protobuf|x-www/.test(ct) && (self.responseType===''||self.responseType==='text')){
-            var t=self.responseText||''; rec.len=t.length; rec.head=t.slice(0,300);
+            var t=self.responseText||''; rec.len=t.length; rec.head=t.slice(0,300); if(rec.url.indexOf('rpcids=WqWDPb')>=0) gotRpc(t);
           }
         } catch(e){}
       });
@@ -346,6 +390,18 @@ try {
         step++;
       }
       await sleep(700);
+      if (rpcSeen && Date.now()-t0>1500){
+        if(!rpcImg){ dump('the image call answered without a picture'); B.fail('no picture in the answer'); return; }
+        await sleep(1500); // let the page show its result buttons
+        var text2='';
+        var cb2=buttons().filter(function(b){ return /^copy text/i.test(b.label); })[0];
+        if(cb2){ try{ cb2.el.click(); await sleep(700); text2=copied; }catch(x){ log('copy failed: '+x); } }
+        else log('no copy button');
+        var note='';
+        if(!text2){ log('no text from the copy button'); note=dumpText('picture found, but no text', false); }
+        B.result(rpcImg, text2||'', note);
+        return;
+      }
       var fresh=cands().filter(function(e){ return !base.has(e); });
       var results=[];
       for (var i=0;i<fresh.length;i++){
@@ -365,7 +421,7 @@ try {
         var cb=newBtns.filter(function(b){ return /copy/i.test(b.label); })[0];
         if(cb){ try{ cb.el.click(); await sleep(500); text=copied; }catch(x){ log('copy failed: '+x); } }
         else log('no copy button; new buttons: '+newBtns.map(function(b){return b.label;}).join('|'));
-        B.result(pick, text||'');
+        B.result(pick, text||'', '');
         return;
       }
     }
