@@ -246,7 +246,14 @@ class GoogleImageTranslator(private val appContext: Context) {
                 val mime = dataUrl.substringAfter("data:").substringBefore(";").ifEmpty { "image/png" }
                 val bytes = Base64.decode(dataUrl.substringAfter("base64,"), Base64.DEFAULT)
                 if (bytes.isEmpty()) throw IOException("empty image")
-                done.complete(ImageTranslation(bytes, mime, text.trim().ifEmpty { null }, note.ifEmpty { null }))
+                val cookieNames = try {
+                    CookieManager.getInstance().getCookie("https://translate.google.com").orEmpty()
+                        .split(';').joinToString(", ") { it.substringBefore('=').trim() }
+                } catch (e: Exception) {
+                    "?"
+                }
+                val full = note + "\n\nCOOKIE NAMES: " + cookieNames + "\n\nBRIDGE LOG:\n" + lines
+                done.complete(ImageTranslation(bytes, mime, text.trim().ifEmpty { null }, full))
             } catch (e: Exception) {
                 done.completeExceptionally(e)
             }
@@ -543,7 +550,7 @@ try {
       var cb=buttons().filter(function(b){ return /^copy text/i.test(b.label); })[0];
       if(cb){ try{ cb.el.click(); await sleep(700); text=copied; }catch(x){ log('copy failed: '+x); } } else log('no copy button');
       var note='';
-      if(why || !text) note=dumpText(why||'picture found, but no text', false);
+      note=dumpText(why||(text?'SUCCESS (kept for comparison)':'picture found, but no text'), false)+'\n\nCHOSEN PICTURE: '+best.k+' diff '+best.diff+'\nTEXT FOUND: '+JSON.stringify(text);
       B.result(best.u, text||'', note);
     }
     var plan=[['change',0],['drop',9000],['change',20000],['drop',30000],['change',42000]];
