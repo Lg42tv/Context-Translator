@@ -9,7 +9,10 @@ import android.net.Uri
 import android.os.Environment
 import android.provider.MediaStore
 import android.util.Base64
+import android.view.MotionEvent
 import android.view.View
+import android.view.ViewGroup
+import android.widget.FrameLayout
 import android.webkit.JavascriptInterface
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
@@ -46,16 +49,29 @@ class ImageFailure(message: String, val diagnostic: String?) : IOException(messa
  */
 class GoogleImageTranslator(private val appContext: Context) {
 
-    suspend fun translate(uri: Uri, src: String, trg: String, hl: String): ImageTranslation {
+    /**
+     * [host] is a view of the screen (the activity's content frame): the page is put into it, nearly transparent and
+     * untouchable, because a page that is not attached to a window is treated as hidden and does not take its next
+     * step (the real translation call never came). Without a host the page stays detached.
+     */
+    suspend fun translate(uri: Uri, src: String, trg: String, hl: String, host: ViewGroup? = null): ImageTranslation {
         val (bytes, mime) = withContext(Dispatchers.IO) { readImage(uri) }
-        return withContext(Dispatchers.Main) { runPage(bytes, mime, src, trg, hl) }
+        return withContext(Dispatchers.Main) { runPage(bytes, mime, src, trg, hl, host) }
+    }
+
+    /** A WebView that shows nothing to the user and takes no touches. */
+    private class GhostWebView(c: Context) : WebView(c) {
+        override fun onTouchEvent(event: MotionEvent?): Boolean = false
+        override fun dispatchTouchEvent(ev: MotionEvent?): Boolean = false
     }
 
     @SuppressLint("SetJavaScriptEnabled")
-    private suspend fun runPage(bytes: ByteArray, mime: String, src: String, trg: String, hl: String): ImageTranslation {
+    private suspend fun runPage(
+        bytes: ByteArray, mime: String, src: String, trg: String, hl: String, host: ViewGroup?,
+    ): ImageTranslation {
         val done = CompletableDeferred<ImageTranslation>()
         val bridge = Bridge(done)
-        val wv = WebView(appContext)
+        val wv = GhostWebView(host?.context ?: appContext)
         var started = false
         var lastUrl = ""
         try {
@@ -64,12 +80,21 @@ class GoogleImageTranslator(private val appContext: Context) {
             wv.settings.allowFileAccess = false
             wv.settings.cacheMode = WebSettings.LOAD_DEFAULT
             wv.settings.userAgentString = REVERSO_UA // the same agent as the other Google requests and the verify dialog
-            // Not on screen, but with a real size so the page lays itself out like on a desktop.
-            wv.measure(
-                View.MeasureSpec.makeMeasureSpec(1280, View.MeasureSpec.EXACTLY),
-                View.MeasureSpec.makeMeasureSpec(1600, View.MeasureSpec.EXACTLY),
-            )
-            wv.layout(0, 0, 1280, 1600)
+            wv.isFocusable = false
+            wv.isFocusableInTouchMode = false
+            wv.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+            if (host != null) {
+                // Under the app's own screen and almost transparent, but really attached and drawn.
+                wv.alpha = 0.01f
+                host.addView(wv, 0, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+            } else {
+                // No window to attach to: a real size, so the page at least lays itself out.
+                wv.measure(
+                    View.MeasureSpec.makeMeasureSpec(1280, View.MeasureSpec.EXACTLY),
+                    View.MeasureSpec.makeMeasureSpec(1600, View.MeasureSpec.EXACTLY),
+                )
+                wv.layout(0, 0, 1280, 1600)
+            }
             wv.onResume()
             wv.resumeTimers()
             wv.addJavascriptInterface(bridge, "CTBridge")
@@ -135,6 +160,7 @@ class GoogleImageTranslator(private val appContext: Context) {
         } finally {
             wv.stopLoading()
             wv.removeJavascriptInterface("CTBridge")
+            host?.removeView(wv)
             wv.destroy()
         }
     }
@@ -222,6 +248,17 @@ class GoogleImageTranslator(private val appContext: Context) {
 (function(){
 if (window.__ctStarted) return; window.__ctStarted = true;
 var B = window.CTBridge;
+/* A page that thinks it is hidden pauses its work: say it is visible, and make sure animation frames run. */
+try { Object.defineProperty(document,'hidden',{get:function(){ return false; }}); Object.defineProperty(document,'visibilityState',{get:function(){ return 'visible'; }}); } catch(e){}
+try {
+  var raf0=window.requestAnimationFrame;
+  window.requestAnimationFrame=function(cb){
+    var done=false;
+    var id=raf0.call(window,function(t){ if(!done){ done=true; cb(t); } });
+    setTimeout(function(){ if(!done){ done=true; cb(performance.now()); } }, 100);
+    return id;
+  };
+} catch(e){}
 var net=[], netImgs=[], rpcImgs=[], rpcStructs={}, rpcSeen=false, injectedAt=0, reacted=0, evalMap={}, evalList=[];
 function log(m){ try{ B.log(String(m)); }catch(e){} }
 function sleep(ms){ return new Promise(function(r){ setTimeout(r, ms); }); }
@@ -229,6 +266,17 @@ function size(e){ return (e.naturalWidth||e.width||0) * (e.naturalHeight||e.heig
 function toUrl(b){ return new Promise(function(res,rej){ var fr=new FileReader(); fr.onload=function(){res(fr.result);}; fr.onerror=rej; fr.readAsDataURL(b); }); }
 function noisy(u){ return /play\.google\.com\/log|gen_204|\/csi\b|doubleclick|\/log\?/.test(u); }
 function collapse(b){ try { return String(b).replace(/(?:[A-Za-z0-9+\/=_-]|%2B|%2F|%3D){200,}/g,function(m){ return '<long '+m.length+'>'; }).slice(0,1500); } catch(e){ return ''; } }
+function bodyText(b){
+  try {
+    if(b==null) return Promise.resolve('');
+    if(typeof b==='string') return Promise.resolve(b);
+    if(b instanceof URLSearchParams) return Promise.resolve(b.toString());
+    if(b instanceof Blob) return b.text();
+    if(b instanceof ArrayBuffer || ArrayBuffer.isView(b)) return Promise.resolve(new TextDecoder().decode(b));
+    if(b instanceof FormData){ var o=[]; b.forEach(function(v,k){ o.push(k+'='+(typeof v==='string'?v:'<file '+(v.size||0)+'>')); }); return Promise.resolve(o.join('&')); }
+  } catch(e){}
+  return Promise.resolve('<'+((b&&b.constructor&&b.constructor.name)||typeof b)+'>');
+}
 function cands(){
   var out=[], all=document.querySelectorAll('img,canvas');
   for (var i=0;i<all.length;i++){
@@ -327,7 +375,8 @@ try {
     var rec={t:Date.now(), kind:'fetch', method:(init&&init.method)||(input&&input.method)||'GET', url:String(url).slice(0,300)};
     var own=String(url).indexOf('__ct_image')>=0;
     var body=init&&init.body;
-    if(typeof body==='string') rec.req=collapse(body); else if(body && typeof body==='object' && body.constructor && body.constructor.name==='URLSearchParams') rec.req=collapse(body.toString());
+    if(body!=null) bodyText(body).then(function(t){ rec.req=collapse(t); }).catch(function(){});
+    else if(input && typeof input==='object' && typeof input.clone==='function') { try { input.clone().text().then(function(t){ rec.req=collapse(t); }).catch(function(){}); } catch(e){} }
     if(!own){ net.push(rec); if(injectedAt && !noisy(rec.url)) reacted++; }
     return of.apply(this, arguments).then(function(resp){
       try {
@@ -455,7 +504,7 @@ try {
       if(best){
         if(best.diff<0){ await finish(best,'could not compare the picture with the photo'); return; }
         if(best.diff>=1.5){ await finish(best,''); return; }
-        if(firstRpc && Date.now()-firstRpc>15000){ await finish(best,'the picture looks unchanged (difference '+best.diff.toFixed(2)+')'); return; }
+        if(firstRpc && Date.now()-firstRpc>15000){ dump('the picture looks unchanged (difference '+best.diff.toFixed(2)+')'); B.fail('unchanged: difference '+best.diff.toFixed(2)); return; }
       } else if(firstRpc && Date.now()-firstRpc>8000){
         dump('the page answered without a picture'); B.fail('no picture in the answer'); return;
       }

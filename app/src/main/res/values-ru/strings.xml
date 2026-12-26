@@ -171,6 +171,7 @@
     <string name="image_hint">Выберите фото с текстом для перевода</string>
     <string name="image_translating">Перевод изображения…</string>
     <string name="image_failed">Google не вернул переведённое изображение. Попробуйте другое изображение или повторите попытку.</string>
+    <string name="image_unchanged">Google вернул изображение без изменений. Возможно, на нём нет текста на выбранном исходном языке.</string>
     <string name="download_image">Скачать изображение</string>
     <string name="saved_to_downloads">Сохранено в «Загрузки»</string>
     <string name="image_saved">Изображение сохранено</string>

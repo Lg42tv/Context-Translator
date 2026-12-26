@@ -171,6 +171,7 @@
     <string name="image_hint">اختر صورة تحتوي على نص لترجمتها</string>
     <string name="image_translating">جارٍ ترجمة الصورة…</string>
     <string name="image_failed">لم تُرجع Google صورة مترجمة. جرّب صورة أخرى أو أعد المحاولة.</string>
+    <string name="image_unchanged">أعادت Google الصورة دون تغيير. ربما لا تحتوي على نص بلغة المصدر المختارة.</string>
     <string name="download_image">تنزيل الصورة</string>
     <string name="saved_to_downloads">تم الحفظ في التنزيلات</string>
     <string name="image_saved">تم حفظ الصورة</string>

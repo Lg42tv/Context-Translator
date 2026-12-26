@@ -1279,6 +1279,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     var imageFailed by mutableStateOf(false)
         private set
 
+    /** The failure was "Google returned the picture unchanged" (no text found, or its translation step did not run). */
+    var imageUnchanged by mutableStateOf(false)
+        private set
+
+    /** A view of the screen the hidden Google page is attached to (set by the Images tab while it is shown). */
+    var imageHost: android.view.ViewGroup? = null
+
     /** What the Google page did when it gave no picture (see [ImageFailure]); the tab can save it to a file. */
     var imageDiagnostic by mutableStateOf<String?>(null)
         private set
@@ -1296,6 +1303,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         imageUri = uri
         imageResult = null
         imageFailed = false
+        imageUnchanged = false
         imageDiagnostic = null
         imageVerifyUrl = null
         imageLoading = true
@@ -1306,7 +1314,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val app = getApplication<Application>()
         imageJob = viewModelScope.launch {
             try {
-                val r = GoogleImageTranslator(app).translate(uri, s, t, app.uiCode())
+                val r = GoogleImageTranslator(app).translate(uri, s, t, app.uiCode(), imageHost)
                 imageResult = r
                 imageDiagnostic = r.note // only set when Google gave a picture but no text to copy
             } catch (e: CancellationException) {
@@ -1314,6 +1322,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             } catch (e: Exception) {
                 SiteCheck.log(GoogleTranslate.SITE, "image failed: ${e.message}", "")
                 imageFailed = true
+                imageUnchanged = e is ImageFailure && e.message.orEmpty().startsWith("unchanged")
                 imageDiagnostic = (e as? ImageFailure)?.let { "FAILED: ${it.message}\n\n${it.diagnostic.orEmpty()}" }
                 imageVerifyUrl = (e as? ChallengeException)?.url
             } finally {
@@ -1339,6 +1348,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         imageResult = null
         imageLoading = false
         imageFailed = false
+        imageUnchanged = false
         imageDiagnostic = null
         imageVerifyUrl = null
     }
@@ -1351,6 +1361,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     override fun onCleared() {
+        imageHost = null
         flushHistory()
         speaker.shutdown()
         super.onCleared()

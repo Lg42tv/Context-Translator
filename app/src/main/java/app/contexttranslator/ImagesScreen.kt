@@ -1,6 +1,10 @@
 package app.contexttranslator
 
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
 import android.os.Build
+import android.view.ViewGroup
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -28,6 +32,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -80,6 +85,12 @@ fun ImagesContent(vm: MainViewModel) {
         }
     }
     var verifyOpen by remember { mutableStateOf(false) }
+    // The hidden Google page is attached to the activity's content frame while this tab is shown.
+    DisposableEffect(Unit) {
+        val host = ctx.findActivity()?.findViewById<ViewGroup>(android.R.id.content)
+        vm.imageHost = host
+        onDispose { if (vm.imageHost === host) vm.imageHost = null }
+    }
     LaunchedEffect(vm.googleSrcCode, vm.googleTrgCode) { vm.retranslateImageIfLanguagesChanged() }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp)) {
@@ -163,7 +174,7 @@ fun ImagesContent(vm: MainViewModel) {
             }
             vm.imageFailed -> {
                 Text(
-                    stringResource(R.string.image_failed),
+                    stringResource(if (vm.imageUnchanged) R.string.image_unchanged else R.string.image_failed),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.error,
                 )
@@ -192,4 +203,10 @@ fun ImagesContent(vm: MainViewModel) {
             )
         }
     }
+}
+
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
 }

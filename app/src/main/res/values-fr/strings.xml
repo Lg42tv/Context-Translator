@@ -171,6 +171,7 @@
     <string name="image_hint">Choisissez une photo contenant du texte à traduire</string>
     <string name="image_translating">Traduction de l’image…</string>
     <string name="image_failed">Google n’a pas renvoyé d’image traduite. Essayez une autre image ou réessayez.</string>
+    <string name="image_unchanged">Google a renvoyé l’image inchangée. Elle ne contient peut-être pas de texte dans la langue source choisie.</string>
     <string name="download_image">Télécharger l’image</string>
     <string name="saved_to_downloads">Enregistré dans Téléchargements</string>
     <string name="image_saved">Image enregistrée</string>
