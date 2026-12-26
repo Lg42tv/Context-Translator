@@ -63,6 +63,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -426,11 +427,27 @@ private fun ModeSwitch(tabs: List<String>, mode: String, onChange: (String) -> U
             FilterChip(
                 selected = mode == id,
                 onClick = { onChange(id) },
-                label = { Text(stringResource(modeLabelRes(id)), Modifier.fillMaxWidth(), textAlign = TextAlign.Center) },
+                label = { ChipLabel(stringResource(modeLabelRes(id))) },
                 modifier = Modifier.weight(1f),
             )
         }
     }
+}
+
+/** A chip label that always stays on one line: the text shrinks a little until it fits (long words like "Translation"). */
+@Composable
+private fun ChipLabel(text: String) {
+    var size by remember(text) { mutableStateOf(14f) }
+    Text(
+        text,
+        modifier = Modifier.fillMaxWidth(),
+        textAlign = TextAlign.Center,
+        fontSize = size.sp,
+        maxLines = 1,
+        softWrap = false,
+        overflow = TextOverflow.Clip,
+        onTextLayout = { if (it.hasVisualOverflow && size > 9f) size -= 0.5f },
+    )
 }
 
 /** Wikipedia half of the quick popup: language bar, text box, matches or the chosen article, buttons. */
