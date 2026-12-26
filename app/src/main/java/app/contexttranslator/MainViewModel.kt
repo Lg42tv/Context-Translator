@@ -1319,6 +1319,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     var imageUnchanged by mutableStateOf(false)
         private set
 
+    /** A view of the screen the hidden Google page is attached to (set by the Images tab while it is shown). */
+    var imageHost: android.view.ViewGroup? = null
+
     /** Set with [imageFailed] when Google asked for a check (consent / unusual traffic) or refused: the text to show. */
     var imageError by mutableStateOf<String?>(null)
         private set
@@ -1347,7 +1350,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val app = getApplication<Application>()
         imageJob = viewModelScope.launch {
             try {
-                val r = GoogleImageTranslator(app).translate(uri, s, t, app.uiCode())
+                val r = GoogleImageTranslator(app).translate(uri, s, t, app.uiCode(), imageHost)
                 imageResult = r
                 val found = r.text
                 AppLog.add(
@@ -1406,6 +1409,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     override fun onCleared() {
+        imageHost = null
         flushHistory()
         speaker.shutdown()
         super.onCleared()

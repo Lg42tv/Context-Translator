@@ -1,6 +1,10 @@
 package app.contexttranslator
 
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
 import android.os.Build
+import android.view.ViewGroup
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -29,6 +33,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -48,7 +53,7 @@ import androidx.compose.ui.unit.dp
  * The Images tab, like Google's image translation but in the app's own screen: the two language buttons of the
  * Translation tab, a button that opens Android's photo picker, and under it the translated picture with a download
  * button (saves in Download/) and a copy button (all text); under it a second card with the text Google found in it (speaker and copy, like the
- * Translation tab). The work is done by [GoogleImageTranslator] (Google's own image call, sent directly); changing a language translates the same picture again.
+ * Translation tab). The work is done by [GoogleImageTranslator] (a hidden Google page); changing a language translates the same picture again.
  */
 @Composable
 fun ImagesContent(vm: MainViewModel) {
@@ -70,6 +75,12 @@ fun ImagesContent(vm: MainViewModel) {
         }
     }
     var verifyOpen by remember { mutableStateOf(false) }
+    // The hidden Google page is attached to the activity's content frame while this tab is shown.
+    DisposableEffect(Unit) {
+        val host = ctx.findActivity()?.findViewById<ViewGroup>(android.R.id.content)
+        vm.imageHost = host
+        onDispose { if (vm.imageHost === host) vm.imageHost = null }
+    }
     LaunchedEffect(vm.googleSrcCode, vm.googleTrgCode) { vm.retranslateImageIfLanguagesChanged() }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp)) {
@@ -212,4 +223,10 @@ private fun ImageTextCard(vm: MainViewModel, text: String) {
             }
         }
     }
+}
+
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
 }

@@ -84,8 +84,18 @@ object AppLog {
 
     /** A short English description of a failure. The text of a check page's address is cut before its query. */
     fun describe(e: Throwable): String {
-        val sb = StringBuilder(e.javaClass.simpleName)
-        if (e is AppException) {
+        // Fixed names: the release build renames classes, so simpleName would read like "Y0".
+        val name = when (e) {
+            is ChallengeException -> "ChallengeException"
+            is BlockedException -> "BlockedException"
+            is AppException -> "AppException"
+            is ImageFailure -> "ImageFailure"
+            else -> e.javaClass.simpleName
+        }
+        val sb = StringBuilder(name)
+        if (e is ImageFailure) {
+            sb.append(": ").append(e.message)
+        } else if (e is AppException) {
             sb.append(" (").append(e.textArgs.joinToString()).append(')')
             if (e is ChallengeException) sb.append(" check page ").append(e.url.substringBefore('?'))
         } else {
