@@ -1,6 +1,19 @@
 package app.contexttranslator
 
 import android.app.Activity
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.background
+import android.graphics.Bitmap
 import android.content.Context
 import android.content.ContextWrapper
 import android.net.Uri
@@ -12,6 +25,7 @@ import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -82,6 +96,7 @@ fun ImagesContent(vm: MainViewModel) {
         }
     }
     var verifyOpen by remember { mutableStateOf(false) }
+    var zoomOpen by remember { mutableStateOf(false) }
     // The hidden Google page is attached to the activity's content frame while this tab is shown.
     DisposableEffect(Unit) {
         val host = ctx.findActivity()?.findViewById<ViewGroup>(android.R.id.content)
@@ -173,8 +188,9 @@ fun ImagesContent(vm: MainViewModel) {
                                 bitmap = bitmap.asImageBitmap(),
                                 contentDescription = null,
                                 contentScale = ContentScale.FillWidth,
-                                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)),
+                                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).clickable { zoomOpen = true },
                             )
+                            if (zoomOpen) ZoomableImageDialog(bitmap) { zoomOpen = false }
                         }
                         Row(
                             Modifier.fillMaxWidth().padding(top = 4.dp),
@@ -229,6 +245,56 @@ fun ImagesContent(vm: MainViewModel) {
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+        }
+    }
+}
+
+/** The picture full screen: pinch to zoom, drag to move, double tap to zoom in or back; Back or the X closes it. */
+@Composable
+private fun ZoomableImageDialog(bitmap: Bitmap, onClose: () -> Unit) {
+    var scale by remember { mutableFloatStateOf(1f) }
+    var offset by remember { mutableStateOf(Offset.Zero) }
+    var box by remember { mutableStateOf(IntSize.Zero) }
+    fun clamp(o: Offset, s: Float): Offset {
+        val mx = box.width * (s - 1f) / 2f
+        val my = box.height * (s - 1f) / 2f
+        return Offset(o.x.coerceIn(-mx, mx), o.y.coerceIn(-my, my))
+    }
+    Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Box(
+            Modifier
+                .fillMaxSize()
+                .background(Color.Black)
+                .onSizeChanged { box = it }
+                .pointerInput(Unit) {
+                    detectTransformGestures { _, pan, zoom, _ ->
+                        val next = (scale * zoom).coerceIn(1f, 6f)
+                        scale = next
+                        offset = clamp(offset + pan, next)
+                    }
+                }
+                .pointerInput(Unit) {
+                    detectTapGestures(onDoubleTap = {
+                        if (scale > 1f) {
+                            scale = 1f
+                            offset = Offset.Zero
+                        } else {
+                            scale = 3f
+                        }
+                    })
+                },
+        ) {
+            Image(
+                bitmap = bitmap.asImageBitmap(),
+                contentDescription = null,
+                contentScale = ContentScale.Fit,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer(scaleX = scale, scaleY = scale, translationX = offset.x, translationY = offset.y),
+            )
+            IconButton(onClick = onClose, modifier = Modifier.align(Alignment.TopEnd).padding(8.dp)) {
+                Icon(Icons.Filled.Close, stringResource(R.string.close), tint = Color.White)
+            }
         }
     }
 }
