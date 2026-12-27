@@ -1,6 +1,8 @@
 package app.contexttranslator
 
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -76,6 +78,21 @@ class ResultCache(context: Context, dirName: String = "cache") {
             }
         } catch (ex: Exception) {
             f.delete()
+            null
+        }
+    }
+
+    /** A small copy of an Images entry's saved picture (the saved file itself is not changed), or null. */
+    fun loadThumbnail(entry: HistoryEntry, maxSide: Int): Bitmap? {
+        val f = imageFileFor(entry)
+        if (!f.isFile) return null
+        return try {
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeFile(f.path, bounds)
+            var sample = 1
+            while (bounds.outWidth / (sample * 2) >= maxSide && bounds.outHeight / (sample * 2) >= maxSide) sample *= 2
+            BitmapFactory.decodeFile(f.path, BitmapFactory.Options().apply { inSampleSize = sample })
+        } catch (ex: Exception) {
             null
         }
     }

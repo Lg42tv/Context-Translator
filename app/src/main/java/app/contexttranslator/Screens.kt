@@ -75,6 +75,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -254,6 +255,7 @@ fun AppRoot(
                     screen = "main"
                 },
                 onDelete = { vm.removeHistory(it) },
+                thumbOf = vm::historyThumbnail,
                 onClearAll = { vm.clearHistory() },
                 onBack = { screen = "main" },
             )
@@ -299,6 +301,7 @@ fun HistoryScreen(
     nameOf: (String) -> String,
     onOpen: (HistoryEntry) -> Unit,
     onDelete: (HistoryEntry) -> Unit,
+    thumbOf: suspend (HistoryEntry) -> android.graphics.Bitmap?,
     onClearAll: () -> Unit,
     onBack: () -> Unit,
 ) {
@@ -353,7 +356,7 @@ fun HistoryScreen(
                         )
                     }
                 }
-                items(shown) { e -> HistoryRow(e, nameOf, onOpen, onDelete) }
+                items(shown) { e -> HistoryRow(e, nameOf, onOpen, onDelete, thumbOf = thumbOf) }
             }
         }
     }
@@ -487,6 +490,7 @@ private fun HistoryRow(
     onOpen: (HistoryEntry) -> Unit,
     onDelete: (HistoryEntry) -> Unit,
     heart: Boolean = false, // true in the favourites list: the button is a filled heart
+    thumbOf: (suspend (HistoryEntry) -> android.graphics.Bitmap?)? = null,
 ) {
     val srcName = nameOf(e.srcCode)
     val trgName = nameOf(e.trgCode)
@@ -496,17 +500,44 @@ private fun HistoryRow(
         MODE_IMAGES -> " \u00b7 " + stringResource(R.string.tab_images)
         else -> ""
     }
+    val isImage = e.mode == MODE_IMAGES
+    // An Images entry is twice as tall as a text entry and starts with a thumbnail of its translated picture.
+    var thumb by remember(e) { mutableStateOf<android.graphics.Bitmap?>(null) }
+    if (isImage && thumbOf != null) LaunchedEffect(e) { thumb = thumbOf(e) }
     Row(
         Modifier
             .fillMaxWidth()
+            .heightIn(min = if (isImage) 112.dp else 0.dp)
             .clickable { onOpen(e) }
             .padding(start = 16.dp, top = 4.dp, bottom = 4.dp, end = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        if (isImage) {
+            Box(
+                Modifier
+                    .padding(end = 12.dp)
+                    .size(96.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+                contentAlignment = Alignment.Center,
+            ) {
+                val bmp = thumb
+                if (bmp != null) {
+                    androidx.compose.foundation.Image(
+                        bitmap = bmp.asImageBitmap(),
+                        contentDescription = null,
+                        contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                } else {
+                    Icon(painterResource(R.drawable.ic_image), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
         Column(Modifier.weight(1f)) {
             Text(
                 e.query,
-                style = MaterialTheme.typography.bodyLarge,
+                style = if (isImage) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyLarge,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )

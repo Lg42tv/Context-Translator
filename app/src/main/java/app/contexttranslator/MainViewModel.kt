@@ -1300,6 +1300,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** The small picture shown in front of an Images history row (decoded off the main thread). */
+    suspend fun historyThumbnail(entry: HistoryEntry): android.graphics.Bitmap? =
+        withContext(Dispatchers.IO) { cache.loadThumbnail(entry, 256) }
+
     /** Entries can also be added by the popup, so reload before showing the list. */
     fun refreshHistory() {
         historyItems = history.load()
