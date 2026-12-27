@@ -114,8 +114,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---------------------------------------------------------------- Wikipedia tab
 
-    /** MODE_CONTEXT or MODE_WIKI: the tab that is showing. */
+    /** The screen that is showing: MODE_CONTEXT, MODE_WIKI (the Wikipedia chip of the Context tab), MODE_GOOGLE or MODE_IMAGES. */
     var mode by mutableStateOf(prefs.startMode())
+        private set
+
+    /** The chip of the Context tab used last (MODE_CONTEXT = Reverso, or MODE_WIKI); the Context item of the bottom bar returns to it. */
+    var contextChip by mutableStateOf(if (prefs.startMode() == MODE_WIKI) MODE_WIKI else MODE_CONTEXT)
         private set
 
     /** Every Wikipedia language (downloaded once and saved); the Context tab's 22 until then. */
@@ -204,6 +208,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun updateMode(m: String) {
         mode = m
         prefs.lastMode = m
+        if (m == MODE_CONTEXT || m == MODE_WIKI) contextChip = m
     }
 
     /** The order of the tabs in the bottom bar (and the quick popup); changed by dragging in Settings. */

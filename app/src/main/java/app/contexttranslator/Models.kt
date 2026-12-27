@@ -80,8 +80,12 @@ const val MODE_GOOGLE = "g"
 /** The Images tab (Google's own image-translation page in a WebView). Not a search mode: never in history or favourites (it can be the start tab of the app, not of the quick popup). */
 const val MODE_IMAGES = "i"
 
-/** The four tabs in their default order; the user can reorder them in Settings (the quick popup leaves out [MODE_IMAGES]). */
-val DEFAULT_TABS = listOf(MODE_CONTEXT, MODE_GOOGLE, MODE_WIKI, MODE_IMAGES)
+/**
+ * The tabs of the bottom bar in their default order; the user can reorder them in Settings (the quick popup leaves out
+ * [MODE_IMAGES]). Wikipedia is a chip inside the Context tab, so [MODE_WIKI] is not a tab (a saved order that still
+ * has it is repaired by [sanitizeTabs]).
+ */
+val DEFAULT_TABS = listOf(MODE_CONTEXT, MODE_GOOGLE, MODE_IMAGES)
 
 /** Keeps a saved tab order valid: known ids only, no duplicates, nothing missing. */
 fun sanitizeTabs(saved: List<String>): List<String> {

@@ -42,6 +42,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -77,6 +78,7 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -97,8 +99,9 @@ fun MainScreen(
             NavigationBar {
                 vm.tabOrder.forEach { id ->
                     NavigationBarItem(
-                        selected = vm.mode == id,
-                        onClick = { vm.updateMode(id) },
+                        // Wikipedia is a chip of the Context tab, so Context stays selected on both chips.
+                        selected = vm.mode == id || (id == MODE_CONTEXT && vm.mode == MODE_WIKI),
+                        onClick = { vm.updateMode(if (id == MODE_CONTEXT) vm.contextChip else id) },
                         icon = { Icon(painterResource(modeIconRes(id)), contentDescription = null) },
                         label = { Text(stringResource(modeLabelRes(id))) },
                     )
@@ -148,6 +151,9 @@ fun MainScreen(
         }
     ) { pad ->
         Column(Modifier.padding(pad).fillMaxSize()) {
+            if (vm.mode == MODE_CONTEXT || vm.mode == MODE_WIKI) {
+                ContextSourceChips(vm.mode, vm::updateMode, Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp))
+            }
             if (vm.mode == MODE_WIKI) {
                 WikiContent(vm)
             } else if (vm.mode == MODE_GOOGLE) {
@@ -263,6 +269,42 @@ fun MainScreen(
             }
             }
         }
+    }
+}
+
+/**
+ * The two chips at the top of the Context tab (and of the quick popup's Context side): Reverso ([MODE_CONTEXT]) and
+ * Wikipedia ([MODE_WIKI]). [mode] is the one that is showing; [onChange] gets the other one's id.
+ */
+@Composable
+internal fun ContextSourceChips(mode: String, onChange: (String) -> Unit, modifier: Modifier = Modifier) {
+    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FilterChip(
+            selected = mode != MODE_WIKI,
+            onClick = { onChange(MODE_CONTEXT) },
+            label = {
+                Text(
+                    stringResource(R.string.chip_reverso),
+                    modifier = Modifier.fillMaxWidth(),
+                    textAlign = TextAlign.Center,
+                    maxLines = 1,
+                )
+            },
+            modifier = Modifier.weight(1f),
+        )
+        FilterChip(
+            selected = mode == MODE_WIKI,
+            onClick = { onChange(MODE_WIKI) },
+            label = {
+                Text(
+                    stringResource(R.string.wikipedia),
+                    modifier = Modifier.fillMaxWidth(),
+                    textAlign = TextAlign.Center,
+                    maxLines = 1,
+                )
+            },
+            modifier = Modifier.weight(1f),
+        )
     }
 }
 

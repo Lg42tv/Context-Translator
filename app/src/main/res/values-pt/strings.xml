@@ -7,6 +7,7 @@
     <string name="ui_language">pt</string>
     <string name="context">Contexto</string>
     <string name="wikipedia">Wikipédia</string>
+    <string name="chip_reverso">Reverso</string>
     <string name="remove_favourite">Remover dos favoritos</string>
     <string name="add_favourite">Adicionar aos favoritos</string>
     <string name="more_options">Mais opções</string>
@@ -80,7 +81,6 @@
     <string name="save_history_off">Desativado: as pesquisas não são salvas</string>
     <string name="save_state_title">Lembrar a última aba aberta</string>
     <string name="save_state_on">Ativado: abre em Contexto, Tradução ou Wikipédia, como você deixou</string>
-    <string name="opens_wikipedia">Desativado: sempre abre na Wikipédia</string>
     <string name="opens_context">Desativado: sempre abre em Contexto</string>
     <string name="menu_entries">Entradas de menu em outros apps</string>
     <string name="theme_and_palette">Tema e paleta de cores</string>

@@ -1,4 +1,4 @@
-Context Translator is a lightweight translation app with four tabs: Context shows how words and short expressions are really used (translations with real example sentences, synonyms, antonyms, images and pronunciation), Translation handles whole texts, Wikipedia gives an article's title in another language, and Images translates the text in a photo. It has a clean Material 3 design, works from other apps through the text selection menu, and has a Quick Settings tile.
+Context Translator is a lightweight translation app with three tabs: Context shows how words and short expressions are really used (translations with real example sentences, synonyms, antonyms, images and pronunciation) with a Wikipedia chip for article titles, Translation handles whole texts, and Images translates the text in a photo. It has a clean Material 3 design, works from other apps through the text selection menu, and has a Quick Settings tile.
 
 It is an unofficial client for the free Reverso Context website, and its Translation and Images tabs use the public Google Translate pages. It is not affiliated with, endorsed by or sponsored by Reverso or Google.
 
@@ -8,7 +8,7 @@ WHAT YOU GET
 - Real example sentences with the searched word highlighted, and common expressions and idioms
 - Synonyms and antonyms for 13 languages (Arabic, German, English, Spanish, French, Hebrew, Italian, Japanese, Dutch, Polish, Portuguese, Romanian and Russian)
 - Pictures for words that have them, loaded only when you open the Images section
-- A Wikipedia tab: find an article in one language and get its title in any other Wikipedia language
+- A Wikipedia chip: find an article in one language and get its title in any other Wikipedia language
 - An Images tab: choose a photo, get it translated by Google Translate (the photo is sent to Google), download the translated picture or copy its text
 - A Translation tab: translate a word, a phrase or a text of up to 5000 characters with Google Translate, in about 250 languages, with language detection and more translations for words
 - Pronunciation with Reverso's own voices, including separate US and UK English, or your phone's built-in voice offline
@@ -30,7 +30,7 @@ YOUR LOOK
 
 PRIVACY
 - No account, no ads, no analytics, and only the Internet permission (plus the notification permission, asked only if you switch the notification on)
-- Words you look up and text you listen to are sent to Reverso's servers, which is how the lookups and online voices work. English words are also sent to merriam-webster.com and dictionary.cambridge.org for their transcriptions. Wikipedia tab searches go to wikipedia.org and wikidata.org. Text in the Translation tab and popup is sent to translate.google.com (also for Google's voice) and translate.googleapis.com
+- Words you look up and text you listen to are sent to Reverso's servers, which is how the lookups and online voices work. English words are also sent to merriam-webster.com and dictionary.cambridge.org for their transcriptions. Wikipedia searches go to wikipedia.org and wikidata.org. Text in the Translation tab and popup is sent to translate.google.com (also for Google's voice) and translate.googleapis.com
 - Search history, saved results and settings are stored only on your device
 
 GOOD TO KNOW

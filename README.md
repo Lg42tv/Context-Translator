@@ -6,11 +6,11 @@
 
 ## Overview
 
-Context Translator is a small Android app with four ways to translate, each in its own tab:
+Context Translator is a small Android app with four ways to translate in three tabs:
 
 - **Context**: how words and short expressions are really used, with example sentences, expressions, synonyms, antonyms, images and pronunciation (Reverso Context)
 - **Translation**: words, phrases and whole texts (Google Translate)
-- **Wikipedia**: the title of an article in another language
+- **Wikipedia**: the title of an article in another language (a chip next to Reverso in the Context tab)
 - **Images**: the text in a photo, translated
 
 It also works from other apps: select text and choose Context, Translation or Wikipedia in the selection menu, or use the Quick Settings tile.
@@ -39,7 +39,7 @@ It also works from other apps: select text and choose Context, Translation or Wi
 
 - **Context** tab: up to 2 words in 22 languages, with translations by part of speech, examples, expressions, synonyms, antonyms, images and transcriptions (US/UK, Merriam-Webster, Cambridge)
 - **Translation** tab: texts up to 5000 characters in about 250 languages, with language detection, transcription and more translations for words
-- **Wikipedia** tab: find an article and get its title in any of about 340 Wikipedia languages
+- **Wikipedia** chip in the Context tab: find an article and get its title in any of about 340 Wikipedia languages
 - **Images** tab: pick a photo, see it translated, download it and copy or listen to the text
 - Pronunciation with online voices (US/UK English) or your phone's voice, which also works offline
 - Automatic search while you type, a text selection menu (Context, Translation, Wikipedia), a Quick Settings tile and an optional notification

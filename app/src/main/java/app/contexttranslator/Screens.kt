@@ -714,7 +714,6 @@ fun SettingsScreen(
                     Text(
                         when {
                             saveLastState -> stringResource(R.string.save_state_on)
-                            fixedMode == MODE_WIKI -> stringResource(R.string.opens_wikipedia)
                             fixedMode == MODE_GOOGLE -> stringResource(R.string.opens_google)
                             fixedMode == MODE_IMAGES -> stringResource(R.string.opens_images)
                             else -> stringResource(R.string.opens_context)

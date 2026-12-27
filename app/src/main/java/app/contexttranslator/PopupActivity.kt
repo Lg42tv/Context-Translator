@@ -193,8 +193,11 @@ class PopupViewModel(app: Application) : AndroidViewModel(app) {
     /** true when opened from the Quick Settings tile: the text box is editable and so are the languages. */
     var quick by mutableStateOf(false)
         private set
-    /** MODE_CONTEXT, MODE_GOOGLE or MODE_WIKI: which search the quick popup shows (the saved tab when "Save last open state" is on). */
+    /** MODE_CONTEXT, MODE_GOOGLE or MODE_WIKI (the Wikipedia chip of Context): which search the quick popup shows (the saved tab when "Save last open state" is on). */
     var popupMode by mutableStateOf(prefs.startMode().takeIf { it != MODE_IMAGES } ?: MODE_CONTEXT) // the popup has no Images tab
+        private set
+    /** The Context chip used last in the popup (MODE_CONTEXT = Reverso, or MODE_WIKI); the Context switch returns to it. */
+    var contextChip by mutableStateOf(if (popupMode == MODE_WIKI) MODE_WIKI else MODE_CONTEXT)
         private set
     /** The popup's tabs in the order chosen in Settings (without Images). */
     val popupTabs: List<String> = sanitizeTabs(prefs.tabOrder.split(",")).filter { it != MODE_IMAGES }
@@ -234,10 +237,11 @@ class PopupViewModel(app: Application) : AndroidViewModel(app) {
         quick = true
     }
 
-    /** Switches between Context, Translation and Wikipedia in the quick popup; the choice is remembered like the app's tab. */
+    /** Switches between Context (Reverso or Wikipedia chip) and Translation in the quick popup; the choice is remembered like the app's tab. */
     fun updateMode(m: String) {
         popupMode = m
         prefs.lastMode = m
+        if (m == MODE_CONTEXT || m == MODE_WIKI) contextChip = m
     }
 
     fun updateText(v: String) {
@@ -404,8 +408,12 @@ private fun PopupContent(
         ) {
             Column(Modifier.padding(20.dp)) {
                 if (vm.quick) {
-                    ModeSwitch(vm.popupTabs, vm.popupMode, vm::updateMode)
+                    ModeSwitch(vm.popupTabs, vm.popupMode) { id -> vm.updateMode(if (id == MODE_CONTEXT) vm.contextChip else id) }
                     Spacer(Modifier.height(12.dp))
+                    if (vm.popupMode == MODE_CONTEXT || vm.popupMode == MODE_WIKI) {
+                        ContextSourceChips(vm.popupMode, vm::updateMode)
+                        Spacer(Modifier.height(12.dp))
+                    }
                 }
                 if (vm.quick && vm.popupMode == MODE_WIKI) {
                     WikiQuickPanel(wvm, onClose, onOpenWikiApp)
@@ -419,13 +427,13 @@ private fun PopupContent(
     }
 }
 
-/** Context | Translation | Wikipedia switch at the top of the quick popup (same order as the app's bottom bar, without Images). */
+/** Context | Translation switch at the top of the quick popup (same order as the app's bottom bar, without Images). Context stays selected while its Wikipedia chip shows. */
 @Composable
 private fun ModeSwitch(tabs: List<String>, mode: String, onChange: (String) -> Unit) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         tabs.forEach { id ->
             FilterChip(
-                selected = mode == id,
+                selected = mode == id || (id == MODE_CONTEXT && mode == MODE_WIKI),
                 onClick = { onChange(id) },
                 label = { ChipLabel(stringResource(modeLabelRes(id))) },
                 modifier = Modifier.weight(1f),

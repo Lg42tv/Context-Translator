@@ -118,9 +118,9 @@ class Prefs(context: Context) {
             sp.edit().putString("last_mode", v).apply()
         }
 
-    /** MODE_CONTEXT (default), MODE_WIKI, MODE_GOOGLE or MODE_IMAGES: the tab to open on when [saveLastState] is off. */
+    /** MODE_CONTEXT (default), MODE_GOOGLE or MODE_IMAGES: the tab to open on when [saveLastState] is off. A saved MODE_WIKI (Wikipedia is no tab any more) reads as Context. */
     var fixedMode: String
-        get() = sp.getString("fixed_mode", MODE_CONTEXT)?.takeIf { it == MODE_WIKI || it == MODE_GOOGLE || it == MODE_IMAGES } ?: MODE_CONTEXT
+        get() = sp.getString("fixed_mode", MODE_CONTEXT)?.takeIf { it == MODE_GOOGLE || it == MODE_IMAGES } ?: MODE_CONTEXT
         set(v) {
             sp.edit().putString("fixed_mode", v).apply()
         }
