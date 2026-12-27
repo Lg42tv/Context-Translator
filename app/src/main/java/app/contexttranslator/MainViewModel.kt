@@ -1326,6 +1326,48 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     // ---------- Images tab ----------
 
     /** The picked image (kept so the languages can be changed and the image translated again). */
+    private val imagePair = restoreGooglePair(prefs.imageSrcCode, prefs.imageTrgCode)
+    var imageSrcCode by mutableStateOf(imagePair.first)
+        private set
+    var imageTrgCode by mutableStateOf(imagePair.second)
+        private set
+    val imageSrc: WikiLang get() = googleLang(imageSrcCode)
+    val imageTrg: WikiLang get() = googleLang(imageTrgCode)
+
+    /** The picture's source language is never detected back into the box, so swapping needs a real source language. */
+    val canSwapImage: Boolean get() = imageSrcCode != GOOGLE_AUTO
+
+    fun updateImageSrc(l: WikiLang) {
+        val old = imageSrcCode
+        if (l.code == imageTrgCode) {
+            val next = if (old == GOOGLE_AUTO) (if (l.code == "en") "de" else "en") else old
+            imageTrgCode = next
+            prefs.imageTrgCode = next
+        }
+        imageSrcCode = l.code
+        prefs.imageSrcCode = l.code
+    }
+
+    fun updateImageTrg(l: WikiLang) {
+        val old = imageTrgCode
+        if (l.code == imageSrcCode) {
+            imageSrcCode = old
+            prefs.imageSrcCode = old
+        }
+        imageTrgCode = l.code
+        prefs.imageTrgCode = l.code
+    }
+
+    fun swapImage() {
+        val a = imageSrcCode
+        val b = imageTrgCode
+        if (a == GOOGLE_AUTO || a == b) return
+        imageSrcCode = b
+        imageTrgCode = a
+        prefs.imageSrcCode = b
+        prefs.imageTrgCode = a
+    }
+
     var imageUri by mutableStateOf<Uri?>(null)
         private set
     var imageResult by mutableStateOf<ImageTranslation?>(null)
@@ -1363,8 +1405,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         imageError = null
         imageVerifyUrl = null
         imageLoading = true
-        val s = googleSrcCode
-        val t = googleTrgCode
+        val s = imageSrcCode
+        val t = imageTrgCode
         imageUsedSrc = s
         imageUsedTrg = t
         val app = getApplication<Application>()
@@ -1402,7 +1444,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Called when the languages may have changed: the image on screen is translated again. */
     fun retranslateImageIfLanguagesChanged() {
         val u = imageUri ?: return
-        if (imageUsedSrc == googleSrcCode && imageUsedTrg == googleTrgCode) return
+        if (imageUsedSrc == imageSrcCode && imageUsedTrg == imageTrgCode) return
         translateImage(u)
     }
 

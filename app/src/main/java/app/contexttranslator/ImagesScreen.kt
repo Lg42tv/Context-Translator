@@ -88,7 +88,7 @@ fun ImagesContent(vm: MainViewModel) {
         vm.imageHost = host
         onDispose { if (vm.imageHost === host) vm.imageHost = null }
     }
-    LaunchedEffect(vm.googleSrcCode, vm.googleTrgCode) { vm.retranslateImageIfLanguagesChanged() }
+    LaunchedEffect(vm.imageSrcCode, vm.imageTrgCode) { vm.retranslateImageIfLanguagesChanged() }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp)) {
         Surface(
@@ -97,11 +97,11 @@ fun ImagesContent(vm: MainViewModel) {
             modifier = Modifier.fillMaxWidth(),
         ) {
             Row(Modifier.padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                WikiLangButton(vm.googleSrc, GOOGLE_SRC_LANGS, null, { vm.updateGoogleSrc(it) }, Modifier.weight(1f))
-                IconButton(onClick = vm::swapGoogle, enabled = vm.canSwapGoogle, modifier = Modifier.size(48.dp)) {
+                WikiLangButton(vm.imageSrc, GOOGLE_SRC_LANGS, null, { vm.updateImageSrc(it) }, Modifier.weight(1f))
+                IconButton(onClick = vm::swapImage, enabled = vm.canSwapImage, modifier = Modifier.size(48.dp)) {
                     Icon(painterResource(R.drawable.ic_swap), stringResource(R.string.swap_languages))
                 }
-                WikiLangButton(vm.googleTrg, GOOGLE_LANGS, vm.googleSrc, { vm.updateGoogleTrg(it) }, Modifier.weight(1f))
+                WikiLangButton(vm.imageTrg, GOOGLE_LANGS, vm.imageSrc, { vm.updateImageTrg(it) }, Modifier.weight(1f))
             }
         }
         Spacer(Modifier.height(12.dp))
@@ -238,7 +238,7 @@ fun ImagesContent(vm: MainViewModel) {
 private fun ImageTextCard(vm: MainViewModel, text: String) {
     val copy = rememberCopier()
     val ctx = LocalContext.current
-    val trg = vm.googleTrg
+    val trg = vm.imageTrg
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
             Text(
@@ -253,7 +253,7 @@ private fun ImageTextCard(vm: MainViewModel, text: String) {
             }
             Spacer(Modifier.height(4.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
-                SpeakButton(onClick = { vm.speakGoogle(text, vm.googleTrgCode) })
+                SpeakButton(onClick = { vm.speakGoogle(text, vm.imageTrgCode) })
                 IconButton(onClick = { copy(text) }, modifier = Modifier.size(36.dp)) {
                     Icon(painterResource(R.drawable.ic_copy), stringResource(R.string.copy_text), Modifier.size(20.dp))
                 }

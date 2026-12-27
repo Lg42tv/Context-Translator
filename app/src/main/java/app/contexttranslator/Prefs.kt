@@ -56,6 +56,19 @@ class Prefs(context: Context) {
             sp.edit().putString("google_trg", v).apply()
         }
 
+    /** Languages of the Images tab (Google's codes; own pair, independent of the Translation tab; first start = the Translation pair). */
+    var imageSrcCode: String
+        get() = sp.getString("image_src", null) ?: googleSrcCode
+        set(v) {
+            sp.edit().putString("image_src", v).apply()
+        }
+
+    var imageTrgCode: String
+        get() = sp.getString("image_trg", null) ?: googleTrgCode
+        set(v) {
+            sp.edit().putString("image_trg", v).apply()
+        }
+
     /** "" = follow the system language; otherwise a code from [UI_LANGUAGES] (the language of the app itself) */
     var uiLanguage: String
         get() = (sp.getString("app_language", "") ?: "").takeIf { c -> UI_LANGUAGES.any { it.code == c } } ?: ""

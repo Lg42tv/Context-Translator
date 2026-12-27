@@ -37,6 +37,9 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Tab
+import androidx.compose.material3.TabRow
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Search
@@ -58,6 +61,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -407,13 +411,9 @@ private fun PopupContent(
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         ) {
             Column(Modifier.padding(20.dp)) {
-                if (vm.quick) {
-                    ModeSwitch(vm.popupTabs, vm.popupMode) { id -> vm.updateMode(if (id == MODE_CONTEXT) vm.contextChip else id) }
+                if (vm.quick && (vm.popupMode == MODE_CONTEXT || vm.popupMode == MODE_WIKI)) {
+                    ContextSourceChips(vm.popupMode, vm::updateMode)
                     Spacer(Modifier.height(12.dp))
-                    if (vm.popupMode == MODE_CONTEXT || vm.popupMode == MODE_WIKI) {
-                        ContextSourceChips(vm.popupMode, vm::updateMode)
-                        Spacer(Modifier.height(12.dp))
-                    }
                 }
                 if (vm.quick && vm.popupMode == MODE_WIKI) {
                     WikiQuickPanel(wvm, onClose, onOpenWikiApp)
@@ -422,21 +422,34 @@ private fun PopupContent(
                 } else {
                     ContextPanel(vm, onClose, onOpenApp)
                 }
+                if (vm.quick) {
+                    Spacer(Modifier.height(12.dp))
+                    ModeSwitch(vm.popupTabs, vm.popupMode) { id -> vm.updateMode(if (id == MODE_CONTEXT) vm.contextChip else id) }
+                }
             }
         }
     }
 }
 
-/** Context | Translation switch at the top of the quick popup (same order as the app's bottom bar, without Images). Context stays selected while its Wikipedia chip shows. */
+/** Context | Translation tabs at the bottom of the quick popup (same order as the app's bottom bar, without Images). Context stays selected while its Wikipedia chip shows. */
 @Composable
 private fun ModeSwitch(tabs: List<String>, mode: String, onChange: (String) -> Unit) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        tabs.forEach { id ->
-            FilterChip(
-                selected = mode == id || (id == MODE_CONTEXT && mode == MODE_WIKI),
+    val selected = tabs.indexOfFirst { it == mode || (it == MODE_CONTEXT && mode == MODE_WIKI) }.coerceAtLeast(0)
+    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+    TabRow(
+        selectedTabIndex = selected,
+        containerColor = Color.Transparent,
+        contentColor = MaterialTheme.colorScheme.primary,
+        divider = {},
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        tabs.forEachIndexed { i, id ->
+            Tab(
+                selected = i == selected,
                 onClick = { onChange(id) },
-                label = { ChipLabel(stringResource(modeLabelRes(id))) },
-                modifier = Modifier.weight(1f),
+                selectedContentColor = MaterialTheme.colorScheme.primary,
+                unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                text = { ChipLabel(stringResource(modeLabelRes(id))) },
             )
         }
     }
