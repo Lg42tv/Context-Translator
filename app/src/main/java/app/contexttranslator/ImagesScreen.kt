@@ -269,7 +269,7 @@ private tailrec fun Context.findActivity(): Activity? = when (this) {
 }
 
 /** The file name of a picked picture (from the content resolver), or null when it cannot be read. */
-private fun Context.imageDisplayName(uri: Uri): String? {
+internal fun Context.imageDisplayName(uri: Uri): String? {
     try {
         contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
             if (c.moveToFirst()) {

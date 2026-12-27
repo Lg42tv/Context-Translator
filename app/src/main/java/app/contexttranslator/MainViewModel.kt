@@ -12,6 +12,7 @@ import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
@@ -1045,7 +1046,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         get() = when (mode) {
             MODE_WIKI -> wikiResult != null || wikiCandidates != null || wikiError != null
             MODE_GOOGLE -> googleResult != null || googleError != null
-            MODE_IMAGES -> imageUri != null
+            MODE_IMAGES -> imageUri != null || imageResult != null
             else -> result != null || error != null
         }
 
@@ -1248,6 +1249,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             openGoogleSaved(entry, fromFavorites)
             return
         }
+        if (entry.mode == MODE_IMAGES) {
+            openImageSaved(entry)
+            return
+        }
         updateMode(MODE_CONTEXT)
         autoJob?.cancel()
         flushHistory()
@@ -1414,6 +1419,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             try {
                 val r = GoogleImageTranslator(app).translate(uri, s, t, app.uiCode(), imageHost)
                 imageResult = r
+                if (historyEnabled) {
+                    val name = app.imageDisplayName(uri) ?: app.getString(R.string.tab_images)
+                    saveImageHistory(name, s, t, r)
+                }
                 val found = r.text
                 AppLog.add(
                     AppLog.IMAGES, 'I',
@@ -1438,6 +1447,37 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             } finally {
                 if (isActive) imageLoading = false // a cancelled job leaves the flag to the job that replaced it
             }
+        }
+    }
+
+    /** Adds the translated picture (as received) and its text to the history; opening the entry needs no network. */
+    private fun saveImageHistory(name: String, s: String, t: String, r: ImageTranslation) {
+        val entry = HistoryEntry(name, s, t, 0L, MODE_IMAGES)
+        val data = CachedResult(SearchResult(), null, emptyList(), emptyList(), null, r.text, null, r.bytes, r.mime)
+        val items = history.add(name, s, t, MODE_IMAGES)
+        historyItems = items
+        viewModelScope.launch(Dispatchers.IO) {
+            cache.prune(items)
+            cache.save(entry, data)
+        }
+    }
+
+    /** Opens a saved Images entry: the saved picture and text come back at once (the original photo is not kept). */
+    private fun openImageSaved(entry: HistoryEntry) {
+        flushHistory()
+        updateMode(MODE_IMAGES)
+        viewModelScope.launch {
+            val saved = withContext(Dispatchers.IO) { cache.load(entry) }
+            val bytes = saved?.imageBytes ?: return@launch
+            clearImage()
+            imageSrcCode = entry.srcCode
+            imageTrgCode = entry.trgCode
+            prefs.imageSrcCode = entry.srcCode
+            prefs.imageTrgCode = entry.trgCode
+            imageUsedSrc = entry.srcCode
+            imageUsedTrg = entry.trgCode
+            imageResult = ImageTranslation(bytes, saved.imageMime ?: "image/jpeg", saved.google)
+            if (historyEnabled) historyItems = history.add(entry.query, entry.srcCode, entry.trgCode, MODE_IMAGES)
         }
     }
 

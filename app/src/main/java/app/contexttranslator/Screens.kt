@@ -15,6 +15,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -305,6 +306,7 @@ fun HistoryScreen(
     var showContext by rememberSaveable { mutableStateOf(true) }
     var showWiki by rememberSaveable { mutableStateOf(true) }
     var showGoogle by rememberSaveable { mutableStateOf(true) }
+    var showImages by rememberSaveable { mutableStateOf(true) }
 
     Scaffold(
         topBar = {
@@ -340,8 +342,8 @@ fun HistoryScreen(
                         modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 8.dp),
                     )
                 }
-                item { ModeChips(showContext, showWiki, showGoogle, { showContext = it }, { showWiki = it }, { showGoogle = it }) }
-                val shown = filterByMode(entries, showContext, showWiki, showGoogle)
+                item { ModeChips(showContext, showWiki, showGoogle, { showContext = it }, { showWiki = it }, { showGoogle = it }, showImages) { showImages = it } }
+                val shown = filterByMode(entries, showContext, showWiki, showGoogle, showImages, hasImages = true)
                 if (shown.isEmpty()) {
                     item {
                         Text(
@@ -384,14 +386,19 @@ private fun ModeChips(
     onContext: (Boolean) -> Unit,
     onWiki: (Boolean) -> Unit,
     onGoogle: (Boolean) -> Unit,
+    images: Boolean = false,
+    onImages: ((Boolean) -> Unit)? = null, // null = no Images chip (the favourites have none)
 ) {
     Row(
-        Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+        Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         FilterChip(selected = context, onClick = { onContext(!context) }, label = { Text(stringResource(R.string.context)) })
         FilterChip(selected = google, onClick = { onGoogle(!google) }, label = { Text(stringResource(R.string.google)) })
         FilterChip(selected = wiki, onClick = { onWiki(!wiki) }, label = { Text(stringResource(R.string.wikipedia)) })
+        if (onImages != null) {
+            FilterChip(selected = images, onClick = { onImages(!images) }, label = { Text(stringResource(R.string.tab_images)) })
+        }
     }
 }
 
@@ -401,12 +408,15 @@ private fun filterByMode(
     context: Boolean,
     wiki: Boolean,
     google: Boolean,
+    images: Boolean,
+    hasImages: Boolean,
 ): List<HistoryEntry> =
-    if (context == wiki && wiki == google) entries
+    if (context == wiki && wiki == google && (!hasImages || google == images)) entries
     else entries.filter {
         when (it.mode) {
             MODE_WIKI -> wiki
             MODE_GOOGLE -> google
+            MODE_IMAGES -> images
             else -> context
         }
     }
@@ -454,7 +464,7 @@ fun FavoritesScreen(
                     )
                 }
                 item { ModeChips(showContext, showWiki, showGoogle, { showContext = it }, { showWiki = it }, { showGoogle = it }) }
-                val shown = filterByMode(entries, showContext, showWiki, showGoogle)
+                val shown = filterByMode(entries, showContext, showWiki, showGoogle, false, hasImages = false)
                 if (shown.isEmpty()) {
                     item {
                         Text(
@@ -483,6 +493,7 @@ private fun HistoryRow(
     val tag = when (e.mode) {
         MODE_WIKI -> " \u00b7 " + stringResource(R.string.wikipedia)
         MODE_GOOGLE -> " \u00b7 " + stringResource(R.string.google)
+        MODE_IMAGES -> " \u00b7 " + stringResource(R.string.tab_images)
         else -> ""
     }
     Row(

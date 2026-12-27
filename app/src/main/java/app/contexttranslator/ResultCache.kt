@@ -15,6 +15,8 @@ class CachedResult(
     val wiki: WikiResult? = null, // set for a Wikipedia entry (the other fields are then empty)
     val google: String? = null, // set for a Translation (Google) entry: the translation (the other fields are then empty)
     val googleExtra: GoogleExtra? = null, // the more translations saved with it
+    val imageBytes: ByteArray? = null, // set for an Images entry: the translated picture exactly as Google returned it ([google] then holds the text found in it)
+    val imageMime: String? = null,
 )
 
 /**
@@ -35,9 +37,17 @@ class ResultCache(context: Context, dirName: String = "cache") {
         return File(dir, digest.joinToString("") { "%02x".format(it) } + ".json")
     }
 
+    /** The picture of an Images entry sits beside its JSON file, byte for byte as received. */
+    private fun imageFileFor(e: HistoryEntry): File {
+        val f = fileFor(e)
+        return File(dir, f.name.removeSuffix(".json") + ".img")
+    }
+
     fun save(entry: HistoryEntry, data: CachedResult) {
         try {
             dir.mkdirs()
+            val bytes = data.imageBytes
+            if (bytes != null) imageFileFor(entry).writeBytes(bytes)
             fileFor(entry).writeText(toJson(data).toString())
         } catch (ex: Exception) {
             // the cache is optional
@@ -48,7 +58,22 @@ class ResultCache(context: Context, dirName: String = "cache") {
         val f = fileFor(entry)
         if (!f.isFile) return null
         return try {
-            fromJson(JSONObject(f.readText()))
+            val o = JSONObject(f.readText())
+            val base = fromJson(o)
+            val mime = o.optString("imt").takeIf { it.isNotEmpty() }
+            if (mime == null) {
+                base
+            } else {
+                val img = imageFileFor(entry)
+                if (!img.isFile) {
+                    f.delete()
+                    return null
+                }
+                CachedResult(
+                    base.result, base.synonyms, base.mw, base.cambridge, base.wiki, base.google, base.googleExtra,
+                    img.readBytes(), mime,
+                )
+            }
         } catch (ex: Exception) {
             f.delete()
             null
@@ -58,6 +83,7 @@ class ResultCache(context: Context, dirName: String = "cache") {
     fun remove(entry: HistoryEntry) {
         try {
             fileFor(entry).delete()
+            imageFileFor(entry).delete()
         } catch (ex: Exception) {
             // ignored
         }
@@ -74,7 +100,7 @@ class ResultCache(context: Context, dirName: String = "cache") {
     /** Deletes every cached file that does not belong to one of [entries]. */
     fun prune(entries: List<HistoryEntry>) {
         try {
-            val keep = entries.map { fileFor(it).name }.toSet()
+            val keep = entries.flatMap { listOf(fileFor(it).name, imageFileFor(it).name) }.toSet()
             dir.listFiles()?.filter { it.name !in keep }?.forEach { it.delete() }
         } catch (ex: Exception) {
             // ignored
@@ -115,6 +141,7 @@ class ResultCache(context: Context, dirName: String = "cache") {
         o.put("mw", JSONArray(c.mw))
         o.put("cb", arr(c.cambridge) { JSONObject().putOpt("l", it.label).put("t", it.text) })
         c.google?.let { o.put("gt", it) }
+        c.imageMime?.let { o.put("imt", it) }
         c.googleExtra?.let { x ->
             o.put(
                 "gx",
