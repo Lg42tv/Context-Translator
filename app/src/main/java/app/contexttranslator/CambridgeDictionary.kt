@@ -18,6 +18,7 @@ object CambridgeDictionary {
     val MARKERS = listOf("pos-header", "dpos-h")
 
     private val client = OkHttpClient.Builder()
+        .cookieJar(WebCookieJar)
         .connectTimeout(10, TimeUnit.SECONDS)
         .readTimeout(15, TimeUnit.SECONDS)
         .build()

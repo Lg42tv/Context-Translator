@@ -24,15 +24,13 @@ import java.net.URLEncoder
 import java.util.concurrent.TimeUnit
 import kotlin.coroutines.resume
 
-private const val UA =
-    "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) " +
-        "Chrome/124.0.0.0 Mobile Safari/537.36"
+private val UA: String get() = AppUa.mobile
 
 /** Languages the synonyms API supports (the ones the website links to its synonyms pages for). */
 private val SYNONYM_LANGS = setOf("ar", "de", "en", "es", "fr", "he", "it", "ja", "nl", "pl", "pt", "ro", "ru")
 
 /** The user agent every Reverso request and WebView uses, so a passed check (cookie) stays valid. */
-internal const val REVERSO_UA = UA
+internal val REVERSO_UA: String get() = AppUa.mobile
 
 /** Text found on a real Reverso result page. */
 private val REVERSO_MARKERS = listOf("examples-content", "no-results")
@@ -41,6 +39,7 @@ class ReversoRepository(context: Context) {
     private val appContext = context.applicationContext
 
     private val client = OkHttpClient.Builder()
+        .cookieJar(WebCookieJar)
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(20, TimeUnit.SECONDS)
         .build()

@@ -48,9 +48,7 @@ private fun voiceFor(code: String, accent: String): String? =
     if (code == "en" && accent == ACCENT_UK) "Rachel22k" else ONLINE_VOICES[code]
 
 private const val VOICE_URL = "https://voice.reverso.net/RestPronunciation.svc"
-private const val UA =
-    "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) " +
-        "Chrome/124.0.0.0 Mobile Safari/537.36"
+private val UA: String get() = AppUa.mobile
 
 /**
  * Pronunciation. Online = Reverso's own audio (same request the website makes, cached on disk).

@@ -12,6 +12,7 @@ class App : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        AppUa.appContext = this
         val prefs = Prefs(this)
         AppLog.enabled = prefs.logEnabled
         AppLog.detailed = prefs.logDetailed

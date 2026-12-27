@@ -56,6 +56,9 @@ class ResultCache(context: Context, dirName: String = "cache") {
         }
     }
 
+    /** True when a saved copy exists (it is not read). */
+    fun has(entry: HistoryEntry): Boolean = fileFor(entry).isFile
+
     fun load(entry: HistoryEntry): CachedResult? {
         val f = fileFor(entry)
         if (!f.isFile) return null

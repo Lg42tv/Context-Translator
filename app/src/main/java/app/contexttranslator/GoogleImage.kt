@@ -104,6 +104,7 @@ class GoogleImageTranslator(private val appContext: Context) {
     }
 
     private val client = OkHttpClient.Builder()
+        .cookieJar(WebCookieJar)
         .connectTimeout(15, TimeUnit.SECONDS)
         .writeTimeout(60, TimeUnit.SECONDS)
         .readTimeout(60, TimeUnit.SECONDS)

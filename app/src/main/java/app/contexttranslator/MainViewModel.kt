@@ -580,11 +580,20 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** [auto] = started by typing or a language change, not by the user asking for it. */
-    fun googleSearch(auto: Boolean = false) {
+    fun googleSearch(auto: Boolean = false, useSaved: Boolean = true) {
         googleAutoJob?.cancel()
         flushHistory()
         val q = googleQuery.trim()
         if (q.isEmpty()) return
+        // Already in the history (same text, same two languages, saved copy on the device): bring that up, no request.
+        // Not with "Detect language": the saved entry is filed under the language that was found.
+        if (useSaved && googleSrcCode != GOOGLE_AUTO) {
+            savedEntry(q, googleSrcCode, googleTrgCode, MODE_GOOGLE)?.let {
+                AppLog.add(AppLog.TRANSLATION, 'I', "translate $googleSrcCode>$googleTrgCode: shown from the saved copy in the history")
+                openGoogleSaved(it, fromFavorites = false, keepQuery = true)
+                return
+            }
+        }
         val s = googleSrcCode
         val t = googleTrgCode
         googleJob?.cancel()
@@ -672,7 +681,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Opens a saved Google entry (history or favourites) from its saved translation. */
-    private fun openGoogleSaved(entry: HistoryEntry, fromFavorites: Boolean) {
+    private fun openGoogleSaved(entry: HistoryEntry, fromFavorites: Boolean, keepQuery: Boolean = false) {
         val saved = (if (fromFavorites) favCache else cache).load(entry)
         val text = saved?.google
         updateMode(MODE_GOOGLE)
@@ -685,7 +694,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         googleTrgCode = entry.trgCode
         prefs.googleSrcCode = entry.srcCode
         prefs.googleTrgCode = entry.trgCode
-        googleQuery = entry.query
+        if (!keepQuery) googleQuery = entry.query
         googleLoading = false
         googleError = null
         googleVerifyUrl = null
@@ -703,7 +712,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         } else {
             googleResult = null
             googleExtra = null
-            googleSearch() // no saved copy: translate it again
+            googleSearch(useSaved = false) // no saved copy: translate it again
         }
     }
 
@@ -1081,6 +1090,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (q.isEmpty()) return
         val s = src
         val t = trg
+        // Already in the history (same text, same languages, saved copy on the device): bring that up, no request.
+        savedEntry(q, s.code, t.code, MODE_CONTEXT)?.let {
+            AppLog.add(AppLog.CONTEXT, 'I', "search ${s.code}>${t.code}: shown from the saved copy in the history")
+            openSaved(it, fromFavorites = false, keepQuery = true)
+            return
+        }
         job?.cancel()
         val id = ++counter
         AppLog.add(AppLog.CONTEXT, 'I', "search ${s.code}>${t.code} ${if (auto) "auto" else "manual"}, text ${AppLog.quote(q)}")
@@ -1094,14 +1109,18 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         cambridgeError = null
         job = viewModelScope.launch {
             // Optional lookups; a failure in any of them never breaks the main result.
+            // They are only asked for once the page itself gave a real result, so a check page or a half-typed word
+            // does not cost three more requests.
             val kids = mutableListOf<Job>()
-            if (wantsMerriam(s, q)) kids += launchMerriam(this, id, q)
-            if (wantsCambridge(s, q)) kids += launchCambridge(this, id, q)
-            kids += launchSynonyms(this, id, s, q)
             try {
                 val r = repo.search(s, t, q)
                 AppLog.add(AppLog.CONTEXT, 'I', "result: ${if (r.isEmpty) "empty" else "ok"}")
                 if (id == counter) {
+                    if (!r.isEmpty) {
+                        if (wantsMerriam(s, q)) kids += launchMerriam(this, id, q)
+                        if (wantsCambridge(s, q)) kids += launchCambridge(this, id, q)
+                        kids += launchSynonyms(this, id, s, q)
+                    }
                     result = r
                     resultQuery = q
                     resultSrc = s
@@ -1240,7 +1259,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Opens a favourite from its own saved result (it stays there even if the history is cleared). */
     fun openFavorite(entry: HistoryEntry) = openSaved(entry, fromFavorites = true)
 
-    private fun openSaved(entry: HistoryEntry, fromFavorites: Boolean) {
+    /** The history entry for exactly this text, pair and mode, when its saved copy is on the device. */
+    private fun savedEntry(q: String, s: String, t: String, m: String): HistoryEntry? =
+        historyItems.firstOrNull { it.mode == m && it.query == q && it.srcCode == s && it.trgCode == t }
+            ?.takeIf { cache.has(it) }
+
+    private fun openSaved(entry: HistoryEntry, fromFavorites: Boolean, keepQuery: Boolean = false) {
         if (entry.mode == MODE_WIKI) {
             openWikiSaved(entry, fromFavorites)
             return
@@ -1269,7 +1293,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val q = entry.query
         job?.cancel()
         val id = ++counter
-        query = q
+        if (!keepQuery) query = q
         error = null
         loading = false
         result = cached.result

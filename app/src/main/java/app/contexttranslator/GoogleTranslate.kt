@@ -176,6 +176,7 @@ object GoogleTranslate {
 
 class GoogleRepository {
     private val client = OkHttpClient.Builder()
+        .cookieJar(WebCookieJar)
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(20, TimeUnit.SECONDS)
         .build()
@@ -226,6 +227,7 @@ class GoogleRepository {
             val req = b
                 .header("User-Agent", REVERSO_UA)
                 .header("Accept", "application/json,text/plain,*/*")
+                .header("Accept-Language", "en-US,en;q=0.9")
                 .build()
             client.newCall(req).execute().use { resp -> resp.code to resp.body?.string().orEmpty() }
         }

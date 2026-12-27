@@ -29,7 +29,14 @@ import androidx.compose.ui.window.DialogProperties
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
 fun VerifyDialog(url: String, onDone: () -> Unit) {
-    Dialog(onDismissRequest = onDone, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+    val finish = {
+        try {
+            android.webkit.CookieManager.getInstance().flush() // keep the cookies of a passed check on disk
+        } catch (e: Exception) {
+        }
+        onDone()
+    }
+    Dialog(onDismissRequest = finish, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(Modifier.fillMaxSize()) {
             Column(Modifier.fillMaxSize()) {
                 Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -38,7 +45,7 @@ fun VerifyDialog(url: String, onDone: () -> Unit) {
                         style = MaterialTheme.typography.titleMedium,
                         modifier = Modifier.weight(1f).padding(start = 8.dp),
                     )
-                    Button(onClick = onDone) { Text(stringResource(R.string.verify_done)) }
+                    Button(onClick = finish) { Text(stringResource(R.string.verify_done)) }
                 }
                 AndroidView(
                     factory = { ctx ->

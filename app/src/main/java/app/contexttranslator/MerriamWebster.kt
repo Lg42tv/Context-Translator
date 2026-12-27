@@ -23,6 +23,7 @@ object MerriamWebster {
     val MARKERS = listOf("prons-entries-list-inline", "hword", "dictionary-entry")
 
     private val client = OkHttpClient.Builder()
+        .cookieJar(WebCookieJar)
         .connectTimeout(10, TimeUnit.SECONDS)
         .readTimeout(15, TimeUnit.SECONDS)
         .build()
