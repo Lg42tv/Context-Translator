@@ -441,7 +441,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---------------------------------------------------------------- Google tab
 
-    private val googleRepo = GoogleRepository()
+    private val googleRepo = GoogleRepository(app)
 
     private val googlePair = restoreGooglePair(prefs.googleSrcCode, prefs.googleTrgCode)
     var googleSrcCode by mutableStateOf(googlePair.first)

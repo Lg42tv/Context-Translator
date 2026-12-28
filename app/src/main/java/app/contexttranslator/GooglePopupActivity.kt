@@ -127,7 +127,7 @@ class GooglePopupActivity : ComponentActivity() {
 
 /** Drives the Translation popup (selected text) and the Translation side of the Quick Settings popup. */
 class GooglePopupViewModel(app: Application) : AndroidViewModel(app) {
-    private val repo = GoogleRepository()
+    private val repo = GoogleRepository(app)
     private val history = HistoryStore(app)
     private val cache = ResultCache(app)
     private val prefs = Prefs(app)

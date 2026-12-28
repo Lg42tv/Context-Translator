@@ -1,5 +1,6 @@
 package app.contexttranslator
 
+import android.content.Context
 import android.webkit.CookieManager
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -37,6 +38,9 @@ data class GoogleExtra(
 
 /** The translation plus the optional extras (null when that request failed or was not made). */
 data class GoogleResult(val text: String, val extra: GoogleExtra?)
+
+/** What an answer from translate.google.com/m is (see [GoogleTranslate.pageState]). */
+enum class GooglePage { REAL, CONSENT, SORRY, RATE_LIMITED, REFUSED, OTHER }
 
 /**
  * Google Translate's basic mobile page (translate.google.com/m): the translation is already in the
@@ -155,6 +159,33 @@ object GoogleTranslate {
         return GoogleExtra(detected, entries, srcTranslit, trgTranslit)
     }
 
+    /**
+     * What an answer is, judged by the address it ended on, the status code and the HTML. A page with the result box is
+     * real whatever else it says. The first matching rule wins.
+     */
+    fun pageState(host: String, path: String, code: Int, html: String): GooglePage = when {
+        html.contains(MARKER) -> GooglePage.REAL
+        host.startsWith("consent.") -> GooglePage.CONSENT
+        path.startsWith("/sorry") -> GooglePage.SORRY
+        code == 429 -> GooglePage.RATE_LIMITED
+        code == 403 || code == 503 -> GooglePage.REFUSED
+        else -> GooglePage.OTHER
+    }
+
+    /** The names (never the values) of the cookies in a Cookie request header, for the log; "none" when there are none. */
+    fun cookieNames(header: String?): String {
+        val names = header.orEmpty().split(';')
+            .mapNotNull { part -> part.trim().takeIf { it.contains('=') }?.substringBefore('=')?.trim() }
+            .filter { it.isNotEmpty() }
+        return if (names.isEmpty()) "none" else names.joinToString(",")
+    }
+
+    /** The names (never the values) of the cookies a response sets, from its Set-Cookie headers, for the log. */
+    fun responseCookieNames(headers: List<String>): String {
+        val names = headers.map { it.substringBefore('=').trim() }.filter { it.isNotEmpty() }
+        return if (names.isEmpty()) "none" else names.joinToString(",")
+    }
+
     /** The translation: the text of the result box, line breaks kept. "" when the page has no such box. */
     fun parse(html: String): String {
         val box = Jsoup.parse(html).selectFirst("div.result-container") ?: return ""
@@ -174,12 +205,27 @@ object GoogleTranslate {
     }
 }
 
-class GoogleRepository {
+class GoogleRepository(context: Context) {
+    private val appContext = context.applicationContext
+
     private val client = OkHttpClient.Builder()
         .cookieJar(WebCookieJar)
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(20, TimeUnit.SECONDS)
         .build()
+
+    private companion object {
+        /** When the last request to Google was made (any search, any screen), for the idle time in the log. */
+        @Volatile var lastRequestMs = 0L
+    }
+
+    /** Seconds since the previous request to Google (-1: none since the app started); marks this one as the latest. */
+    private fun markRequest(): Long {
+        val now = System.currentTimeMillis()
+        val before = lastRequestMs
+        lastRequestMs = now
+        return if (before == 0L) -1L else (now - before) / 1000
+    }
 
     /** Cookies the WebViews collected for [url] (for example a passed consent page), or null. */
     private fun cookiesFor(url: String): String? = try {
@@ -191,8 +237,9 @@ class GoogleRepository {
     /**
      * Translates [text] from [src] (a Google code or [GOOGLE_AUTO]) to [trg]. The translation comes from the basic page;
      * the detected language and the more translations are asked at the same time and are optional (a failure there
-     * leaves [GoogleResult.extra] empty and never fails the translation). Throws [ChallengeException] when Google
-     * answers with its consent page or an "unusual traffic" check: the user passes it in the verify dialog, then
+     * leaves [GoogleResult.extra] empty and never fails the translation). When Google refuses the plain request (429 or
+     * its "unusual traffic" page) the page is asked once more through a hidden WebView; only if that is refused too, or
+     * Google shows its consent page, [ChallengeException] is thrown: the user passes it in the verify dialog, then
      * searches again. [hl] is the app's language code, for the labels of the more translations.
      */
     suspend fun translate(
@@ -201,6 +248,7 @@ class GoogleRepository {
         text: String,
         hl: String,
     ): GoogleResult = coroutineScope {
+        val idle = markRequest()
         if (text.length > GoogleTranslate.LONG_TEXT) return@coroutineScope translateApi(src, trg, text, hl)
         val extra = async {
             try {
@@ -211,7 +259,7 @@ class GoogleRepository {
                 null // optional, like the synonyms
             }
         }
-        val page = translatePage(src, trg, text)
+        val page = translatePage(src, trg, text, idle)
         GoogleResult(page, extra.await())
     }
 
@@ -234,7 +282,12 @@ class GoogleRepository {
 
     private suspend fun fetchExtra(src: String, trg: String, text: String, hl: String): GoogleExtra? {
         val (code, body) = apiBody(src, trg, text, hl)
-        return if (code in 200..299) GoogleTranslate.parseExtra(body) else null
+        if (code !in 200..299) {
+            // Optional request, but its refusal is worth seeing in the log.
+            SiteCheck.log(GoogleTranslate.SITE, "HTTP $code (extras)", body)
+            return null
+        }
+        return GoogleTranslate.parseExtra(body)
     }
 
     /** Long texts: translation, detected language, more translations and transcriptions all from the one JSON answer. */
@@ -256,8 +309,19 @@ class GoogleRepository {
         return GoogleResult(translated, GoogleTranslate.parseExtra(body))
     }
 
-    private suspend fun translatePage(src: String, trg: String, text: String): String = withContext(Dispatchers.IO) {
-        val url = GoogleTranslate.mobileUrl(src, trg, text)
+    /** One answer of the basic page, not judged yet. */
+    private class PageFetch(
+        val code: Int,
+        val host: String,
+        val path: String,
+        val finalUrl: String,
+        val html: String,
+        val retryAfter: String?,
+        val server: String?,
+        val setCookies: String,
+    )
+
+    private suspend fun fetchPage(url: String): PageFetch = withContext(Dispatchers.IO) {
         val req = Request.Builder()
             .url(url)
             .header("User-Agent", REVERSO_UA) // the same agent as the verify dialog's WebView
@@ -267,28 +331,82 @@ class GoogleRepository {
             .build()
         client.newCall(req).execute().use { resp ->
             val finalUrl = resp.request.url
-            val html = resp.body?.string().orEmpty()
-            val real = html.contains(GoogleTranslate.MARKER)
-            val redirected = finalUrl.host.startsWith("consent.") || finalUrl.encodedPath.startsWith("/sorry")
-            if (!real && (redirected || resp.code == 429)) {
-                SiteCheck.log(GoogleTranslate.SITE, "HTTP ${resp.code}, ${finalUrl.host}${finalUrl.encodedPath}", html)
-                // The consent or check page itself when Google redirected there, else the request's own address.
-                val open = if (redirected) finalUrl.toString() else url
-                throw ChallengeException(open, R.string.site_verification, GoogleTranslate.SITE, resp.code)
+            PageFetch(
+                code = resp.code,
+                host = finalUrl.host,
+                path = finalUrl.encodedPath,
+                finalUrl = finalUrl.toString(),
+                html = resp.body?.string().orEmpty(),
+                retryAfter = resp.header("Retry-After"),
+                server = resp.header("server"),
+                setCookies = GoogleTranslate.responseCookieNames(resp.headers("Set-Cookie")),
+            )
+        }
+    }
+
+    private suspend fun translatePage(src: String, trg: String, text: String, idle: Long): String {
+        val url = GoogleTranslate.mobileUrl(src, trg, text)
+        AppLog.add(
+            AppLog.TRANSLATION, 'I',
+            "page request: idle=${idle}s, cookies sent=${GoogleTranslate.cookieNames(cookiesFor(url))}",
+        )
+        val page = fetchPage(url)
+        val state = GoogleTranslate.pageState(page.host, page.path, page.code, page.html)
+        if (state != GooglePage.REAL) {
+            SiteCheck.log(
+                GoogleTranslate.SITE,
+                "HTTP ${page.code}, ${page.host}${page.path}, state=$state, retry-after=${page.retryAfter}, " +
+                    "server=${page.server}, set-cookie=${page.setCookies}",
+                page.html,
+            )
+        }
+        return when (state) {
+            GooglePage.REAL -> withContext(Dispatchers.Default) { GoogleTranslate.parse(page.html) }
+            // The consent page needs a human (accept), so the hidden page would end there too.
+            GooglePage.CONSENT ->
+                throw ChallengeException(page.finalUrl, R.string.site_verification, GoogleTranslate.SITE, page.code)
+            GooglePage.SORRY, GooglePage.RATE_LIMITED -> {
+                // The check page itself when Google redirected there, else the request's own address.
+                val open = if (state == GooglePage.SORRY) page.finalUrl else url
+                retryInWebView(url, ChallengeException(open, R.string.site_verification, GoogleTranslate.SITE, page.code))
             }
-            if (!resp.isSuccessful) {
-                SiteCheck.log(GoogleTranslate.SITE, "HTTP ${resp.code}", html)
-                throw if (resp.code == 403 || resp.code == 503) {
-                    BlockedException(R.string.site_refused, GoogleTranslate.SITE, resp.code)
-                } else {
-                    IOException("${GoogleTranslate.SITE}: HTTP ${resp.code}")
-                }
+            GooglePage.REFUSED -> throw BlockedException(R.string.site_refused, GoogleTranslate.SITE, page.code)
+            GooglePage.OTHER -> throw if (page.code !in 200..299) {
+                IOException("${GoogleTranslate.SITE}: HTTP ${page.code}")
+            } else {
+                AppException(R.string.site_layout, GoogleTranslate.SITE)
             }
-            if (!real) {
-                SiteCheck.log(GoogleTranslate.SITE, "unexpected page", html)
-                throw AppException(R.string.site_layout, GoogleTranslate.SITE)
-            }
-            GoogleTranslate.parse(html)
+        }
+    }
+
+    /**
+     * One more try at [url] in a hidden WebView (Chrome's own network stack and the shared cookie store). Returns the
+     * translation. When the WebView lands on a check page, that is thrown; for any other failure [original] is thrown,
+     * so the user gets the verify button as before.
+     */
+    private suspend fun retryInWebView(url: String, original: ChallengeException): String {
+        AppLog.add(AppLog.TRANSLATION, 'I', "retry through the hidden WebView")
+        val started = System.currentTimeMillis()
+        try {
+            val html = googlePageViaWebView(appContext, url, REVERSO_UA)
+            AppLog.add(
+                AppLog.TRANSLATION, 'I',
+                "retry through the hidden WebView: ok in ${System.currentTimeMillis() - started} ms",
+            )
+            return withContext(Dispatchers.Default) { GoogleTranslate.parse(html) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: ChallengeException) {
+            val u = android.net.Uri.parse(e.url)
+            AppLog.add(
+                AppLog.TRANSLATION, 'W',
+                "retry through the hidden WebView: check page again (${u.host}${u.path}) after " +
+                    "${System.currentTimeMillis() - started} ms",
+            )
+            throw e
+        } catch (e: Exception) {
+            AppLog.add(AppLog.TRANSLATION, 'W', "retry through the hidden WebView failed: ${AppLog.describe(e)}")
+            throw original
         }
     }
 }
