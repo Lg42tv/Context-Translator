@@ -44,7 +44,7 @@ internal class ProtonRepository(private val app: Application) {
         const val URL = "https://translate.proton.me/"
         private const val LOAD_LIMIT_MS = 25_000L
         private const val RESULT_LIMIT_MS = 45_000L
-        private const val         private const val STABLE_MS = 1_500L // the text stays the same this long: the page finished writing
+        private const val STABLE_MS = 1_500L // the text stays the same this long: the page finished writing
         private const val POLL_MS = 300L
         private const val CONNECT_LIMIT_MS = 10_000L
         private const val IDLE_MS = 120_000L
