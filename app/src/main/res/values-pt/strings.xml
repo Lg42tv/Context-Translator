@@ -183,6 +183,9 @@
     <string name="engine_google">Google Translate</string>
     <string name="engine_proton">Proton Translate</string>
     <string name="proton_no_language">O Proton Translate não oferece este idioma: %1$s</string>
+    <string name="custom_language">Personalizado</string>
+    <string name="custom_language_hint">Digite o nome de um idioma</string>
+    <string name="ok">OK</string>
     <string name="credit_proton">Traduções da aba Tradução (chip Proton). O conteúdo pertence à Proton AG. Proton e Proton Translate são marcas da Proton AG.</string>
     <string name="log_title">Registro</string>
     <string name="log_keep">Manter um registro</string>

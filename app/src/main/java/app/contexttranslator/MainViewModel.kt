@@ -506,7 +506,20 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         get() = googleResultSrc.takeIf { googleResult != null && googleResultSel == GOOGLE_AUTO && it != GOOGLE_AUTO && it.isNotEmpty() }
 
     /** With "Detect language" the swap button needs a detected language to swap with. */
-    val canSwapGoogle: Boolean get() = googleSrcCode != GOOGLE_AUTO || googleDetected != null
+    val canSwapGoogle: Boolean get() = (googleSrcCode != GOOGLE_AUTO || googleDetected != null) && !customTarget
+
+    /** The typed "Custom" target of the Proton chip (kept when another language is picked) and whether it is the chosen target. */
+    var protonCustomText by mutableStateOf(prefs.protonCustomText)
+        private set
+    var protonCustomOn by mutableStateOf(prefs.protonCustomOn)
+        private set
+
+    /** True while the Proton chip is on and its target is the typed Custom language (the Google chip never uses it). */
+    val customTarget: Boolean get() = translationSource == SOURCE_PROTON && protonCustomOn && protonCustomText.isNotBlank()
+
+    /** The target as searches, history entries and results carry it: a language code, or [PROTON_CUSTOM_PREFIX] + the typed name. */
+    private val googleTrgNow: String
+        get() = if (customTarget) PROTON_CUSTOM_PREFIX + protonCustomText.trim() else googleTrgCode
 
     /** Goes up each time the box cuts text over the cap; the screen shows a notice and vibrates. */
     var googleLimitHits by mutableStateOf(0)
@@ -518,6 +531,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     val googleSrc: WikiLang get() = googleLang(googleSrcCode)
     val googleTrg: WikiLang get() = googleLang(googleTrgCode)
+
+    /** What the target box shows: the typed name for the Custom target, else the chosen language. */
+    val googleTrgShown: WikiLang
+        get() = if (customTarget) WikiLang(PROTON_CUSTOM_CODE, protonCustomText.trim(), "") else googleTrg
 
     fun updateGoogleSrc(l: WikiLang) {
         val old = googleSrcCode
@@ -533,6 +550,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun updateGoogleTrg(l: WikiLang) {
+        if (protonCustomOn) {
+            protonCustomOn = false
+            prefs.protonCustomOn = false
+        }
         val old = googleTrgCode
         if (l.code == googleSrcCode) {
             googleSrcCode = old
@@ -543,7 +564,20 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         scheduleGoogleAuto()
     }
 
+    /** The user typed a language name in the Custom box of the Proton target list: it becomes the target. */
+    fun updateProtonCustom(text: String) {
+        val v = text.trim().replace(Regex("\\s+"), " ").take(PROTON_CUSTOM_MAX)
+        if (v.isEmpty()) return
+        protonCustomText = v
+        protonCustomOn = true
+        prefs.protonCustomText = v
+        prefs.protonCustomOn = true
+        AppLog.add(AppLog.TRANSLATION, 'I', "proton custom target set, name ${AppLog.quote(v)}")
+        scheduleGoogleAuto()
+    }
+
     fun swapGoogle() {
+        if (customTarget) return
         // With "Detect language" the language found for the shown result is the one that moves to the target.
         val a = if (googleSrcCode == GOOGLE_AUTO) (googleDetected ?: return) else googleSrcCode
         val b = googleTrgCode
@@ -585,7 +619,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         googleAutoJob = viewModelScope.launch {
             delay(autoDelayMs.toLong())
             val shown = googleResult != null && googleError == null && googleResultQuery == googleQuery.trim() &&
-                googleResultSel == googleSrcCode && googleResultTrg == googleTrgCode
+                googleResultSel == googleSrcCode && googleResultTrg == googleTrgNow
             if (!shown) googleSearch(auto = true)
         }
     }
@@ -613,14 +647,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         // Not with "Detect language": the saved entry is filed under the language that was found.
         val proton = translationSource == SOURCE_PROTON
         if (useSaved && googleSrcCode != GOOGLE_AUTO) {
-            savedEntry(q, googleSrcCode, googleTrgCode, googleEntryMode)?.let {
-                AppLog.add(AppLog.TRANSLATION, 'I', "translate $googleSrcCode>$googleTrgCode: shown from the saved copy in the history")
+            savedEntry(q, googleSrcCode, googleTrgNow, googleEntryMode)?.let {
+                AppLog.add(AppLog.TRANSLATION, 'I', "translate $googleSrcCode>$googleTrgNow: shown from the saved copy in the history")
                 openGoogleSaved(it, fromFavorites = false, keepQuery = true)
                 return
             }
         }
         val s = googleSrcCode
-        val t = googleTrgCode
+        val t = googleTrgNow
         googleJob?.cancel()
         val id = ++googleCounter
         AppLog.add(AppLog.TRANSLATION, 'I', "translate $s>$t ${if (auto) "auto" else "manual"} with ${if (proton) "Proton" else "Google"}, text ${AppLog.quote(q)}")
@@ -726,9 +760,19 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         googleJob?.cancel()
         googleCounter++
         googleSrcCode = entry.srcCode
-        googleTrgCode = entry.trgCode
         prefs.googleSrcCode = entry.srcCode
-        prefs.googleTrgCode = entry.trgCode
+        if (entry.trgCode.startsWith(PROTON_CUSTOM_PREFIX)) {
+            // A Proton text made with the Custom target: the typed name comes back into the box.
+            protonCustomText = entry.trgCode.removePrefix(PROTON_CUSTOM_PREFIX)
+            protonCustomOn = true
+            prefs.protonCustomText = protonCustomText
+            prefs.protonCustomOn = true
+        } else {
+            protonCustomOn = false
+            prefs.protonCustomOn = false
+            googleTrgCode = entry.trgCode
+            prefs.googleTrgCode = entry.trgCode
+        }
         if (!keepQuery) googleQuery = entry.query
         googleLoading = false
         googleError = null
@@ -1568,7 +1612,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Plays Google's voice for [text] in the Google language [code] (never [GOOGLE_AUTO]). */
     fun speakGoogle(text: String, code: String) {
-        if (text.isBlank() || code.isEmpty() || code == GOOGLE_AUTO) return
+        if (text.isBlank() || code.isEmpty() || code == GOOGLE_AUTO || code.startsWith(PROTON_CUSTOM_PREFIX)) return
         speakJob?.cancel()
         speakJob = viewModelScope.launch { speaker.speakGoogle(text, code, Lang(code, googleLang(code).name)) }
     }

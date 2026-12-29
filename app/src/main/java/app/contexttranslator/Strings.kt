@@ -15,6 +15,8 @@ fun Context.errorText(e: Throwable, fallback: String? = null): String =
  */
 fun Context.langLabel(code: String, english: String): String {
     if (code == GOOGLE_AUTO) return getString(R.string.detect_language)
+    if (code.startsWith(PROTON_CUSTOM_PREFIX)) return code.removePrefix(PROTON_CUSTOM_PREFIX)
+    if (code == PROTON_CUSTOM_CODE) return english.ifBlank { getString(R.string.custom_language) } // the typed name, or "Custom" in the list
     val ui = getString(R.string.ui_language)
     if (ui == "en" || '-' in code) return english
     val name = Locale.forLanguageTag(code).getDisplayLanguage(Locale.forLanguageTag(ui))
@@ -24,7 +26,7 @@ fun Context.langLabel(code: String, english: String): String {
 /** A language list sorted by the names shown (English lists keep their order). */
 fun Context.sortedByLabel(langs: List<WikiLang>): List<WikiLang> =
     if (getString(R.string.ui_language) == "en") langs
-    else langs.sortedWith(compareBy<WikiLang>({ it.code != GOOGLE_AUTO }, { langLabel(it.code, it.name).lowercase() })) // "Detect language" stays first
+    else langs.sortedWith(compareBy<WikiLang>({ it.code != GOOGLE_AUTO && it.code != PROTON_CUSTOM_CODE }, { langLabel(it.code, it.name).lowercase() })) // "Detect language" and "Custom" stay first
 
 /** The code of the language the app shows (R.string.ui_language): the language Google labels its answers in. */
 fun Context.uiCode(): String = getString(R.string.ui_language)

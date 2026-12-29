@@ -393,17 +393,29 @@ private fun engineName(mode: String): String = stringResource(
     },
 )
 
-/** The filter chips at the top of the history and favourites lists: one per engine. [selected] holds the ids of the chips that are on. */
+/**
+ * The filter chips at the top of the history and favourites lists: one per engine. [selected] holds the ids of the chips
+ * that are on. They wrap onto more lines instead of scrolling, and a long press moves a chip between the others; the
+ * order is saved ([Prefs.historyChipOrder]) and shared by the history and the favourites.
+ */
 @Composable
 private fun EngineChips(engines: List<String>, selected: Set<String>, onToggle: (String) -> Unit) {
-    Row(
-        Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        engines.forEach { id ->
-            FilterChip(selected = id in selected, onClick = { onToggle(id) }, label = { Text(engineName(id)) })
-        }
-    }
+    val prefs = remember { Prefs(LocalContext.current) }
+    var saved by remember { mutableStateOf(prefs.historyChipOrder) }
+    ReorderableChips(
+        order = sanitizeChipOrder(saved, engines),
+        selected = selected,
+        label = { engineName(it) },
+        onToggle = onToggle,
+        onReorder = { list ->
+            // Only the chips of this list moved; the ones it does not show (Images in the favourites) keep their place.
+            val all = sanitizeChipOrder(saved, HISTORY_ENGINES)
+            val iter = list.iterator()
+            val next = all.map { id -> if (id in engines) iter.next() else id }
+            saved = next.joinToString(",")
+            prefs.historyChipOrder = saved
+        },
+    )
 }
 
 /** All chips on (or all off) shows everything; otherwise only the entries of the engines whose chip is on. */

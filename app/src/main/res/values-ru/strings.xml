@@ -183,6 +183,9 @@
     <string name="engine_google">Google Translate</string>
     <string name="engine_proton">Proton Translate</string>
     <string name="proton_no_language">Proton Translate не поддерживает этот язык: %1$s</string>
+    <string name="custom_language">Другой язык</string>
+    <string name="custom_language_hint">Введите название языка</string>
+    <string name="ok">OK</string>
     <string name="credit_proton">Переводы на вкладке «Перевод» (чип Proton). Содержимое принадлежит Proton AG. Proton и Proton Translate — товарные знаки Proton AG.</string>
     <string name="log_title">Журнал</string>
     <string name="log_keep">Вести журнал</string>

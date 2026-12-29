@@ -91,7 +91,7 @@ internal class ProtonRepository(private val app: Application) {
             lastSrc = src
         }
         if (lastTrg != trg) {
-            pick(wv, "trg", wanted(trg))
+            if (trg.startsWith(PROTON_CUSTOM_PREFIX)) custom(wv, "trg", trg.removePrefix(PROTON_CUSTOM_PREFIX)) else pick(wv, "trg", wanted(trg))
             lastTrg = trg
         }
         // Empty the box first, so the page drops its old answer; then remember every text block on the page.
@@ -146,6 +146,25 @@ internal class ProtonRepository(private val app: Application) {
             r.startsWith("nolang") -> throw AppException(R.string.proton_no_language, names.first())
             else -> {
                 log('W', "language $which ${names.first()} failed\n${wv.js("__ct.dump()")}")
+                lastSrc = null
+                lastTrg = null
+                throw AppException(R.string.site_layout, SITE)
+            }
+        }
+    }
+
+    /**
+     * The Custom target: the typed name goes into the search box of the page's "More languages" list and Enter is
+     * pressed there, like a user would do on the site (what the site picks for it is its own business).
+     */
+    private suspend fun custom(wv: WebView, which: String, name: String) {
+        val r = wv.task("custom", JSONObject.quote(which), JSONObject.quote(name))
+        log('I', "custom language $which ${AppLog.quote(name)}: $r")
+        when {
+            r.startsWith("ok") -> Unit
+            r.startsWith("nolang") -> throw AppException(R.string.proton_no_language, name)
+            else -> {
+                log('W', "custom language $which ${AppLog.quote(name)} failed\n${wv.js("__ct.dump()")}")
                 lastSrc = null
                 lastTrg = null
                 throw AppException(R.string.site_layout, SITE)
@@ -344,6 +363,25 @@ p=p.filter(function(e){return !p.some(function(x){return x!==e&&e.contains(x);})
 if(!o){var list=cand.filter(function(e){return !e.querySelector('*')&&txt(e);}).slice(0,40).map(function(e){return desc(e)+':'+txt(e).slice(0,30);}).join(' | ');
 return (cand.length>5?'nolang':'fail')+':no option '+wanted[0]+' among '+cand.length+' new elements: '+list;}
 tap(o);await sleep(600);return 'ok:list '+txt(o)+' ['+desc(o)+']';};
+/* The Custom target: type the name into the search field of the "More languages" list and press Enter there. If the list is still open afterwards, a row that holds the name is clicked. */
+ct.custom=async function(which,text){
+var g=groups(),more=which==='src'?g.moreSrc:g.moreTrg;
+if(!more)return 'fail:no "'+which+'" More languages button';
+var sel='[role="option"],[role="menuitem"],[role="menuitemradio"],[role="listitem"],li,button,[role="button"],a,div,span';
+var seen=all(sel).filter(vis);
+tap(more);await sleep(800);
+var inp=all('input[type="text"],input[type="search"],input:not([type])').filter(vis).filter(function(i){return i!==srcBox();})[0];
+if(!inp)return 'fail:no search field in the language list';
+inp.focus();setVal(inp,text);await sleep(700);
+['keydown','keypress','keyup'].forEach(function(n){inp.dispatchEvent(new KeyboardEvent(n,{key:'Enter',code:'Enter',keyCode:13,which:13,bubbles:true,cancelable:true}));});
+await sleep(800);
+if(!vis(inp))return 'ok:Enter closed the list';
+var w=norm(text);
+var cand=all(sel).filter(vis).filter(function(e){return seen.indexOf(e)<0&&e!==more&&e!==inp&&!e.contains(inp)&&norm(txt(e)).indexOf(w)>=0;});
+cand=cand.filter(function(e){return !cand.some(function(o){return o!==e&&e.contains(o);});});
+var o=cand.filter(function(e){return e.getAttribute('role')==='option';})[0]||cand[0];
+if(!o)return 'nolang:Enter did not close the list and no row holds '+text;
+tap(o);await sleep(600);return 'ok:clicked '+txt(o)+' ['+desc(o)+']';};
 ct.run=function(id,fn,args){ct.tasks[id]={done:false};
 Promise.resolve().then(function(){return ct[fn].apply(null,args);}).then(
 function(r){ct.tasks[id]={done:true,r:String(r)};},function(e){ct.tasks[id]={done:true,err:String(e&&e.message||e)};});return 1;};

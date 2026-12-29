@@ -24,6 +24,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.FilledIconButton
@@ -35,6 +36,7 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -64,6 +66,19 @@ import androidx.compose.ui.unit.dp
 @Composable
 fun GoogleContent(vm: MainViewModel) {
     val focus = LocalFocusManager.current
+    var customOpen by remember { mutableStateOf(false) }
+    val protonChip = vm.translationSource == SOURCE_PROTON
+
+    if (customOpen) {
+        CustomLanguageDialog(
+            initial = vm.protonCustomText,
+            onConfirm = {
+                customOpen = false
+                vm.updateProtonCustom(it)
+            },
+            onDismiss = { customOpen = false },
+        )
+    }
 
     Column(Modifier.fillMaxSize()) {
         TranslationSourceChips(vm.translationSource, vm::updateTranslationSource, Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp))
@@ -78,7 +93,13 @@ fun GoogleContent(vm: MainViewModel) {
                     IconButton(onClick = vm::swapGoogle, enabled = vm.canSwapGoogle, modifier = Modifier.size(48.dp)) {
                         Icon(painterResource(R.drawable.ic_swap), stringResource(R.string.swap_languages))
                     }
-                    WikiLangButton(vm.googleTrg, GOOGLE_LANGS, vm.googleSrc, { vm.updateGoogleTrg(it) }, Modifier.weight(1f))
+                    WikiLangButton(
+                        vm.googleTrgShown,
+                        if (protonChip) PROTON_TRG_LANGS else GOOGLE_LANGS,
+                        vm.googleSrc,
+                        { if (it.code == PROTON_CUSTOM_CODE) customOpen = true else vm.updateGoogleTrg(it) },
+                        Modifier.weight(1f),
+                    )
                 }
             }
             Spacer(Modifier.height(12.dp))
@@ -241,7 +262,9 @@ private fun GoogleResultCard(vm: MainViewModel, text: String) {
             }
             Spacer(Modifier.height(4.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
-                SpeakButton(onClick = { vm.speakGoogle(text, vm.googleResultTrg) })
+                if (!vm.googleResultTrg.startsWith(PROTON_CUSTOM_PREFIX)) {
+                    SpeakButton(onClick = { vm.speakGoogle(text, vm.googleResultTrg) })
+                }
                 IconButton(onClick = { copy(text) }, modifier = Modifier.size(36.dp)) {
                     Icon(painterResource(R.drawable.ic_copy), stringResource(R.string.copy_text), Modifier.size(20.dp))
                 }
@@ -301,4 +324,28 @@ internal fun GoogleLimitFeedback(hits: Int) {
             t.show()
         }
     }
+}
+
+/** The Custom target of the Proton chip: a box for any language name, like the search field of Proton's own language list. */
+@Composable
+private fun CustomLanguageDialog(initial: String, onConfirm: (String) -> Unit, onDismiss: () -> Unit) {
+    var text by remember { mutableStateOf(initial) }
+    val done = { if (text.isNotBlank()) onConfirm(text) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.custom_language)) },
+        text = {
+            OutlinedTextField(
+                value = text,
+                onValueChange = { text = it.take(PROTON_CUSTOM_MAX) },
+                singleLine = true,
+                placeholder = { Text(stringResource(R.string.custom_language_hint)) },
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { done() }),
+                modifier = Modifier.fillMaxWidth(),
+            )
+        },
+        confirmButton = { TextButton(onClick = { done() }, enabled = text.isNotBlank()) { Text(stringResource(R.string.ok)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+    )
 }

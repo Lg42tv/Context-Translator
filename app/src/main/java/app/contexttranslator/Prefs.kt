@@ -56,6 +56,26 @@ class Prefs(context: Context) {
             sp.edit().putString("google_trg", v).apply()
         }
 
+    /** The order of the filter chips in the history and favourites lists (engine ids joined by commas; empty = default order). */
+    var historyChipOrder: String
+        get() = sp.getString("history_chip_order", "") ?: ""
+        set(v) {
+            sp.edit().putString("history_chip_order", v).apply()
+        }
+
+    /** The typed "Custom" target language of the Proton chip, and whether it is the chosen target. */
+    var protonCustomText: String
+        get() = sp.getString("proton_custom", "") ?: ""
+        set(v) {
+            sp.edit().putString("proton_custom", v).apply()
+        }
+
+    var protonCustomOn: Boolean
+        get() = sp.getBoolean("proton_custom_on", false)
+        set(v) {
+            sp.edit().putBoolean("proton_custom_on", v).apply()
+        }
+
     /** The chip showing in the Translation tab: [SOURCE_GOOGLE] or [SOURCE_PROTON]. */
     var translationSource: String
         get() = sp.getString("translation_source", SOURCE_GOOGLE)?.takeIf { it == SOURCE_PROTON } ?: SOURCE_GOOGLE

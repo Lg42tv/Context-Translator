@@ -269,6 +269,7 @@ val GOOGLE_SRC_LANGS: List<WikiLang> = listOf(GOOGLE_AUTO_LANG) + GOOGLE_LANGS
 /** A language of the list, or a stand-in made from the code when Google adds one the app does not know. */
 fun googleLang(code: String): WikiLang =
     if (code == GOOGLE_AUTO) GOOGLE_AUTO_LANG
+    else if (code.startsWith(PROTON_CUSTOM_PREFIX)) WikiLang(code, code.removePrefix(PROTON_CUSTOM_PREFIX), "")
     else GOOGLE_LANGS.firstOrNull { it.code == code } ?: WikiLang(code, code, "")
 
 /** Google's code for a Context language code (they differ for Chinese and Hebrew). */
@@ -285,3 +286,20 @@ fun restoreGooglePair(srcCode: String, trgCode: String): Pair<String, String> {
     if (s == t) t = if (s == "en") "de" else "en"
     return Pair(s, t)
 }
+
+/**
+ * The "Custom" target of the Proton chip: a language name the user types, whatever it is. The list entry has the code
+ * [PROTON_CUSTOM_CODE]; a search, a history entry or a result carries the target as [PROTON_CUSTOM_PREFIX] + the typed
+ * name, so a saved entry knows what it was made with. It never reaches Google or the saved language prefs.
+ */
+const val PROTON_CUSTOM_CODE = "custom"
+const val PROTON_CUSTOM_PREFIX = "custom:"
+
+/** The longest custom language name taken. */
+const val PROTON_CUSTOM_MAX = 60
+
+/** The first row of the Proton target list (its name is empty: the label comes from the string "Custom"). */
+val PROTON_CUSTOM_LANG = WikiLang(PROTON_CUSTOM_CODE, "", "")
+
+/** The target list of the Proton chip: Custom first, then the languages of the Google list. */
+val PROTON_TRG_LANGS: List<WikiLang> = listOf(PROTON_CUSTOM_LANG) + GOOGLE_LANGS
