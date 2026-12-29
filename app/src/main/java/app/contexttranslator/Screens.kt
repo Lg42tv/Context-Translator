@@ -306,10 +306,9 @@ fun HistoryScreen(
     onBack: () -> Unit,
 ) {
     var confirmClear by rememberSaveable { mutableStateOf(false) }
-    var showContext by rememberSaveable { mutableStateOf(true) }
-    var showWiki by rememberSaveable { mutableStateOf(true) }
-    var showGoogle by rememberSaveable { mutableStateOf(true) }
-    var showImages by rememberSaveable { mutableStateOf(true) }
+    val engines = HISTORY_ENGINES
+    var on by rememberSaveable { mutableStateOf(engines.joinToString(",")) }
+    val selected = on.split(",").filter { it.isNotEmpty() }.toSet()
 
     Scaffold(
         topBar = {
@@ -345,8 +344,8 @@ fun HistoryScreen(
                         modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 8.dp),
                     )
                 }
-                item { ModeChips(showContext, showWiki, showGoogle, { showContext = it }, { showWiki = it }, { showGoogle = it }, showImages) { showImages = it } }
-                val shown = filterByMode(entries, showContext, showWiki, showGoogle, showImages, hasImages = true)
+                item { EngineChips(engines, selected) { on = selected.toggled(it).joinToString(",") } }
+                val shown = filterByEngine(entries, engines, selected)
                 if (shown.isEmpty()) {
                     item {
                         Text(
@@ -379,50 +378,40 @@ fun HistoryScreen(
     }
 }
 
-/** The filter chips at the top of the history and favourites lists. */
-@OptIn(ExperimentalMaterial3Api::class)
+/** The engines a saved search can come from, in the order of the filter chips (the favourites have no Images). */
+private val HISTORY_ENGINES = listOf(MODE_CONTEXT, MODE_GOOGLE, MODE_PROTON, MODE_WIKI, MODE_IMAGES)
+
+/** The name of an engine, as written on its chip and in the history rows: Reverso, Google Translate, Proton Translate, Wikipedia, Images. */
 @Composable
-private fun ModeChips(
-    context: Boolean,
-    wiki: Boolean,
-    google: Boolean,
-    onContext: (Boolean) -> Unit,
-    onWiki: (Boolean) -> Unit,
-    onGoogle: (Boolean) -> Unit,
-    images: Boolean = false,
-    onImages: ((Boolean) -> Unit)? = null, // null = no Images chip (the favourites have none)
-) {
+private fun engineName(mode: String): String = stringResource(
+    when (mode) {
+        MODE_GOOGLE -> R.string.engine_google
+        MODE_PROTON -> R.string.engine_proton
+        MODE_WIKI -> R.string.wikipedia
+        MODE_IMAGES -> R.string.tab_images
+        else -> R.string.chip_reverso
+    },
+)
+
+/** The filter chips at the top of the history and favourites lists: one per engine. [selected] holds the ids of the chips that are on. */
+@Composable
+private fun EngineChips(engines: List<String>, selected: Set<String>, onToggle: (String) -> Unit) {
     Row(
         Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        FilterChip(selected = context, onClick = { onContext(!context) }, label = { Text(stringResource(R.string.context)) })
-        FilterChip(selected = google, onClick = { onGoogle(!google) }, label = { Text(stringResource(R.string.google)) })
-        FilterChip(selected = wiki, onClick = { onWiki(!wiki) }, label = { Text(stringResource(R.string.wikipedia)) })
-        if (onImages != null) {
-            FilterChip(selected = images, onClick = { onImages(!images) }, label = { Text(stringResource(R.string.tab_images)) })
+        engines.forEach { id ->
+            FilterChip(selected = id in selected, onClick = { onToggle(id) }, label = { Text(engineName(id)) })
         }
     }
 }
 
-/** All chips on (or all off) shows everything; otherwise only the entries of the backends whose chip is on. */
-private fun filterByMode(
-    entries: List<HistoryEntry>,
-    context: Boolean,
-    wiki: Boolean,
-    google: Boolean,
-    images: Boolean,
-    hasImages: Boolean,
-): List<HistoryEntry> =
-    if (context == wiki && wiki == google && (!hasImages || google == images)) entries
-    else entries.filter {
-        when (it.mode) {
-            MODE_WIKI -> wiki
-            MODE_GOOGLE -> google
-            MODE_IMAGES -> images
-            else -> context
-        }
-    }
+/** All chips on (or all off) shows everything; otherwise only the entries of the engines whose chip is on. */
+private fun filterByEngine(entries: List<HistoryEntry>, engines: List<String>, selected: Set<String>): List<HistoryEntry> =
+    if (selected.isEmpty() || engines.all { it in selected }) entries else entries.filter { it.mode in selected }
+
+/** The chips that are on, kept over a rotation as one text ("c,g,p"). */
+private fun Set<String>.toggled(id: String): Set<String> = if (id in this) this - id else this + id
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -433,9 +422,9 @@ fun FavoritesScreen(
     onRemove: (HistoryEntry) -> Unit,
     onBack: () -> Unit,
 ) {
-    var showContext by rememberSaveable { mutableStateOf(true) }
-    var showWiki by rememberSaveable { mutableStateOf(true) }
-    var showGoogle by rememberSaveable { mutableStateOf(true) }
+    val engines = HISTORY_ENGINES.filter { it != MODE_IMAGES }
+    var on by rememberSaveable { mutableStateOf(engines.joinToString(",")) }
+    val selected = on.split(",").filter { it.isNotEmpty() }.toSet()
     Scaffold(
         topBar = {
             TopAppBar(
@@ -466,8 +455,8 @@ fun FavoritesScreen(
                         modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 8.dp),
                     )
                 }
-                item { ModeChips(showContext, showWiki, showGoogle, { showContext = it }, { showWiki = it }, { showGoogle = it }) }
-                val shown = filterByMode(entries, showContext, showWiki, showGoogle, false, hasImages = false)
+                item { EngineChips(engines, selected) { on = selected.toggled(it).joinToString(",") } }
+                val shown = filterByEngine(entries, engines, selected)
                 if (shown.isEmpty()) {
                     item {
                         Text(
@@ -494,12 +483,7 @@ private fun HistoryRow(
 ) {
     val srcName = nameOf(e.srcCode)
     val trgName = nameOf(e.trgCode)
-    val tag = when (e.mode) {
-        MODE_WIKI -> " \u00b7 " + stringResource(R.string.wikipedia)
-        MODE_GOOGLE -> " \u00b7 " + stringResource(R.string.google)
-        MODE_IMAGES -> " \u00b7 " + stringResource(R.string.tab_images)
-        else -> ""
-    }
+    val tag = " \u00b7 " + engineName(e.mode)
     val isImage = e.mode == MODE_IMAGES
     // An Images entry is twice as tall as a text entry and starts with a thumbnail of its translated picture.
     var thumb by remember(e) { mutableStateOf<android.graphics.Bitmap?>(null) }

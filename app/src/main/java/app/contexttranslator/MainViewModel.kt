@@ -448,6 +448,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     var translationSource by mutableStateOf(prefs.translationSource)
         private set
 
+    /** The saved-entry mode of what the Translation tab shows now: Google's and Proton's texts are kept apart in history, favourites and cache. */
+    private val googleEntryMode: String get() = if (translationSource == SOURCE_PROTON) MODE_PROTON else MODE_GOOGLE
+
     fun updateTranslationSource(source: String) {
         if (source == translationSource) return
         translationSource = source
@@ -461,7 +464,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         googleExtra = null
         googleError = null
         googleVerifyUrl = null
-        if (autoTranslate && googleQuery.isNotBlank()) googleSearch(auto = true, useSaved = false)
+        if (autoTranslate && googleQuery.isNotBlank()) googleSearch(auto = true, useSaved = true) // the other source's own saved copy, if there is one
     }
 
     private val googlePair = restoreGooglePair(prefs.googleSrcCode, prefs.googleTrgCode)
@@ -609,8 +612,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         // Already in the history (same text, same two languages, saved copy on the device): bring that up, no request.
         // Not with "Detect language": the saved entry is filed under the language that was found.
         val proton = translationSource == SOURCE_PROTON
-        if (useSaved && !proton && googleSrcCode != GOOGLE_AUTO) {
-            savedEntry(q, googleSrcCode, googleTrgCode, MODE_GOOGLE)?.let {
+        if (useSaved && googleSrcCode != GOOGLE_AUTO) {
+            savedEntry(q, googleSrcCode, googleTrgCode, googleEntryMode)?.let {
                 AppLog.add(AppLog.TRANSLATION, 'I', "translate $googleSrcCode>$googleTrgCode: shown from the saved copy in the history")
                 openGoogleSaved(it, fromFavorites = false, keepQuery = true)
                 return
@@ -674,11 +677,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Adds the search to the history with its saved translation ([toHistory]), and refreshes a favourite's copy. */
     private fun saveGoogle(q: String, s: String, t: String, text: String, extra: GoogleExtra?, toHistory: Boolean) {
-        val entry = HistoryEntry(q, s, t, 0L, MODE_GOOGLE)
+        val entry = HistoryEntry(q, s, t, 0L, googleEntryMode)
         val data = CachedResult(SearchResult(), null, emptyList(), emptyList(), null, text, extra)
-        val fav = isFavoriteKey(q, s, t, MODE_GOOGLE)
+        val fav = isFavoriteKey(q, s, t, googleEntryMode)
         if (toHistory) {
-            val items = history.add(q, s, t, MODE_GOOGLE)
+            val items = history.add(q, s, t, googleEntryMode)
             historyItems = items
             viewModelScope.launch(Dispatchers.IO) {
                 cache.prune(items)
@@ -695,12 +698,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val q = googleResultQuery
         val s = googleResultSrc
         val t = googleResultTrg
-        val entry = HistoryEntry(q, s, t, 0L, MODE_GOOGLE)
+        val entry = HistoryEntry(q, s, t, 0L, googleEntryMode)
         if (isFavorite) {
-            favoriteItems = favorites.removeKey(q, s, t, MODE_GOOGLE)
+            favoriteItems = favorites.removeKey(q, s, t, googleEntryMode)
             viewModelScope.launch(Dispatchers.IO) { favCache.remove(entry) }
         } else {
-            favoriteItems = favorites.add(q, s, t, MODE_GOOGLE)
+            favoriteItems = favorites.add(q, s, t, googleEntryMode)
             val data = CachedResult(SearchResult(), null, emptyList(), emptyList(), null, text, googleExtra)
             viewModelScope.launch(Dispatchers.IO) { favCache.save(entry, data) }
         }
@@ -710,6 +713,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private fun openGoogleSaved(entry: HistoryEntry, fromFavorites: Boolean, keepQuery: Boolean = false) {
         val saved = (if (fromFavorites) favCache else cache).load(entry)
         val text = saved?.google
+        // A saved Proton text opens on the Proton chip, a Google one on the Google chip.
+        val source = if (entry.mode == MODE_PROTON) SOURCE_PROTON else SOURCE_GOOGLE
+        if (translationSource != source) {
+            translationSource = source
+            prefs.translationSource = source
+        }
         updateMode(MODE_GOOGLE)
         autoJob?.cancel()
         googleAutoJob?.cancel()
@@ -733,7 +742,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             googleResultTrg = entry.trgCode
             // Re-opening a history item moves it to the top; opening a favourite does not touch the history.
             if (!fromFavorites && historyEnabled) {
-                historyItems = history.add(entry.query, entry.srcCode, entry.trgCode, MODE_GOOGLE)
+                historyItems = history.add(entry.query, entry.srcCode, entry.trgCode, entry.mode)
             }
         } else {
             googleResult = null
@@ -1023,7 +1032,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 val w = wikiResult
                 w != null && isFavoriteKey(w.srcTitle, wikiResultSrc, wikiResultTrg, MODE_WIKI)
             }
-            MODE_GOOGLE -> isFavoriteKey(googleResultQuery, googleResultSrc, googleResultTrg, MODE_GOOGLE)
+            MODE_GOOGLE -> isFavoriteKey(googleResultQuery, googleResultSrc, googleResultTrg, googleEntryMode)
             else -> isFavoriteKey(resultQuery, resultSrc.code, resultTrg.code, MODE_CONTEXT)
         }
 
@@ -1273,7 +1282,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Used by the Translation popup: opens the Translation tab on [text], from its saved copy when there is one. */
     fun openExternalGoogle(text: String, srcCode: String?, trgCode: String?) {
         val pair = restoreGooglePair(srcCode ?: googleSrcCode, trgCode ?: googleTrgCode)
-        openGoogleSaved(HistoryEntry(limitChars(text), pair.first, pair.second, 0L, MODE_GOOGLE), fromFavorites = false)
+        openGoogleSaved(HistoryEntry(limitChars(text), pair.first, pair.second, 0L, googleEntryMode), fromFavorites = false)
     }
 
     /**
@@ -1295,7 +1304,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             openWikiSaved(entry, fromFavorites)
             return
         }
-        if (entry.mode == MODE_GOOGLE) {
+        if (entry.mode == MODE_GOOGLE || entry.mode == MODE_PROTON) {
             openGoogleSaved(entry, fromFavorites)
             return
         }

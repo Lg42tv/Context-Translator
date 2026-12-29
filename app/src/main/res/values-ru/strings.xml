@@ -180,6 +180,8 @@
     <string name="credit_google">Переводы на вкладке «Перевод». Содержимое принадлежит Google LLC. Google и Google Translate — товарные знаки Google LLC.</string>
     <string name="chip_google">Google</string>
     <string name="chip_proton">Proton</string>
+    <string name="engine_google">Google Translate</string>
+    <string name="engine_proton">Proton Translate</string>
     <string name="proton_no_language">Proton Translate не поддерживает этот язык: %1$s</string>
     <string name="credit_proton">Переводы на вкладке «Перевод» (чип Proton). Содержимое принадлежит Proton AG. Proton и Proton Translate — товарные знаки Proton AG.</string>
     <string name="log_title">Журнал</string>

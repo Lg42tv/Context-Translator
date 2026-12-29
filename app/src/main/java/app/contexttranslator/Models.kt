@@ -77,6 +77,9 @@ const val MODE_CONTEXT = "c"
 const val MODE_WIKI = "w"
 const val MODE_GOOGLE = "g"
 
+/** A text translated with the Proton chip of the Translation tab. Only a saved-entry mode (history, favourites, cache): the screen showing it is still [MODE_GOOGLE]. */
+const val MODE_PROTON = "p"
+
 /** The Images tab (Google's own image-translation page in a WebView). Not a search mode: never in history or favourites (it can be the start tab of the app, not of the quick popup). */
 const val MODE_IMAGES = "i"
 
@@ -120,7 +123,7 @@ fun limitChars(text: String, max: Int = GOOGLE_MAX_CHARS): String {
     return text.substring(0, end)
 }
 
-/** [mode] = MODE_CONTEXT (a Reverso Context search), MODE_WIKI ([query] is then an article title) or MODE_GOOGLE (a Google Translate text). */
+/** [mode] = MODE_CONTEXT (a Reverso Context search), MODE_WIKI ([query] is then an article title), MODE_GOOGLE (a Google Translate text), MODE_PROTON (a Proton Translate text) or MODE_IMAGES. */
 data class HistoryEntry(
     val query: String,
     val srcCode: String,

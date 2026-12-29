@@ -180,6 +180,8 @@
     <string name="credit_google">الترجمات في تبويب الترجمة. المحتوى ملك لشركة Google LLC. Google وGoogle Translate علامتان تجاريتان لشركة Google LLC.</string>
     <string name="chip_google">Google</string>
     <string name="chip_proton">Proton</string>
+    <string name="engine_google">Google Translate</string>
+    <string name="engine_proton">Proton Translate</string>
     <string name="proton_no_language">لا يدعم Proton Translate هذه اللغة: %1$s</string>
     <string name="credit_proton">الترجمات في تبويب الترجمة (شريحة Proton). المحتوى ملك لشركة Proton AG. Proton وProton Translate علامتان تجاريتان لشركة Proton AG.</string>
     <string name="log_title">السجل</string>
