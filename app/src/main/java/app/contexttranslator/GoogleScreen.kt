@@ -66,6 +66,7 @@ fun GoogleContent(vm: MainViewModel) {
     val focus = LocalFocusManager.current
 
     Column(Modifier.fillMaxSize()) {
+        TranslationSourceChips(vm.translationSource, vm::updateTranslationSource, Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp))
         Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
             Surface(
                 shape = RoundedCornerShape(28.dp),

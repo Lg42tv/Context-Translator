@@ -56,6 +56,13 @@ class Prefs(context: Context) {
             sp.edit().putString("google_trg", v).apply()
         }
 
+    /** The chip showing in the Translation tab: [SOURCE_GOOGLE] or [SOURCE_PROTON]. */
+    var translationSource: String
+        get() = sp.getString("translation_source", SOURCE_GOOGLE)?.takeIf { it == SOURCE_PROTON } ?: SOURCE_GOOGLE
+        set(v) {
+            sp.edit().putString("translation_source", v).apply()
+        }
+
     /** Languages of the Images tab (Google's codes; own pair, independent of the Translation tab; first start = the Translation pair). */
     var imageSrcCode: String
         get() = sp.getString("image_src", null) ?: googleSrcCode

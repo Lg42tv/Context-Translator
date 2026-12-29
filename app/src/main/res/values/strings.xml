@@ -139,7 +139,7 @@
     <string name="credit_cambridge">IPA transcriptions of English words. Content belongs to Cambridge University Press &amp; Assessment.</string>
     <string name="credit_mcu">Color palettes use Google\'s open source color algorithm (Kotlin version).</string>
     <string name="credit_compose">The design system and UI toolkit.</string>
-    <string name="unofficial_notice">Context Translator is an unofficial app. It is not affiliated with, endorsed by or sponsored by Reverso, Merriam-Webster, Cambridge University Press &amp; Assessment, Google, Wikipedia or the Wikimedia Foundation. All names and trademarks belong to their owners.</string>
+    <string name="unofficial_notice">Context Translator is an unofficial app. It is not affiliated with, endorsed by or sponsored by Reverso, Merriam-Webster, Cambridge University Press &amp; Assessment, Google, Proton, Wikipedia or the Wikimedia Foundation. All names and trademarks belong to their owners.</string>
     <string name="credit_wikipedia_title">Wikipedia and Wikidata</string>
     <string name="voice_online_unavailable">Online voice unavailable, using phone voice</string>
     <string name="voice_not_ready">Voice engine is not ready yet</string>
@@ -181,6 +181,10 @@
     <string name="saved_to_downloads">Saved to Downloads</string>
     <string name="image_saved">Image saved</string>
     <string name="credit_google">Translations in the Translation tab. Content belongs to Google LLC. Google and Google Translate are trademarks of Google LLC.</string>
+    <string name="chip_google">Google</string>
+    <string name="chip_proton">Proton</string>
+    <string name="proton_no_language">Proton Translate does not offer this language: %1$s</string>
+    <string name="credit_proton">Translations in the Translation tab (Proton chip). Content belongs to Proton AG. Proton and Proton Translate are trademarks of Proton AG.</string>
     <string name="log_title">Log</string>
     <string name="log_keep">Keep a log</string>
     <string name="log_keep_on">Events from every tab are kept in memory until the app closes. Turning it off clears the log.</string>

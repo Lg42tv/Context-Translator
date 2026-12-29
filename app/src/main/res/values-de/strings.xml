@@ -136,7 +136,7 @@
     <string name="credit_cambridge">IPA-Lautschrift englischer Wörter. Der Inhalt gehört Cambridge University Press &amp; Assessment.</string>
     <string name="credit_mcu">Die Farbpaletten nutzen Googles Open-Source-Farbalgorithmus (Kotlin-Version).</string>
     <string name="credit_compose">Das Designsystem und das UI-Toolkit.</string>
-    <string name="unofficial_notice">Context Translator ist eine inoffizielle App. Sie steht in keiner Verbindung zu Reverso, Merriam-Webster, Cambridge University Press &amp; Assessment, Google, Wikipedia oder der Wikimedia Foundation und wird von diesen weder unterstützt noch gesponsert. Alle Namen und Marken gehören ihren jeweiligen Inhabern.</string>
+    <string name="unofficial_notice">Context Translator ist eine inoffizielle App. Sie steht in keiner Verbindung zu Reverso, Merriam-Webster, Cambridge University Press &amp; Assessment, Google, Proton, Wikipedia oder der Wikimedia Foundation und wird von diesen weder unterstützt noch gesponsert. Alle Namen und Marken gehören ihren jeweiligen Inhabern.</string>
     <string name="credit_wikipedia_title">Wikipedia und Wikidata</string>
     <string name="voice_online_unavailable">Online-Stimme nicht verfügbar, Telefonstimme wird verwendet</string>
     <string name="voice_not_ready">Die Sprachausgabe ist noch nicht bereit</string>
@@ -178,6 +178,10 @@
     <string name="saved_to_downloads">In Downloads gespeichert</string>
     <string name="image_saved">Bild gespeichert</string>
     <string name="credit_google">Übersetzungen im Tab Übersetzung. Der Inhalt gehört Google LLC. Google und Google Translate sind Marken von Google LLC.</string>
+    <string name="chip_google">Google</string>
+    <string name="chip_proton">Proton</string>
+    <string name="proton_no_language">Proton Translate bietet diese Sprache nicht an: %1$s</string>
+    <string name="credit_proton">Übersetzungen im Tab Übersetzung (Chip Proton). Der Inhalt gehört Proton AG. Proton und Proton Translate sind Marken von Proton AG.</string>
     <string name="log_title">Protokoll</string>
     <string name="log_keep">Protokoll führen</string>
     <string name="log_keep_on">Ereignisse aller Tabs werden im Speicher gehalten, bis die App geschlossen wird. Beim Ausschalten wird das Protokoll gelöscht.</string>

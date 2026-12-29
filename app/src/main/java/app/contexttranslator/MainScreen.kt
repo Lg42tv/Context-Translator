@@ -479,3 +479,29 @@ internal fun List<Segment>.toAnnotated(): AnnotatedString = buildAnnotatedString
         }
     }
 }
+
+/**
+ * The two chips at the top of the Translation tab: Google ([SOURCE_GOOGLE]) and Proton Translate ([SOURCE_PROTON]).
+ * [source] is the one that is showing; [onChange] gets the other one's id.
+ */
+@Composable
+internal fun TranslationSourceChips(source: String, onChange: (String) -> Unit, modifier: Modifier = Modifier) {
+    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FilterChip(
+            selected = source != SOURCE_PROTON,
+            onClick = { onChange(SOURCE_GOOGLE) },
+            label = {
+                Text(stringResource(R.string.chip_google), modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center, maxLines = 1)
+            },
+            modifier = Modifier.weight(1f),
+        )
+        FilterChip(
+            selected = source == SOURCE_PROTON,
+            onClick = { onChange(SOURCE_PROTON) },
+            label = {
+                Text(stringResource(R.string.chip_proton), modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center, maxLines = 1)
+            },
+            modifier = Modifier.weight(1f),
+        )
+    }
+}

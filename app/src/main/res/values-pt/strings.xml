@@ -136,7 +136,7 @@
     <string name="credit_cambridge">Transcrições IPA de palavras em inglês. O conteúdo pertence à Cambridge University Press &amp; Assessment.</string>
     <string name="credit_mcu">As paletas de cores usam o algoritmo de cores de código aberto do Google (versão Kotlin).</string>
     <string name="credit_compose">O sistema de design e o kit de ferramentas de interface.</string>
-    <string name="unofficial_notice">O Context Translator é um app não oficial. Não é afiliado, endossado nem patrocinado pelo Reverso, Merriam-Webster, Cambridge University Press &amp; Assessment, Google, Wikipédia ou Fundação Wikimedia. Todos os nomes e marcas pertencem aos seus proprietários.</string>
+    <string name="unofficial_notice">O Context Translator é um app não oficial. Não é afiliado, endossado nem patrocinado pelo Reverso, Merriam-Webster, Cambridge University Press &amp; Assessment, Google, Proton, Wikipédia ou Fundação Wikimedia. Todos os nomes e marcas pertencem aos seus proprietários.</string>
     <string name="credit_wikipedia_title">Wikipédia e Wikidata</string>
     <string name="voice_online_unavailable">Voz online indisponível, usando a voz do telefone</string>
     <string name="voice_not_ready">O mecanismo de voz ainda não está pronto</string>
@@ -178,6 +178,10 @@
     <string name="saved_to_downloads">Salvo em Downloads</string>
     <string name="image_saved">Imagem salva</string>
     <string name="credit_google">Traduções da aba Tradução. O conteúdo pertence à Google LLC. Google e Google Translate são marcas da Google LLC.</string>
+    <string name="chip_google">Google</string>
+    <string name="chip_proton">Proton</string>
+    <string name="proton_no_language">O Proton Translate não oferece este idioma: %1$s</string>
+    <string name="credit_proton">Traduções da aba Tradução (chip Proton). O conteúdo pertence à Proton AG. Proton e Proton Translate são marcas da Proton AG.</string>
     <string name="log_title">Registro</string>
     <string name="log_keep">Manter um registro</string>
     <string name="log_keep_on">Os eventos de todas as abas ficam na memória até o app ser fechado. Desativar apaga o registro.</string>

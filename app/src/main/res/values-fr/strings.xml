@@ -136,7 +136,7 @@
     <string name="credit_cambridge">Transcriptions API des mots anglais. Le contenu appartient à Cambridge University Press &amp; Assessment.</string>
     <string name="credit_mcu">Les palettes de couleurs utilisent l’algorithme de couleurs open source de Google (version Kotlin).</string>
     <string name="credit_compose">Le système de conception et la boîte à outils d’interface.</string>
-    <string name="unofficial_notice">Context Translator est une appli non officielle. Elle n’est ni affiliée à Reverso, Merriam-Webster, Cambridge University Press &amp; Assessment, Google, Wikipédia ou la Wikimedia Foundation, ni approuvée ou parrainée par eux. Tous les noms et marques appartiennent à leurs propriétaires.</string>
+    <string name="unofficial_notice">Context Translator est une appli non officielle. Elle n’est ni affiliée à Reverso, Merriam-Webster, Cambridge University Press &amp; Assessment, Google, Proton, Wikipédia ou la Wikimedia Foundation, ni approuvée ou parrainée par eux. Tous les noms et marques appartiennent à leurs propriétaires.</string>
     <string name="credit_wikipedia_title">Wikipédia et Wikidata</string>
     <string name="voice_online_unavailable">Voix en ligne indisponible, utilisation de la voix du téléphone</string>
     <string name="voice_not_ready">Le moteur vocal n’est pas encore prêt</string>
@@ -178,6 +178,10 @@
     <string name="saved_to_downloads">Enregistré dans Téléchargements</string>
     <string name="image_saved">Image enregistrée</string>
     <string name="credit_google">Traductions de l’onglet Traduction. Le contenu appartient à Google LLC. Google et Google Translate sont des marques de Google LLC.</string>
+    <string name="chip_google">Google</string>
+    <string name="chip_proton">Proton</string>
+    <string name="proton_no_language">Proton Translate ne propose pas cette langue : %1$s</string>
+    <string name="credit_proton">Traductions de l’onglet Traduction (puce Proton). Le contenu appartient à Proton AG. Proton et Proton Translate sont des marques de Proton AG.</string>
     <string name="log_title">Journal</string>
     <string name="log_keep">Tenir un journal</string>
     <string name="log_keep_on">Les événements de tous les onglets sont gardés en mémoire jusqu’à la fermeture de l’application. Le désactiver efface le journal.</string>

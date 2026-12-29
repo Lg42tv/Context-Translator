@@ -219,6 +219,11 @@ fun AboutScreen(onBack: () -> Unit, onOpenLicenses: () -> Unit) {
                     )
                     HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                     CreditItem(
+                        "Proton Translate",
+                        stringResource(R.string.credit_proton),
+                    )
+                    HorizontalDivider(Modifier.padding(horizontal = 16.dp))
+                    CreditItem(
                         stringResource(R.string.credit_wikipedia_title),
                         stringResource(R.string.credit_wikipedia),
                     )

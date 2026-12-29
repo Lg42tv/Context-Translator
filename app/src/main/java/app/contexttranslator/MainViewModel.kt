@@ -442,6 +442,27 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     // ---------------------------------------------------------------- Google tab
 
     private val googleRepo = GoogleRepository(app)
+    private val protonRepo = ProtonRepository(app)
+
+    /** The chip showing in the Translation tab: [SOURCE_GOOGLE] or [SOURCE_PROTON] (Proton Translate, read through a hidden page). */
+    var translationSource by mutableStateOf(prefs.translationSource)
+        private set
+
+    fun updateTranslationSource(source: String) {
+        if (source == translationSource) return
+        translationSource = source
+        prefs.translationSource = source
+        // The shown translation is the other source's: take it off and make it again with this one.
+        googleAutoJob?.cancel()
+        googleJob?.cancel()
+        googleCounter++
+        googleLoading = false
+        googleResult = null
+        googleExtra = null
+        googleError = null
+        googleVerifyUrl = null
+        if (autoTranslate && googleQuery.isNotBlank()) googleSearch(auto = true, useSaved = false)
+    }
 
     private val googlePair = restoreGooglePair(prefs.googleSrcCode, prefs.googleTrgCode)
     var googleSrcCode by mutableStateOf(googlePair.first)
@@ -587,7 +608,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (q.isEmpty()) return
         // Already in the history (same text, same two languages, saved copy on the device): bring that up, no request.
         // Not with "Detect language": the saved entry is filed under the language that was found.
-        if (useSaved && googleSrcCode != GOOGLE_AUTO) {
+        val proton = translationSource == SOURCE_PROTON
+        if (useSaved && !proton && googleSrcCode != GOOGLE_AUTO) {
             savedEntry(q, googleSrcCode, googleTrgCode, MODE_GOOGLE)?.let {
                 AppLog.add(AppLog.TRANSLATION, 'I', "translate $googleSrcCode>$googleTrgCode: shown from the saved copy in the history")
                 openGoogleSaved(it, fromFavorites = false, keepQuery = true)
@@ -598,13 +620,17 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val t = googleTrgCode
         googleJob?.cancel()
         val id = ++googleCounter
-        AppLog.add(AppLog.TRANSLATION, 'I', "translate $s>$t ${if (auto) "auto" else "manual"}, text ${AppLog.quote(q)}")
+        AppLog.add(AppLog.TRANSLATION, 'I', "translate $s>$t ${if (auto) "auto" else "manual"} with ${if (proton) "Proton" else "Google"}, text ${AppLog.quote(q)}")
         googleLoading = true
         googleError = null
         googleVerifyUrl = null
         googleJob = viewModelScope.launch {
             try {
-                val r = googleRepo.translate(s, t, q, getApplication<Application>().uiCode())
+                val r = if (proton) {
+                    GoogleResult(protonRepo.translate(s, t, q), null)
+                } else {
+                    googleRepo.translate(s, t, q, getApplication<Application>().uiCode())
+                }
                 AppLog.add(AppLog.TRANSLATION, 'I', "result: ${if (r.text.isEmpty()) "empty" else "ok"}")
                 if (id == googleCounter) {
                     val text = r.text
