@@ -45,13 +45,13 @@ class Prefs(context: Context) {
 
     /** Languages of the Google tab (Google's own codes; they start as the Context pair). */
     var googleSrcCode: String
-        get() = sp.getString("google_src", null) ?: googleCodeFor(srcCode)
+        get() = sp.getString("google_src", null) ?: GOOGLE_AUTO
         set(v) {
             sp.edit().putString("google_src", v).apply()
         }
 
     var googleTrgCode: String
-        get() = sp.getString("google_trg", null) ?: googleCodeFor(trgCode)
+        get() = sp.getString("google_trg", null) ?: "en"
         set(v) {
             sp.edit().putString("google_trg", v).apply()
         }

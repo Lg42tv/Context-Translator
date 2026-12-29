@@ -1065,7 +1065,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         get() = when (mode) {
             MODE_WIKI -> wikiResult != null && wikiError == null
             MODE_GOOGLE -> !googleResult.isNullOrEmpty() && googleError == null
-            MODE_IMAGES -> false
+            MODE_IMAGES -> imageResult != null
             else -> error == null && result?.isEmpty == false
         }
 
@@ -1077,6 +1077,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 w != null && isFavoriteKey(w.srcTitle, wikiResultSrc, wikiResultTrg, MODE_WIKI)
             }
             MODE_GOOGLE -> isFavoriteKey(googleResultQuery, googleResultSrc, googleResultTrg, googleEntryMode)
+            MODE_IMAGES -> isFavoriteKey(imageResultName, imageUsedSrc, imageUsedTrg, MODE_IMAGES)
             else -> isFavoriteKey(resultQuery, resultSrc.code, resultTrg.code, MODE_CONTEXT)
         }
 
@@ -1093,6 +1094,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             toggleGoogleFavorite()
             return
         }
+        if (mode == MODE_IMAGES) {
+            toggleImageFavorite()
+            return
+        }
         val r = result ?: return
         if (r.isEmpty) return
         val q = resultQuery
@@ -1105,6 +1110,23 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         } else {
             favoriteItems = favorites.add(q, s.code, t.code)
             val data = CachedResult(r, synonyms, mwTranscriptions, cambridgeIpas)
+            viewModelScope.launch(Dispatchers.IO) { favCache.save(entry, data) }
+        }
+    }
+
+    /** The heart on the Images tab: keeps the translated picture and its text (as received) in the favourites. */
+    private fun toggleImageFavorite() {
+        val r = imageResult ?: return
+        val name = imageResultName
+        val s = imageUsedSrc
+        val t = imageUsedTrg
+        val entry = HistoryEntry(name, s, t, 0L, MODE_IMAGES)
+        if (isFavorite) {
+            favoriteItems = favorites.removeKey(name, s, t, MODE_IMAGES)
+            viewModelScope.launch(Dispatchers.IO) { favCache.remove(entry) }
+        } else {
+            favoriteItems = favorites.add(name, s, t, MODE_IMAGES)
+            val data = CachedResult(SearchResult(), null, emptyList(), emptyList(), null, r.text, null, r.bytes, r.mime)
             viewModelScope.launch(Dispatchers.IO) { favCache.save(entry, data) }
         }
     }
@@ -1353,7 +1375,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             return
         }
         if (entry.mode == MODE_IMAGES) {
-            openImageSaved(entry)
+            openImageSaved(entry, fromFavorites)
             return
         }
         updateMode(MODE_CONTEXT)
@@ -1404,6 +1426,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** The small picture shown in front of an Images history row (decoded off the main thread). */
+    suspend fun favoriteThumbnail(entry: HistoryEntry): android.graphics.Bitmap? =
+        withContext(Dispatchers.IO) { favCache.loadThumbnail(entry, 256) }
+
     suspend fun historyThumbnail(entry: HistoryEntry): android.graphics.Bitmap? =
         withContext(Dispatchers.IO) { cache.loadThumbnail(entry, 256) }
 
@@ -1504,6 +1529,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     var imageVerifyUrl by mutableStateOf<String?>(null)
         private set
     private var imageJob: Job? = null
+    /** The picture's name as the history and favourites file it (set with the result). */
+    private var imageResultName by mutableStateOf("")
     private var imageUsedSrc = ""
     private var imageUsedTrg = ""
 
@@ -1526,8 +1553,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             try {
                 val r = GoogleImageTranslator(app).translate(uri, s, t, app.uiCode(), imageHost)
                 imageResult = r
+                val name = app.imageDisplayName(uri) ?: app.getString(R.string.tab_images)
+                imageResultName = name
                 if (historyEnabled) {
-                    val name = app.imageDisplayName(uri) ?: app.getString(R.string.tab_images)
                     saveImageHistory(name, s, t, r)
                 }
                 val found = r.text
@@ -1570,11 +1598,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Opens a saved Images entry: the saved picture and text come back at once (the original photo is not kept). */
-    private fun openImageSaved(entry: HistoryEntry) {
+    private fun openImageSaved(entry: HistoryEntry, fromFavorites: Boolean) {
         flushHistory()
         updateMode(MODE_IMAGES)
         viewModelScope.launch {
-            val saved = withContext(Dispatchers.IO) { cache.load(entry) }
+            val saved = withContext(Dispatchers.IO) { (if (fromFavorites) favCache else cache).load(entry) }
             val bytes = saved?.imageBytes ?: return@launch
             clearImage()
             imageSrcCode = entry.srcCode
@@ -1583,8 +1611,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             prefs.imageTrgCode = entry.trgCode
             imageUsedSrc = entry.srcCode
             imageUsedTrg = entry.trgCode
+            imageResultName = entry.query
             imageResult = ImageTranslation(bytes, saved.imageMime ?: "image/jpeg", saved.google)
-            if (historyEnabled) historyItems = history.add(entry.query, entry.srcCode, entry.trgCode, MODE_IMAGES)
+            if (historyEnabled && !fromFavorites) historyItems = history.add(entry.query, entry.srcCode, entry.trgCode, MODE_IMAGES)
         }
     }
 

@@ -267,6 +267,7 @@ fun AppRoot(
                     screen = "main"
                 },
                 onRemove = { vm.removeFavorite(it) },
+                thumbOf = vm::favoriteThumbnail,
                 onBack = { screen = "main" },
             )
             "about" -> AboutScreen(onBack = { screen = "main" }, onOpenLicenses = { screen = "licenses" })
@@ -378,7 +379,7 @@ fun HistoryScreen(
     }
 }
 
-/** The engines a saved search can come from, in the order of the filter chips (the favourites have no Images). */
+/** The engines a saved search can come from, in the order of the filter chips. */
 private val HISTORY_ENGINES = listOf(MODE_CONTEXT, MODE_GOOGLE, MODE_PROTON, MODE_WIKI, MODE_IMAGES)
 
 /** The name of an engine, as written on its chip and in the history rows: Reverso, Google Translate, Proton Translate, Wikipedia, Images. */
@@ -400,7 +401,8 @@ private fun engineName(mode: String): String = stringResource(
  */
 @Composable
 private fun EngineChips(engines: List<String>, selected: Set<String>, onToggle: (String) -> Unit) {
-    val prefs = remember { Prefs(LocalContext.current) }
+    val ctx = LocalContext.current
+    val prefs = remember { Prefs(ctx) }
     var saved by remember { mutableStateOf(prefs.historyChipOrder) }
     ReorderableChips(
         order = sanitizeChipOrder(saved, engines),
@@ -408,7 +410,6 @@ private fun EngineChips(engines: List<String>, selected: Set<String>, onToggle: 
         label = { engineName(it) },
         onToggle = onToggle,
         onReorder = { list ->
-            // Only the chips of this list moved; the ones it does not show (Images in the favourites) keep their place.
             val all = sanitizeChipOrder(saved, HISTORY_ENGINES)
             val iter = list.iterator()
             val next = all.map { id -> if (id in engines) iter.next() else id }
@@ -432,9 +433,10 @@ fun FavoritesScreen(
     nameOf: (String) -> String,
     onOpen: (HistoryEntry) -> Unit,
     onRemove: (HistoryEntry) -> Unit,
+    thumbOf: suspend (HistoryEntry) -> android.graphics.Bitmap?,
     onBack: () -> Unit,
 ) {
-    val engines = HISTORY_ENGINES.filter { it != MODE_IMAGES }
+    val engines = HISTORY_ENGINES
     var on by rememberSaveable { mutableStateOf(engines.joinToString(",")) }
     val selected = on.split(",").filter { it.isNotEmpty() }.toSet()
     Scaffold(
@@ -478,7 +480,7 @@ fun FavoritesScreen(
                         )
                     }
                 }
-                items(shown) { e -> HistoryRow(e, nameOf, onOpen, onRemove, heart = true) }
+                items(shown) { e -> HistoryRow(e, nameOf, onOpen, onRemove, heart = true, thumbOf = thumbOf) }
             }
         }
     }
