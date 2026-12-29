@@ -44,9 +44,9 @@ internal class ProtonRepository(private val app: Application) {
         const val URL = "https://translate.proton.me/"
         private const val LOAD_LIMIT_MS = 25_000L
         private const val RESULT_LIMIT_MS = 45_000L
-        private const val STALE_AFTER_MS = 8_000L // an answer equal to the one before is taken after this long
-        private const val STABLE_MS = 1_500L // the text stays the same this long: the page finished writing
+        private const val         private const val STABLE_MS = 1_500L // the text stays the same this long: the page finished writing
         private const val POLL_MS = 300L
+        private const val CONNECT_LIMIT_MS = 10_000L
         private const val IDLE_MS = 120_000L
     }
 
@@ -94,7 +94,10 @@ internal class ProtonRepository(private val app: Application) {
             pick(wv, "trg", wanted(trg))
             lastTrg = trg
         }
-        val before = JSONObject(wv.js("__ct.read()")).optString("t")
+        // Empty the box first, so the page drops its old answer; then remember every text block on the page.
+        wv.js("__ct.put('')")
+        delay(500)
+        wv.js("__ct.base()")
         val put = wv.js("__ct.put(${JSONObject.quote(text)})")
         if (put != "ok") {
             log('W', "no text box: $put\n${wv.js("__ct.dump()")}")
@@ -115,10 +118,8 @@ internal class ProtonRepository(private val app: Application) {
                 last = t
                 lastChange = now
             }
-            val old = t == before || t == text.trim()
-            val usable = t.isNotEmpty() && (!old || now - start > STALE_AFTER_MS)
-            if (usable && now - lastChange >= STABLE_MS) {
-                log('I', "result read from '$how' after ${now - start} ms")
+            if (t.isNotEmpty() && now - lastChange >= STABLE_MS) {
+                log('I', "result read after ${now - start} ms from $how")
                 if (!dumped && AppLog.detailed) {
                     dumped = true
                     log('D', "page after the first translation\n${wv.js("__ct.dump()")}")
@@ -205,14 +206,15 @@ internal class ProtonRepository(private val app: Application) {
                 drop()
                 throw AppException(R.string.webview_error, SITE, it)
             }
-            wv.js(DRIVER_JS)
-            if (wv.names == null) {
-                wv.js("__ct.setNames(${JSONArray(GOOGLE_LANGS.map { it.name }).toString()})")
-                wv.names = true
-            }
+            // Installed again on every round: the page may still replace its document while it loads (the driver then starts over).
+            wv.js("window.__ctNames=window.__ctNames||${JSONArray(GOOGLE_LANGS.map { it.name })};$DRIVER_JS")
             if (wv.js("__ct.ready()?'1':''") == "1") {
-                log('I', "page ready after ${System.currentTimeMillis() - t0} ms")
                 delay(400) // the page's own scripts finish wiring the box
+                log('I', "page ready after ${System.currentTimeMillis() - t0} ms; welcome dialog: ${wv.js("__ct.prep()")}")
+                // "Connecting…" is shown while the page sets up its private session: text typed before that is not translated.
+                val c0 = System.currentTimeMillis()
+                while (System.currentTimeMillis() - c0 < CONNECT_LIMIT_MS && wv.js("document.body.innerText.indexOf('Connecting')>=0?'1':''") == "1") delay(250)
+                log('I', "connected after ${System.currentTimeMillis() - t0} ms")
                 return wv
             }
         }
@@ -222,7 +224,6 @@ internal class ProtonRepository(private val app: Application) {
     }
 
     private class GhostWebView(c: Context) : WebView(c) {
-        var names: Boolean? = null
         override fun onTouchEvent(event: MotionEvent?): Boolean = false
         override fun dispatchTouchEvent(ev: MotionEvent?): Boolean = false
     }
@@ -261,95 +262,101 @@ private suspend fun WebView.js(code: String): String = suspendCancellableCorouti
 private const val DRIVER_JS = """
 (function(){
 if(window.__ct)return;
-var ct=window.__ct={tasks:{},names:[]};
+var ct=window.__ct={tasks:{},names:[],baseline:[]};
+function norm(s){return(s||'').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim();}
+ct.names=(window.__ctNames||[]).map(norm);
 try{Object.defineProperty(document,'hidden',{get:function(){return false;},configurable:true});
 Object.defineProperty(document,'visibilityState',{get:function(){return 'visible';},configurable:true});}catch(e){}
 function vis(e){if(!e||!e.getBoundingClientRect)return false;var r=e.getBoundingClientRect();if(r.width<=0||r.height<=0)return false;var s=getComputedStyle(e);return s.visibility!=='hidden'&&s.display!=='none';}
 function txt(e){return(e.innerText||e.textContent||'').replace(/\s+/g,' ').trim();}
-function norm(s){return(s||'').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim();}
 function all(sel,root){return [].slice.call((root||document).querySelectorAll(sel));}
 function sleep(ms){return new Promise(function(r){setTimeout(r,ms);});}
-function hints(e){return [e.id,e.getAttribute('aria-label'),e.getAttribute('data-testid'),e.getAttribute('title'),e.getAttribute('name')].join(' ').toLowerCase();}
 function editable(e){return e.tagName==='TEXTAREA'?(!e.readOnly&&!e.disabled):e.isContentEditable;}
 function boxes(){return all('textarea,[contenteditable=""],[contenteditable="true"],[role="textbox"]').filter(vis);}
 function srcBox(){return boxes().filter(editable)[0]||null;}
-function valueOf(e){return(e.tagName==='TEXTAREA'||e.tagName==='INPUT')?e.value:txt(e);}
 function setVal(e,t){var p=e.tagName==='TEXTAREA'?HTMLTextAreaElement.prototype:HTMLInputElement.prototype;
 Object.getOwnPropertyDescriptor(p,'value').set.call(e,t);
 e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}));}
 function tap(e){['pointerdown','mousedown','pointerup','mouseup','click'].forEach(function(n){
 var C=(n.indexOf('pointer')===0&&window.PointerEvent)?PointerEvent:MouseEvent;
 e.dispatchEvent(new C(n,{bubbles:true,cancelable:true,view:window}));});}
-function isLang(s){var n=norm(s);return !!n&&(ct.names.indexOf(n)>=0||n.indexOf('detect')===0||n==='auto'||n==='auto detect');}
-function controls(){
-var l=all('button,[role="button"],[role="combobox"],[aria-haspopup],summary').filter(vis).filter(function(e){
-return isLang(txt(e))||isLang((e.getAttribute('aria-label')||'').replace(/^[^:]*:\s*/,''));});
-l=l.filter(function(e){return !l.some(function(o){return o!==e&&e.contains(o);});});
-l.sort(function(a,b){var x=a.getBoundingClientRect(),y=b.getBoundingClientRect();
-var ra=Math.round(x.top/40),rb=Math.round(y.top/40);return ra!==rb?ra-rb:x.left-y.left;});
-return l;}
-ct.setNames=function(a){ct.names=a.map(norm);return 1;};
+function before(a,b){return !!(a.compareDocumentPosition(b)&Node.DOCUMENT_POSITION_FOLLOWING);}
+function desc(e){return e.tagName.toLowerCase()+'.'+String(e.className||'').slice(0,90);}
+function state(e){var s=[];['aria-selected','aria-pressed','aria-current','aria-checked','data-state'].forEach(function(k){var v=e.getAttribute(k);if(v!==null)s.push(k+'='+v);});
+[].forEach.call(e.classList,function(c){if(/active|select|current|checked/i.test(c))s.push('.'+c);});return s.join(' ')||'no state attribute';}
+/* The page (seen in the log): a row of buttons.translate-languages__tab for "from", then button[aria-label^="Translate from"] ("More languages"), then the row for "to", then button[aria-label^="Translate to"]. */
+function groups(){
+var tabs=all('button.translate-languages__tab').filter(vis);
+var mf=all('button[aria-label^="Translate from"]').filter(vis)[0]||null;
+var mt=all('button[aria-label^="Translate to"]').filter(vis)[0]||null;
+return {src:tabs.filter(function(t){return mf&&before(t,mf);}),
+trg:tabs.filter(function(t){return mf&&before(mf,t)&&(!mt||before(t,mt));}),moreSrc:mf,moreTrg:mt};}
 ct.ready=function(){return !!srcBox();};
+ct.prep=function(){
+var b=all('button[aria-label="Close"]').filter(vis).filter(function(x){
+var p=x.parentElement,sb=srcBox();
+for(var i=0;i<8&&p;i++,p=p.parentElement){if(/Welcome to Proton Translate/.test(p.textContent||'')){return !(sb&&p.contains(sb));}}
+return false;})[0];
+if(b){tap(b);return 'closed';}return 'none';};
 ct.put=function(t){var e=srcBox();if(!e)return 'no-input';e.focus();
 if(e.tagName==='TEXTAREA'||e.tagName==='INPUT'){setVal(e,t);}
 else{document.execCommand('selectAll',false,null);
 if(!document.execCommand('insertText',false,t)){e.textContent=t;e.dispatchEvent(new InputEvent('input',{bubbles:true,data:t,inputType:'insertText'}));}}
 return 'ok';};
-function ctext(e){var c=e.cloneNode(true);all('button,svg,select,style,script',c).forEach(function(x){x.remove();});return txt(c);}
+/* The answer: the page's own class names for it are not known, so it is found as what is NEW on the page after typing. */
+function blocks(){
+var src=srcBox(),out=[],w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT,null),n;
+while((n=w.nextNode())){
+if(!n.nodeValue.trim())continue;
+var e=n.parentElement;if(!e||e.closest('script,style,noscript,textarea,button,select,option,[role="dialog"],dialog'))continue;
+while(e.parentElement&&getComputedStyle(e).display.indexOf('inline')===0)e=e.parentElement;
+if(out.indexOf(e)>=0||!vis(e)||(src&&e.contains(src)))continue;
+out.push(e);}
+return out;}
+ct.base=function(){ct.baseline=blocks().map(txt);return ct.baseline.length;};
 ct.read=function(){
-var src=srcBox(),out=null,how='';
-var ro=all('textarea[readonly],input[readonly],[readonly][role="textbox"]').filter(vis).filter(function(e){return e!==src;});
-if(ro.length){out=ro[0];how='readonly';}
-if(!out){
-var sel='[aria-live],[data-testid*="output" i],[data-testid*="result" i],[data-testid*="target" i],[data-testid*="translation" i],[class*="output" i],[class*="result" i],[class*="translation" i],[class*="target" i]';
-var cs=controls();
-var c=all(sel).filter(function(e){return vis(e)&&ctext(e)&&e.tagName!=='BUTTON'&&e.getAttribute('role')!=='combobox'
-&&!(src&&e.contains(src))&&!e.querySelector('textarea,select,input')&&!cs.some(function(x){return x===e||x.contains(e);});});
-c=c.filter(function(e){return !c.some(function(o){return o!==e&&e.contains(o);});});
-c.sort(function(a,b){return ctext(b).length-ctext(a).length;});
-if(c.length){out=c[0];how='block';}
-}
-if(!out){var o=boxes().filter(function(e){return e!==src;});if(o.length){out=o[0];how='box';}}
-var t=out?((how==='block')?ctext(out):valueOf(out)).trim():'';
-return JSON.stringify({t:t,how:how});};
+var b=blocks().map(function(e){return {e:e,t:txt(e)};}).filter(function(x){
+return x.t&&ct.baseline.indexOf(x.t)<0&&!/^(translating|connecting|detect)/i.test(x.t)&&!/^[\d\s\/.,:;%-]+$/.test(x.t)&&!/\d+\s*\/\s*\d+/.test(x.t);});
+b=b.filter(function(x){return !b.some(function(y){return y.e!==x.e&&x.e.contains(y.e);});});
+var g=[];
+b.forEach(function(x){var p=x.e.parentElement,f=g.filter(function(q){return q.p===p;})[0];if(f){f.l.push(x);f.n+=x.t.length;}else g.push({p:p,l:[x],n:x.t.length});});
+g.sort(function(a,c){return c.n-a.n;});
+if(!g.length)return JSON.stringify({t:'',how:'nothing new'});
+var best=g[0];
+return JSON.stringify({t:best.l.map(function(x){return x.t;}).join('\n'),how:desc(best.l[0].e)+' (parent '+desc(best.p)+', '+b.length+' new)'});};
 ct.pick=async function(which,wanted){
-var w=wanted.map(norm);
-var sels=all('select').filter(function(s){return [].some.call(s.options,function(o){return w.indexOf(norm(o.text))>=0;});});
-if(sels.length){var s=sels[which==='src'?0:Math.min(1,sels.length-1)];
-var o=[].filter.call(s.options,function(o){return w.indexOf(norm(o.text))>=0;})[0];
-s.value=o.value;s.dispatchEvent(new Event('input',{bubbles:true}));s.dispatchEvent(new Event('change',{bubbles:true}));return 'ok:select '+o.text;}
-var cs=controls();
-var hint=which==='src'?/source|from|input|origin/:/target|dest|output|\bto\b/;
-var by=cs.filter(function(e){return hint.test(hints(e));});
-var c=by.length?by[0]:(cs.length>=2?(which==='src'?cs[0]:cs[cs.length-1]):null);
-if(!c)return 'fail:no language button found ('+cs.length+')';
-if(w.indexOf(norm(txt(c)))>=0)return 'ok:already '+txt(c);
+var w=wanted.map(norm),g=groups();
+var tabs=which==='src'?g.src:g.trg,more=which==='src'?g.moreSrc:g.moreTrg;
+if(!more)return 'fail:no "'+which+'" More languages button';
+var hit=tabs.filter(function(t){return w.indexOf(norm(txt(t)))>=0;})[0];
+if(hit){tap(hit);await sleep(500);return 'ok:tab '+txt(hit)+' ['+state(hit)+']';}
 var sel='[role="option"],[role="menuitem"],[role="menuitemradio"],[role="listitem"],li,button,[role="button"],a,div,span';
-var before=all(sel).filter(vis);
-tap(c);await sleep(600);
+var seen=all(sel).filter(vis);
+tap(more);await sleep(800);
 var inp=all('input[type="text"],input[type="search"],input:not([type])').filter(vis).filter(function(i){return i!==srcBox();})[0];
-if(inp){inp.focus();setVal(inp,wanted[0]);await sleep(500);}
-var cand=all(sel).filter(vis).filter(function(e){return before.indexOf(e)<0&&!cs.some(function(x){return x===e||x.contains(e);});});
+if(inp){inp.focus();setVal(inp,wanted[0]);await sleep(600);}
+var cand=all(sel).filter(vis).filter(function(e){return seen.indexOf(e)<0&&e!==more;});
 var ex=cand.filter(function(e){return w.indexOf(norm(txt(e)))>=0;});
 ex=ex.filter(function(e){return !ex.some(function(o){return o!==e&&e.contains(o);});});
 var o=ex.filter(function(e){return e.getAttribute('role')==='option';})[0]||ex[0];
 if(!o){var p=cand.filter(function(e){var n=norm(txt(e));return n.indexOf(w[0])===0&&n.length<w[0].length+25;});
 p=p.filter(function(e){return !p.some(function(x){return x!==e&&e.contains(x);});});o=p[0];}
-if(!o){var list=cand.filter(function(e){var t=txt(e);return t&&t.length<40&&!e.querySelector('*');}).slice(0,30).map(txt).join(' | ');
-document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));
-return (cand.length>3?'nolang':'fail')+':no option '+wanted[0]+' among: '+list;}
-tap(o);await sleep(500);return 'ok:'+txt(o);};
+if(!o){var list=cand.filter(function(e){return !e.querySelector('*')&&txt(e);}).slice(0,40).map(function(e){return desc(e)+':'+txt(e).slice(0,30);}).join(' | ');
+return (cand.length>5?'nolang':'fail')+':no option '+wanted[0]+' among '+cand.length+' new elements: '+list;}
+tap(o);await sleep(600);return 'ok:list '+txt(o)+' ['+desc(o)+']';};
 ct.run=function(id,fn,args){ct.tasks[id]={done:false};
 Promise.resolve().then(function(){return ct[fn].apply(null,args);}).then(
 function(r){ct.tasks[id]={done:true,r:String(r)};},function(e){ct.tasks[id]={done:true,err:String(e&&e.message||e)};});return 1;};
 ct.poll=function(id){return JSON.stringify(ct.tasks[id]||{done:false});};
 ct.dump=function(){
-function d(e){var s='';['id','role','aria-label','data-testid','placeholder','name','type','class'].forEach(function(k){var v=e.getAttribute(k);if(v)s+=' '+k+'="'+String(v).slice(0,60)+'"';});
+function d(e){var s='';['id','role','aria-label','data-testid','placeholder','name','type','aria-selected','aria-pressed','aria-expanded','class'].forEach(function(k){var v=e.getAttribute(k);if(v)s+=' '+k+'="'+String(v).slice(0,100)+'"';});
 return e.tagName.toLowerCase()+s+' | '+txt(e).slice(0,40);}
 var L=['url '+location.href,'title '+document.title,'boxes:'];
 boxes().slice(0,6).forEach(function(e){L.push('  '+d(e)+(editable(e)?' [editable]':' [read-only]'));});
-L.push('language buttons:');controls().slice(0,8).forEach(function(e){L.push('  '+d(e));});
-L.push('buttons:');all('button,[role="button"],[role="combobox"],select').filter(vis).slice(0,40).forEach(function(e){L.push('  '+d(e));});
+var g=groups();L.push('from tabs: '+g.src.map(txt).join(',')+' | to tabs: '+g.trg.map(txt).join(',')+' | more: '+!!g.moreSrc+'/'+!!g.moreTrg);
+L.push('open lists and dialogs:');
+all('[role="dialog"],[role="listbox"],[role="menu"],dialog,[class*="modal" i],[class*="dropdown" i],[class*="popover" i]').filter(vis).slice(0,4).forEach(function(e){L.push('  '+(e.outerHTML||'').slice(0,1800));});
+L.push('new blocks: '+blocks().map(function(e){return desc(e)+':'+txt(e).slice(0,40);}).filter(function(x,i){return ct.baseline.indexOf(x.split(':').slice(1).join(':'))<0;}).slice(0,15).join(' | '));
 L.push('read: '+ct.read());
 L.push('body: '+txt(document.body).slice(0,500));
 return L.join('\n');};
