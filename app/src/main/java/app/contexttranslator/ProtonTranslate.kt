@@ -153,7 +153,8 @@ internal class ProtonRepository(private val app: Application) {
                 lastChange = now
             }
             val quiet = now - lastChange
-            if (t.isNotEmpty() && quiet >= STABLE_MS) {
+            // While the page still shows its working indicator the answer may be unfinished (but do not wait for it for ever).
+            if (t.isNotEmpty() && quiet >= STABLE_MS && (quiet >= 4_000L || wv.js("__ct.working()") != "1")) {
                 log('I', "result read after ${now - start} ms from $how")
                 if (!dumped && AppLog.detailed) {
                     dumped = true
@@ -369,10 +370,15 @@ while(e.parentElement&&getComputedStyle(e).display.indexOf('inline')===0)e=e.par
 if(out.indexOf(e)>=0||!vis(e)||(src&&e.contains(src)))continue;
 out.push(e);}
 return out;}
-ct.base=function(){ct.baseline=blocks().map(txt);return ct.baseline.length;};
+/* Seen in the owner's log: the answer is p.translate-text__output; while the page works, a hidden span.sr-only inside div.translate-text__working holds a status word ("loading") that the old heuristic returned as the translation. */
+function outText(){return all('.translate-text__output').filter(vis).map(function(e){return (e.innerText||e.textContent||'').trim();}).filter(function(t){return t;}).join('\n');}
+ct.working=function(){var w=document.querySelector('.translate-text__working');return w&&txt(w)?'1':'';};
+ct.base=function(){ct.baseline=blocks().map(txt);ct.prev=outText();return ct.baseline.length;};
 ct.read=function(){
+var ot=outText();
+if(ot&&ot!==ct.prev)return JSON.stringify({t:ot,how:'p.translate-text__output'});
 var b=blocks().map(function(e){return {e:e,t:txt(e)};}).filter(function(x){
-return x.t&&ct.baseline.indexOf(x.t)<0&&!/^(translating|connecting|detect)/i.test(x.t)&&!/^[\d\s\/.,:;%-]+$/.test(x.t)&&!/\d+\s*\/\s*\d+/.test(x.t);});
+return x.t&&!x.e.closest('.translate-text__working,.sr-only')&&ct.baseline.indexOf(x.t)<0&&!/^(translating|connecting|detect)/i.test(x.t)&&!/^[\d\s\/.,:;%-]+$/.test(x.t)&&!/\d+\s*\/\s*\d+/.test(x.t);});
 b=b.filter(function(x){return !b.some(function(y){return y.e!==x.e&&x.e.contains(y.e);});});
 var g=[];
 b.forEach(function(x){var p=x.e.parentElement,f=g.filter(function(q){return q.p===p;})[0];if(f){f.l.push(x);f.n+=x.t.length;}else g.push({p:p,l:[x],n:x.t.length});});

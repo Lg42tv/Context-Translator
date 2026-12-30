@@ -210,6 +210,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         mode = m
         prefs.lastMode = m
         if (m == MODE_CONTEXT || m == MODE_WIKI) contextChip = m
+        if (m == MODE_GOOGLE) warmProton()
+    }
+
+    /** With the Proton chip on, its page is loaded as soon as the Translation tab is shown (at start or when the tab is opened). */
+    private fun warmProton() {
+        if (translationSource == SOURCE_PROTON) protonRepo.warm()
     }
 
     /** The order of the tabs in the bottom bar (and the quick popup); changed by dragging in Settings. */
@@ -814,6 +820,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         // If the permission was taken away in the system settings, the switch goes back to off.
         if (prefs.notificationEnabled && !QuickNotification.allowed(getApplication())) prefs.notificationEnabled = false
         QuickNotification.apply(getApplication(), prefs)
+    }
+
+    init {
+        if (mode == MODE_GOOGLE) warmProton() // the app opens on the Translation tab
     }
 
     init {
