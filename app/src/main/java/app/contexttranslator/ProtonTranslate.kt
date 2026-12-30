@@ -44,8 +44,7 @@ internal class ProtonRepository(private val app: Application) {
         const val URL = "https://translate.proton.me/"
         private const val LOAD_LIMIT_MS = 25_000L
         private const val RESULT_LIMIT_MS = 45_000L
-        private const val STABLE_MS = 700L // the text stays the same this long: the page finished writing
-        private const val STABLE_FAST_MS = 350L // ... or this long when the page also shows its "Translate again" button
+        private const val STABLE_MS = 1_000L // the text stays the same this long: the page finished writing
         private const val POLL_MS = 300L
         private const val CONNECT_LIMIT_MS = 10_000L
         private const val IDLE_MS = 300_000L
@@ -84,6 +83,7 @@ internal class ProtonRepository(private val app: Application) {
     private var warming = false
 
     private fun armIdle() {
+        idleJob?.cancel()
         idleJob = scope.launch {
             delay(IDLE_MS)
             mutex.withLock { drop() }
@@ -141,9 +141,9 @@ internal class ProtonRepository(private val app: Application) {
             if (now - start > RESULT_LIMIT_MS) break
             if (wv.js("__ct.limit()") == "1") {
                 // The page's own banner ("You've reached the translation limit for visitors"): it is not a translation.
-                log('W', "the page says the limit for visitors is reached")
-                drop() // the next search loads the page again, with whatever the user signed in with
-                throw ChallengeException(URL, R.string.proton_limit)
+                log('W', "the page shows its limit banner instead of a translation")
+                drop() // the next search loads the page again
+                throw AppException(R.string.proton_limit)
             }
             val o = JSONObject(wv.js("__ct.read()"))
             val t = o.optString("t")
@@ -153,7 +153,7 @@ internal class ProtonRepository(private val app: Application) {
                 lastChange = now
             }
             val quiet = now - lastChange
-            if (t.isNotEmpty() && (quiet >= STABLE_MS || (quiet >= STABLE_FAST_MS && wv.js("__ct.done()") == "1"))) {
+            if (t.isNotEmpty() && quiet >= STABLE_MS) {
                 log('I', "result read after ${now - start} ms from $how")
                 if (!dumped && AppLog.detailed) {
                     dumped = true
@@ -348,8 +348,6 @@ trg:tabs.filter(function(t){return mf&&before(mf,t)&&(!mt||before(t,mt));}),more
 ct.ready=function(){return !!srcBox();};
 /* The visitor limit shows as a banner in the page ("You've reached the translation limit for visitors. Sign in or create a free account to keep going."). */
 ct.limit=function(){return /reached the translation limit|limit for visitors/i.test(document.body.innerText||'')?'1':'';};
-/* The "Translate again" button (seen in the owner's copy of the buttons) is taken as a sign that the page finished. */
-ct.done=function(){return all('button[aria-label="Translate again"]').some(vis)?'1':'';};
 ct.prep=function(){
 var b=all('button[aria-label="Close"]').filter(vis).filter(function(x){
 var p=x.parentElement,sb=srcBox();

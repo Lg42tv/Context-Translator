@@ -183,7 +183,7 @@
     <string name="engine_google">Google Translate</string>
     <string name="engine_proton">Proton Translate</string>
     <string name="proton_no_language">Proton Translate не поддерживает этот язык: %1$s</string>
-    <string name="proton_limit">Достигнут лимит Proton Translate для гостей. Войдите, чтобы продолжить.</string>
+    <string name="proton_limit">Proton Translate отклонил этот текст (сообщение о лимите на его странице).</string>
     <string name="custom_language">Другой язык</string>
     <string name="custom_language_hint">Введите название языка</string>
     <string name="ok">OK</string>
