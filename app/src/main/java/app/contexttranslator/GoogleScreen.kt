@@ -103,7 +103,7 @@ fun GoogleContent(vm: MainViewModel) {
                 }
             }
             Spacer(Modifier.height(12.dp))
-            GoogleLimitFeedback(vm.googleLimitHits)
+            GoogleLimitFeedback(vm.googleLimitHits, vm.googleMaxChars)
             var focused by remember { mutableStateOf(false) }
             // One rounded box holds the text; the character count and the speaker sit under the buttons (right), and
             // under the text the transcription (left).
@@ -157,9 +157,9 @@ fun GoogleContent(vm: MainViewModel) {
                                     ) { Icon(Icons.Default.Search, stringResource(R.string.search)) }
                                 }
                                 Row(verticalAlignment = Alignment.CenterVertically) {
-                                    val over = vm.googleQuery.length >= GOOGLE_MAX_CHARS
+                                    val over = vm.googleQuery.length >= vm.googleMaxChars
                                     Text(
-                                        stringResource(R.string.char_count, vm.googleQuery.length, GOOGLE_MAX_CHARS),
+                                        stringResource(R.string.char_count, vm.googleQuery.length, vm.googleMaxChars),
                                         style = MaterialTheme.typography.labelMedium,
                                         color = if (over) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
@@ -309,7 +309,7 @@ internal fun GoogleMoreCard(entries: List<GoogleDictEntry>) {
 
 /** Each time [hits] goes up (text over the cap was cut): a short vibration and the character-limit notice. */
 @Composable
-internal fun GoogleLimitFeedback(hits: Int) {
+internal fun GoogleLimitFeedback(hits: Int, max: Int = GOOGLE_MAX_CHARS) {
     val ctx = LocalContext.current
     val haptics = LocalHapticFeedback.current
     var seen by remember { mutableStateOf(hits) }
@@ -319,7 +319,7 @@ internal fun GoogleLimitFeedback(hits: Int) {
             seen = hits
             haptics.performHapticFeedback(HapticFeedbackType.LongPress)
             toast[0]?.cancel()
-            val t = Toast.makeText(ctx, ctx.getString(R.string.google_max_chars, GOOGLE_MAX_CHARS), Toast.LENGTH_SHORT)
+            val t = Toast.makeText(ctx, ctx.getString(R.string.google_max_chars, max), Toast.LENGTH_SHORT)
             toast[0] = t
             t.show()
         }

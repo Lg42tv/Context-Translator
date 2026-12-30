@@ -303,11 +303,11 @@ function before(a,b){return !!(a.compareDocumentPosition(b)&Node.DOCUMENT_POSITI
 function desc(e){return e.tagName.toLowerCase()+'.'+String(e.className||'').slice(0,90);}
 function state(e){var s=[];['aria-selected','aria-pressed','aria-current','aria-checked','data-state'].forEach(function(k){var v=e.getAttribute(k);if(v!==null)s.push(k+'='+v);});
 [].forEach.call(e.classList,function(c){if(/active|select|current|checked/i.test(c))s.push('.'+c);});return s.join(' ')||'no state attribute';}
-/* The page (seen in the log): a row of buttons.translate-languages__tab for "from", then button[aria-label^="Translate from"] ("More languages"), then the row for "to", then button[aria-label^="Translate to"]. */
+/* The page (owner's copy of the buttons): a row of button.translate-languages__tab (aria-pressed true = chosen) for "from", then button.translate-languages__current (aria-label "Translate from: <name>", the same language as a drop-down), then button[aria-label="Translate from: More languages"]; the same again for "to". Only the More buttons are matched here, never the "current" ones. */
 function groups(){
 var tabs=all('button.translate-languages__tab').filter(vis);
-var mf=all('button[aria-label^="Translate from"]').filter(vis)[0]||null;
-var mt=all('button[aria-label^="Translate to"]').filter(vis)[0]||null;
+var mf=all('button[aria-label="Translate from: More languages"]').filter(vis)[0]||null;
+var mt=all('button[aria-label="Translate to: More languages"]').filter(vis)[0]||null;
 return {src:tabs.filter(function(t){return mf&&before(t,mf);}),
 trg:tabs.filter(function(t){return mf&&before(mf,t)&&(!mt||before(t,mt));}),moreSrc:mf,moreTrg:mt};}
 ct.ready=function(){return !!srcBox();};
@@ -363,7 +363,7 @@ p=p.filter(function(e){return !p.some(function(x){return x!==e&&e.contains(x);})
 if(!o){var list=cand.filter(function(e){return !e.querySelector('*')&&txt(e);}).slice(0,40).map(function(e){return desc(e)+':'+txt(e).slice(0,30);}).join(' | ');
 return (cand.length>5?'nolang':'fail')+':no option '+wanted[0]+' among '+cand.length+' new elements: '+list;}
 tap(o);await sleep(600);return 'ok:list '+txt(o)+' ['+desc(o)+']';};
-/* The Custom target: type the name into the search field of the "More languages" list and press Enter there. If the list is still open afterwards, a row that holds the name is clicked. */
+/* The Custom target: type the name into the search field of the "More languages" list and press Enter there (the owner confirmed on the site that this makes the typed text the target). */
 ct.custom=async function(which,text){
 var g=groups(),more=which==='src'?g.moreSrc:g.moreTrg;
 if(!more)return 'fail:no "'+which+'" More languages button';
@@ -375,13 +375,20 @@ if(!inp)return 'fail:no search field in the language list';
 inp.focus();setVal(inp,text);await sleep(700);
 ['keydown','keypress','keyup'].forEach(function(n){inp.dispatchEvent(new KeyboardEvent(n,{key:'Enter',code:'Enter',keyCode:13,which:13,bubbles:true,cancelable:true}));});
 await sleep(800);
-if(!vis(inp))return 'ok:Enter closed the list';
+/* Seen on the real site: typing any name and pressing Enter makes it the target. Look for the sign (the "to" button or the pressed tab names it), but never fail here. */
 var w=norm(text);
-var cand=all(sel).filter(vis).filter(function(e){return seen.indexOf(e)<0&&e!==more&&e!==inp&&!e.contains(inp)&&norm(txt(e)).indexOf(w)>=0;});
-cand=cand.filter(function(e){return !cand.some(function(o){return o!==e&&e.contains(o);});});
-var o=cand.filter(function(e){return e.getAttribute('role')==='option';})[0]||cand[0];
-if(!o)return 'nolang:Enter did not close the list and no row holds '+text;
-tap(o);await sleep(600);return 'ok:clicked '+txt(o)+' ['+desc(o)+']';};
+function shown(){
+var cur=all('button[aria-label^="Translate '+(which==='src'?'from':'to')+':"]').filter(function(b){return !/More languages/.test(b.getAttribute('aria-label')||'');})
+.some(function(b){return norm(b.getAttribute('aria-label')||'').indexOf(w)>=0||norm(txt(b)).indexOf(w)>=0;});
+var tab=all('button.translate-languages__tab[aria-pressed="true"]').some(function(b){return norm(txt(b)).indexOf(w)>=0;});
+return cur||tab;}
+var how=shown()?'target shows the name':(!vis(inp)?'list closed':'no sign yet');
+if(vis(inp)){
+document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',code:'Escape',keyCode:27,which:27,bubbles:true}));
+await sleep(500);
+how+=vis(inp)?', list still open':', closed with Escape';
+}
+return 'ok:Enter, '+how;};
 ct.run=function(id,fn,args){ct.tasks[id]={done:false};
 Promise.resolve().then(function(){return ct[fn].apply(null,args);}).then(
 function(r){ct.tasks[id]={done:true,r:String(r)};},function(e){ct.tasks[id]={done:true,err:String(e&&e.message||e)};});return 1;};

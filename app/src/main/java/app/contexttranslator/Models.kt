@@ -115,6 +115,9 @@ fun modeIconRes(id: String): Int = when (id) {
 /** The Google tab sends its text in the page address, so it holds at most this many characters. */
 const val GOOGLE_MAX_CHARS = 5000
 
+/** Proton Translate's limit for a visitor without an account (its box has no maxlength; the page itself refuses more). */
+const val PROTON_MAX_CHARS = 2000
+
 /** [text] cut to [max] characters (never in the middle of a surrogate pair). */
 fun limitChars(text: String, max: Int = GOOGLE_MAX_CHARS): String {
     if (text.length <= max) return text

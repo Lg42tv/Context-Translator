@@ -455,6 +455,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (source == translationSource) return
         translationSource = source
         prefs.translationSource = source
+        // Proton takes less text than Google: a longer text is cut, with the usual notice.
+        limitChars(googleQuery, googleMaxChars).let {
+            if (it.length < googleQuery.length) {
+                googleQuery = it
+                googleLimitHits++
+            }
+        }
         // The shown translation is the other source's: take it off and make it again with this one.
         googleAutoJob?.cancel()
         googleJob?.cancel()
@@ -589,9 +596,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         scheduleGoogleAuto()
     }
 
+    /** The most characters the Translation box takes: Google's cap, or Proton's lower one while the Proton chip is on. */
+    val googleMaxChars: Int get() = if (translationSource == SOURCE_PROTON) PROTON_MAX_CHARS else GOOGLE_MAX_CHARS
+
     /** Typing in the Google box (text over [GOOGLE_MAX_CHARS] characters is cut). */
     fun typeGoogleQuery(raw: String) {
-        val v = limitChars(raw)
+        val v = limitChars(raw, googleMaxChars)
         if (v.length < raw.length) googleLimitHits++
         val changed = v.trim() != googleQuery.trim()
         googleQuery = v
