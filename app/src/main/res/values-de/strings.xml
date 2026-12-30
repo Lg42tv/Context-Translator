@@ -183,6 +183,7 @@
     <string name="engine_google">Google Translate</string>
     <string name="engine_proton">Proton Translate</string>
     <string name="proton_no_language">Proton Translate bietet diese Sprache nicht an: %1$s</string>
+    <string name="proton_limit">Das Limit von Proton Translate für Besucher ist erreicht. Melde dich an, um weiterzumachen.</string>
     <string name="custom_language">Benutzerdefiniert</string>
     <string name="custom_language_hint">Sprachnamen eingeben</string>
     <string name="ok">OK</string>

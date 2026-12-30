@@ -455,6 +455,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (source == translationSource) return
         translationSource = source
         prefs.translationSource = source
+        if (source == SOURCE_PROTON) protonRepo.warm()
         // Proton takes less text than Google: a longer text is cut, with the usual notice.
         limitChars(googleQuery, googleMaxChars).let {
             if (it.length < googleQuery.length) {
@@ -606,6 +607,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val changed = v.trim() != googleQuery.trim()
         googleQuery = v
         if (!changed) return
+        if (translationSource == SOURCE_PROTON && v.isNotBlank()) protonRepo.warm() // load the page while the user is still typing
         // The text moved on, so the previous automatic search was only a step on the way.
         settleJob?.cancel()
         pendingHistory = null

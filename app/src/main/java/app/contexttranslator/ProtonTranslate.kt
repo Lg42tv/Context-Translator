@@ -44,10 +44,11 @@ internal class ProtonRepository(private val app: Application) {
         const val URL = "https://translate.proton.me/"
         private const val LOAD_LIMIT_MS = 25_000L
         private const val RESULT_LIMIT_MS = 45_000L
-        private const val STABLE_MS = 1_500L // the text stays the same this long: the page finished writing
+        private const val STABLE_MS = 700L // the text stays the same this long: the page finished writing
+        private const val STABLE_FAST_MS = 350L // ... or this long when the page also shows its "Translate again" button
         private const val POLL_MS = 300L
         private const val CONNECT_LIMIT_MS = 10_000L
-        private const val IDLE_MS = 120_000L
+        private const val IDLE_MS = 300_000L
     }
 
     private val mutex = Mutex()
@@ -59,6 +60,36 @@ internal class ProtonRepository(private val app: Application) {
     private var dumped = false
     private var idleJob: Job? = null
 
+    /** Loads the page ahead of the first search (while the user types or right after the chip is chosen), so that search does not wait for it. */
+    fun warm() {
+        if (warming) return
+        warming = true
+        scope.launch {
+            try {
+                mutex.withLock {
+                    idleJob?.cancel()
+                    try {
+                        page()
+                    } catch (e: Exception) {
+                        // the search that follows reports the problem
+                    }
+                    armIdle()
+                }
+            } finally {
+                warming = false
+            }
+        }
+    }
+
+    private var warming = false
+
+    private fun armIdle() {
+        idleJob = scope.launch {
+            delay(IDLE_MS)
+            mutex.withLock { drop() }
+        }
+    }
+
     /** The translation of [text] from [src] (a Google code or [GOOGLE_AUTO]) to [trg]. */
     suspend fun translate(src: String, trg: String, text: String): String = mutex.withLock {
         withContext(Dispatchers.Main) {
@@ -66,10 +97,7 @@ internal class ProtonRepository(private val app: Application) {
             try {
                 run(src, trg, text)
             } finally {
-                idleJob = scope.launch {
-                    delay(IDLE_MS)
-                    mutex.withLock { drop() }
-                }
+                armIdle()
             }
         }
     }
@@ -96,7 +124,7 @@ internal class ProtonRepository(private val app: Application) {
         }
         // Empty the box first, so the page drops its old answer; then remember every text block on the page.
         wv.js("__ct.put('')")
-        delay(500)
+        delay(200)
         wv.js("__ct.base()")
         val put = wv.js("__ct.put(${JSONObject.quote(text)})")
         if (put != "ok") {
@@ -111,6 +139,12 @@ internal class ProtonRepository(private val app: Application) {
             delay(POLL_MS)
             val now = System.currentTimeMillis()
             if (now - start > RESULT_LIMIT_MS) break
+            if (wv.js("__ct.limit()") == "1") {
+                // The page's own banner ("You've reached the translation limit for visitors"): it is not a translation.
+                log('W', "the page says the limit for visitors is reached")
+                drop() // the next search loads the page again, with whatever the user signed in with
+                throw ChallengeException(URL, R.string.proton_limit)
+            }
             val o = JSONObject(wv.js("__ct.read()"))
             val t = o.optString("t")
             how = o.optString("how")
@@ -118,7 +152,8 @@ internal class ProtonRepository(private val app: Application) {
                 last = t
                 lastChange = now
             }
-            if (t.isNotEmpty() && now - lastChange >= STABLE_MS) {
+            val quiet = now - lastChange
+            if (t.isNotEmpty() && (quiet >= STABLE_MS || (quiet >= STABLE_FAST_MS && wv.js("__ct.done()") == "1"))) {
                 log('I', "result read after ${now - start} ms from $how")
                 if (!dumped && AppLog.detailed) {
                     dumped = true
@@ -311,6 +346,10 @@ var mt=all('button[aria-label="Translate to: More languages"]').filter(vis)[0]||
 return {src:tabs.filter(function(t){return mf&&before(t,mf);}),
 trg:tabs.filter(function(t){return mf&&before(mf,t)&&(!mt||before(t,mt));}),moreSrc:mf,moreTrg:mt};}
 ct.ready=function(){return !!srcBox();};
+/* The visitor limit shows as a banner in the page ("You've reached the translation limit for visitors. Sign in or create a free account to keep going."). */
+ct.limit=function(){return /reached the translation limit|limit for visitors/i.test(document.body.innerText||'')?'1':'';};
+/* The "Translate again" button (seen in the owner's copy of the buttons) is taken as a sign that the page finished. */
+ct.done=function(){return all('button[aria-label="Translate again"]').some(vis)?'1':'';};
 ct.prep=function(){
 var b=all('button[aria-label="Close"]').filter(vis).filter(function(x){
 var p=x.parentElement,sb=srcBox();
